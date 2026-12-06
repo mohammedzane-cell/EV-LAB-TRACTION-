@@ -137,3 +137,28 @@ def test_demo_chip_lists_every_demo_input(qtbot, tab):
     for part in ("réglages variateur", "pertes onduleur (A21)", "réseau thermique", "quadricycle léger (démo)"):
         assert part in tip
     assert tab.chip_demo.isVisibleTo(tab)
+
+
+def test_sweep_from_tab_displays_and_exports_the_run(qtbot, tab, tmp_path, monkeypatch):
+    import json
+
+    from PySide6.QtWidgets import QFileDialog
+
+    tab.sweep_samples.setValue(3)
+    with qtbot.waitSignal(tab.sweep_done, timeout=TIMEOUT) as finished:
+        tab.btn_sweep.click()
+        assert not tab.btn_run.isEnabled()
+    result = finished.args[0]
+    view = tab.sweep_view
+    assert view.result is result and view.table.rowCount() == 3 and view.isVisible()
+    assert "3/3" in view.context.text()
+    assert not view.grab().isNull()
+    assert view.table.item(1, 1).text() == fr(result.points[1].wh_per_km, 5)
+    view.metric_combo.setCurrentIndex(2)
+    assert "bobinage" in view.plot.getAxis("left").labelText
+    destination = tmp_path / "balayage.json"
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *args: (str(destination), ""))
+    view.export()
+    record = json.loads(destination.read_text(encoding="utf-8"))
+    assert record["complete"] and record["points"][1]["wh_per_km"] == result.points[1].wh_per_km
+    view.close()

@@ -168,7 +168,7 @@ def evaluate(problem: Problem, design: Design) -> Evaluation:
     moving = res.omega > 0
     i_cycle = float(np.max(np.where(moving, vehicle.LossTable(emap, "i1")(res.torque, res.omega), 0.0)))
     pc, pf = thermal.cycle_losses(res, emap)
-    th = thermal.simulate(problem.thermal, pc, pf, n_cycles=problem.n_thermal_cycles,
+    th = thermal.simulate(problem.thermal, pc, pf, dt=np.diff(problem.cycle.t), n_cycles=problem.n_thermal_cycles,
                           copper_ref_k=thermal.map_copper_temperature(emap, m.r1_temperature_k),
                           insulation_class=problem.insulation_class)
     t_max = th.summary.t_max

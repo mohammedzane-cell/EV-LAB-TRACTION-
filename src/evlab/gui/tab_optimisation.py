@@ -16,6 +16,7 @@ import pyqtgraph as pg
 from PySide6.QtCore import Qt, QThreadPool, Signal
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QComboBox,
     QFormLayout,
     QGridLayout,
     QGroupBox,
@@ -32,10 +33,11 @@ from PySide6.QtWidgets import (
 )
 
 from evlab.core import optimise as op
-from evlab.core import thermal
+from evlab.core import sweep, thermal
 from evlab.core.session import Session
 from evlab.gui import theme
 from evlab.gui.format import fr, fr_fixed, fr_pct
+from evlab.gui.sweep_view import SweepView
 from evlab.gui.widgets import card, chip, french_spin, scroll_panel, set_demo_chip
 from evlab.gui.workers import CoreWorker
 from evlab.io.notes import R1_ZERO_NOTE, demo_labels
@@ -66,6 +68,7 @@ class OptimisationTab(QWidget):
     busy = Signal(bool)
     pareto_done = Signal(object)  # core.optimise.ParetoResult
     pareto_failed = Signal(str)
+    sweep_done = Signal(object)
     design_selected = Signal(object)  # Evaluation
     load_design = Signal(object, object)  # (base MotorParams, Design)
 
@@ -154,6 +157,22 @@ class OptimisationTab(QWidget):
         row.addWidget(self.btn_cancel, 1)
         lv.addLayout(row)
         lv.addWidget(self.progress)
+
+        study = QGroupBox("Balayage à un paramètre")
+        sf = QFormLayout(study)
+        self.sweep_variable = QComboBox()
+        for name, label, *_ in VAR_ROWS:
+            self.sweep_variable.addItem(label, name)
+        self.sweep_samples = QSpinBox()
+        self.sweep_samples.setRange(2, 101)
+        self.sweep_samples.setValue(11)
+        sf.addRow("Variable", self.sweep_variable)
+        sf.addRow("Échantillons", self.sweep_samples)
+        self.btn_sweep = QPushButton("Évaluer entre les bornes")
+        self.btn_sweep.setToolTip("Les autres variables gardent les valeurs des onglets 1 à 5.")
+        self.btn_sweep.clicked.connect(self.run_sweep)
+        sf.addRow(self.btn_sweep)
+        lv.addWidget(study)
         lv.addStretch(1)
         root.addWidget(scroll_panel(left))
 
@@ -257,7 +276,7 @@ class OptimisationTab(QWidget):
             self.status_message.emit(msg)
             self.pareto_failed.emit(msg)
             return False
-        self.problem = problem
+        self._pending_problem = problem
         self._cancel = False
         kw = dict(n_points=self.spin_points.value(), seed=self.spin_seed.value(), popsize=self.spin_pop.value(),
                   budget=self.spin_budget.value(), workers=self.spin_workers.value())
@@ -274,15 +293,60 @@ class OptimisationTab(QWidget):
         self.progress.setRange(0, self.expected_evaluations())
         self.progress.setValue(0)
         self.btn_run.setEnabled(False)
+        self.btn_sweep.setEnabled(False)
         self.btn_cancel.setEnabled(True)
         self.busy.emit(True)
         self.status_message.emit("Optimisation en cours…")
         QThreadPool.globalInstance().start(worker)
         return True
 
+    def run_sweep(self) -> bool:
+        """Evaluate a snapshot of the selected cycle and bounds in a pool thread."""
+        name = self.sweep_variable.currentData()
+        lo, hi, scale = self.bound_spins[name]
+        try:
+            if self.problem_provider is None:
+                raise ValueError("problème non défini")
+            problem = self.problem_provider()
+            settings = sweep.SweepSettings(name, lo.value() / scale, hi.value() / scale, self.sweep_samples.value())
+        except ValueError as exc:
+            self.status_message.emit(f"Balayage impossible : {exc}")
+            return False
+        self._cancel = False
+        worker = CoreWorker(lambda progress: sweep.run_sweep(
+            problem, settings, cancelled=lambda: self._cancel, progress=lambda n: progress(str(n))))
+        worker.signals.progress.connect(self._sweep_progress)
+        worker.signals.finished.connect(self._show_sweep)
+        worker.signals.failed.connect(self._sweep_failed)
+        self._worker = worker
+        self.progress.setRange(0, settings.samples)
+        self.progress.setValue(0)
+        self.btn_run.setEnabled(False)
+        self.btn_sweep.setEnabled(False)
+        self.btn_cancel.setEnabled(True)
+        self.busy.emit(True)
+        self.status_message.emit("Balayage en cours…")
+        QThreadPool.globalInstance().start(worker)
+        return True
+
+    def _sweep_progress(self, count: str) -> None:
+        self.progress.setValue(int(count))
+
+    def _show_sweep(self, result: sweep.SweepResult) -> None:
+        self._finish()
+        _, label, unit, _, _, _, scale = next(row for row in VAR_ROWS if row[0] == result.settings.variable)
+        self.sweep_view = SweepView(result, label + (f" ({unit})" if unit else ""), scale, self)
+        self.sweep_view.show()
+        self.status_message.emit(f"Balayage : {len(result.points)} / {result.settings.samples} points calculés")
+        self.sweep_done.emit(result)
+
+    def _sweep_failed(self, message: str) -> None:
+        self._finish()
+        self.status_message.emit(f"Échec du balayage : {message}")
+
     def cancel(self) -> None:
         self._cancel = True
-        self.status_message.emit("Annulation demandée (fin de la génération en cours)…")
+        self.status_message.emit("Annulation demandée…")
 
     def _on_progress(self, text: str) -> None:
         k, n = (int(x) for x in text.split(":"))
@@ -291,6 +355,12 @@ class OptimisationTab(QWidget):
 
     def _on_done(self, result: op.ParetoResult) -> None:
         self.result = result
+        self.problem = self._pending_problem
+        self.selected = None
+        self.kpi_table.clearContents()
+        self.var_table.clearContents()
+        self.btn_load.setEnabled(False)
+        self.lbl_click.setText("Aucun point admissible dans cette recherche.")
         self._finish()
         pb = self.problem
         set_demo_chip(self.chip_demo, demo_labels(motor=pb.motor, drive_settings=pb.drive,
@@ -312,6 +382,7 @@ class OptimisationTab(QWidget):
 
     def _finish(self) -> None:
         self.btn_run.setEnabled(True)
+        self.btn_sweep.setEnabled(True)
         self.btn_cancel.setEnabled(False)
         self.busy.emit(False)
 
