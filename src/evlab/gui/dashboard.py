@@ -1,0 +1,190 @@
+"""Session overview. Engineering values come from the shared motor and completed cycle results."""
+
+from __future__ import annotations
+
+import math
+
+import numpy as np
+import pyqtgraph as pg
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QPainter, QPixmap
+from PySide6.QtWidgets import (
+    QComboBox, QFormLayout, QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea,
+    QSizePolicy, QVBoxLayout, QWidget,
+)
+
+from evlab.core import circuit
+from evlab.core.battery import PackParams
+from evlab.core.session import MotorParams
+from evlab.core.vehicle import Vehicle
+from evlab.gui import theme
+from evlab.gui.format import fr
+from evlab.gui.widgets import ElidedLabel, KpiTile, card, muted, section_header
+from evlab.io.paths import data_dir
+
+
+class ScenePreview(QWidget):
+    """Static capture from the repository's illustrated traction scene."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.image = QPixmap(str(data_dir() / "previews" / "traction.png"))
+        self.setMinimumHeight(88)
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Expanding)
+        self.setAccessibleName("Aperçu de la chaîne de traction du laboratoire 3D")
+        self.setToolTip("Capture du laboratoire 3D · configuration de démonstration")
+        self.setVisible(not self.image.isNull())
+
+    def paintEvent(self, event) -> None:
+        size = self.image.size().scaled(self.size(), Qt.AspectRatioMode.KeepAspectRatio)
+        target = self.rect()
+        target.setSize(size)
+        target.moveCenter(self.rect().center())
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        painter.drawPixmap(target, self.image)
+
+
+class Dashboard(QScrollArea):
+    """Read-only overview of the live configuration and the five latest completed cycle summaries."""
+
+    open_workspace = Signal(int)
+    history_limit = 5
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.setWidgetResizable(True)
+        self.setFrameShape(QFrame.Shape.NoFrame)
+        content = QWidget()
+        content.setObjectName("workspace")
+        self.setWidget(content)
+        layout = QVBoxLayout(content)
+        layout.setContentsMargins(18, 14, 18, 16)
+        layout.setSpacing(10)
+
+        layout.addWidget(section_header("Session en cours"))
+        self.session_title = ElidedLabel()
+        self.session_title.setObjectName("wsTitle")
+        self.session_title.setTextFormat(Qt.TextFormat.PlainText)
+        layout.addWidget(self.session_title)
+
+        equipment = QHBoxLayout()
+        machine, ml, _ = card("Caractéristique du moteur asynchrone")
+        self.motor_name = muted(ElidedLabel())
+        self.motor_name.setTextFormat(Qt.TextFormat.PlainText)
+        ml.addWidget(self.motor_name)
+        self.plot = pg.PlotWidget()
+        self.plot.setMinimumHeight(140)
+        self.plot.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Ignored)
+        self.plot.setLabel("left", "Couple électromagnétique", units="N·m")
+        self.plot.setLabel("bottom", "Vitesse du rotor", units="tr/min")
+        self.plot.getAxis("bottom").enableAutoSIPrefix(False)
+        self.plot.showGrid(x=True, y=True, alpha=0.18)
+        self.curve = self.plot.plot(pen=theme.pen("primary"))
+        self.plot.setAccessibleName("Couple électromagnétique à tension et fréquence nominales")
+        ml.addWidget(self.plot, 1)
+        self.machine_button = self._link("Identifier le moteur", 0)
+        ml.addWidget(self.machine_button, 0, Qt.AlignmentFlag.AlignLeft)
+        equipment.addWidget(machine, 3)
+
+        rig, rl, _ = card("Banc de traction")
+        form = QFormLayout()
+        self.vehicle_name = QLabel()
+        self.vehicle_name.setWordWrap(True)
+        self.gear = QLabel()
+        self.pack = QLabel()
+        form.addRow("Véhicule", self.vehicle_name)
+        form.addRow("Réduction", self.gear)
+        form.addRow("Pack démo", self.pack)
+        rl.addLayout(form)
+        preview = ScenePreview()
+        rl.addWidget(preview, 1)
+        if not preview.image.isNull():
+            rl.addWidget(muted(QLabel("Aperçu 3D · chaîne de traction démo")))
+        rl.addWidget(self._link("Inspecter la chaîne en 3D", 8))
+        rl.addWidget(self._link("Ouvrir le cours", 7))
+        equipment.addWidget(rig, 2)
+        layout.addLayout(equipment, 1)
+
+        history, hl, head = card("Essais de la session")
+        self.history = QComboBox()
+        self.history.setAccessibleName("Cycles simulés, du plus récent au plus ancien")
+        self.history.setPlaceholderText("Aucun cycle simulé")
+        self.history.setMinimumContentsLength(18)
+        self.history.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.history.setToolTip("Les cinq derniers cycles simulés depuis le lancement")
+        self.history.setEnabled(False)
+        self.history.currentIndexChanged.connect(self._selected_run)
+        head.addWidget(self.history)
+        self.status = muted(QLabel("Ouvrez le banc véhicule pour simuler un cycle."))
+        self.status.setTextFormat(Qt.TextFormat.PlainText)
+        self.status.setWordWrap(True)
+        hl.addWidget(self.status)
+        row = QHBoxLayout()
+        self.distance = KpiTile("Distance du cycle", "km")
+        self.consumption = KpiTile("Demande nette du cycle", "Wh/km")
+        self.outside = KpiTile("Hors enveloppe", "intervalles")
+        for tile in (self.distance, self.consumption, self.outside):
+            row.addWidget(tile, 1)
+        hl.addLayout(row)
+        foot = QHBoxLayout()
+        self.run_context = muted(ElidedLabel())
+        self.run_context.setTextFormat(Qt.TextFormat.PlainText)
+        foot.addWidget(self.run_context, 1)
+        self.vehicle_button = self._link("Ouvrir le banc véhicule", 3)
+        self.vehicle_button.setProperty("role", "primary")
+        foot.addWidget(self.vehicle_button)
+        hl.addLayout(foot)
+        layout.addWidget(history)
+        self.run_count = 0
+        self.restyle()
+
+    def _link(self, label: str, index: int) -> QPushButton:
+        button = QPushButton(label)
+        button.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
+        button.clicked.connect(lambda: self.open_workspace.emit(index))
+        return button
+
+    def set_configuration(self, group: str, motor: MotorParams, veh: Vehicle, pack: PackParams) -> None:
+        self.session_title.setText(group)
+        demo = " · démo" if motor.is_demo else ""
+        self.motor_name.setText(f"{motor.source}{demo} · {fr(motor.v_phase)} V par phase · "
+                                f"{fr(motor.f_rated)} Hz · {motor.pole_pairs} paire(s) de pôles")
+        slip = np.linspace(1.0, 0.0, 201)
+        speed_rpm = circuit.mechanical_speed(motor, slip) * (60 / (2 * math.pi))
+        self.curve.setData(speed_rpm, circuit.torque(motor, slip))
+        self.vehicle_name.setText(f"{veh.name} · {fr(veh.mass)} kg")
+        self.gear.setText(f"G = {fr(veh.gear_ratio, 4)}")
+        self.pack.setText(f"{pack.n_series}S{pack.n_parallel}P · {fr(pack.cell.capacity_ah)} Ah / cellule")
+
+    def set_busy(self, busy: bool) -> None:
+        if busy:
+            self.status.setText("Simulation du cycle en cours…")
+
+    def record_run(self, result: tuple) -> None:
+        _, res, cycle, _, veh = result
+        self.run_count += 1
+        name = cycle.name
+        if cycle.is_demo and "démo" not in name.casefold():
+            name += " (démo)"
+        context = f"{veh.name} · {fr(veh.mass)} kg · G = {fr(veh.gear_ratio, 4)}"
+        if self.history.count() == self.history_limit:
+            self.history.removeItem(self.history_limit - 1)
+        self.history.insertItem(0, f"Essai {self.run_count} · {name}", (res.summary, context))
+        self.history.setEnabled(True)
+        self.history.setCurrentIndex(0)
+        self.status.setText("Simulation du cycle terminée.")
+        self._selected_run(0)
+
+    def _selected_run(self, index: int) -> None:
+        if index < 0:
+            return
+        summary, context = self.history.itemData(index)
+        self.distance.set_value(fr(summary.distance_m / 1000))
+        self.consumption.set_value(fr(summary.wh_per_km))
+        self.outside.set_value(str(summary.n_outside))
+        self.run_context.setText(context)
+
+    def restyle(self) -> None:
+        theme.style_plot(self.plot)
+        self.curve.setPen(theme.pen("primary"))

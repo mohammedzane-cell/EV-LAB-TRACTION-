@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QProgressBar,
     QSizePolicy,
+    QStackedWidget,
     QTabWidget,
     QToolButton,
     QVBoxLayout,
@@ -31,6 +32,7 @@ from PySide6.QtWidgets import (
 
 from evlab.core.session import Session
 from evlab.gui import glyphs, theme
+from evlab.gui.dashboard import Dashboard
 from evlab.gui.tab_cours import CoursTab
 from evlab.gui.tab_efficiency import EfficiencyTab
 from evlab.gui.tab_envelope import EnvelopeTab
@@ -186,7 +188,12 @@ class MainWindow(QMainWindow):
         pages = QWidget()
         pl = QVBoxLayout(pages)
         pl.setContentsMargins(10, 6, 10, 2)
-        pl.addWidget(self.tabs)
+        self.dashboard = Dashboard()
+        self.dashboard.open_workspace.connect(self.show_workspace)
+        self.pages = QStackedWidget()
+        self.pages.addWidget(self.tabs)
+        self.pages.addWidget(self.dashboard)
+        pl.addWidget(self.pages)
         col.addWidget(pages, 1)
         row.addWidget(work, 1)
         self.setCentralWidget(central)
@@ -213,6 +220,9 @@ class MainWindow(QMainWindow):
                 eff_tab.on_envelope(env_tab.envelope)
         # tabs 2, 3 → tab 4: the vehicle uses the envelope and the loss map; its cycle goes back to tab 3
         veh_tab = self.tabs.widget(3)
+        veh_tab.simulation_done.connect(self._record_cycle)
+        veh_tab.simulation_failed.connect(self.dashboard.status.setText)
+        veh_tab.busy.connect(self.dashboard.set_busy)
         if hasattr(veh_tab, "on_envelope"):
             env_tab.envelope_done.connect(veh_tab.on_envelope)
             eff_tab.map_done.connect(veh_tab.on_map)
@@ -280,6 +290,19 @@ class MainWindow(QMainWindow):
         lay.addLayout(brand)
         self.nav_group = QButtonGroup(self)
         self.nav_group.setExclusive(True)
+        self.btn_home = QToolButton()
+        self.btn_home.setObjectName("navItem")
+        self.btn_home.setText("Vue d’ensemble")
+        self.btn_home.setAccessibleName("Vue d’ensemble de la session")
+        self.btn_home.setToolTip("Vue d’ensemble de la session (Ctrl+0)")
+        self.btn_home.setCheckable(True)
+        self.btn_home.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.btn_home.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        self.btn_home.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.btn_home.setIconSize(QSize(18, 18))
+        self.btn_home.clicked.connect(self.show_dashboard)
+        self.nav_group.addButton(self.btn_home)
+        lay.addWidget(self.btn_home)
         self.nav_buttons: list[QToolButton] = [None] * self.tabs.count()  # type: ignore[list-item]
         self.nav_group_labels: list[QLabel] = []
         for group, indices in NAV_GROUPS:
@@ -324,7 +347,7 @@ class MainWindow(QMainWindow):
         btn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         btn.setIconSize(QSize(18, 18))
         btn.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        btn.clicked.connect(lambda _c=False, k=k: self.tabs.setCurrentIndex(k))
+        btn.clicked.connect(lambda _c=False, k=k: self.show_workspace(k))
         self.nav_group.addButton(btn, k)
         self.nav_buttons[k] = btn
         row.addWidget(btn, 1)
@@ -339,7 +362,7 @@ class MainWindow(QMainWindow):
             self.help_buttons.append(hb)
         act = QAction(self)
         act.setShortcut(QKeySequence(f"Ctrl+{k + 1}"))
-        act.triggered.connect(lambda _c=False, k=k: self.tabs.setCurrentIndex(k))
+        act.triggered.connect(lambda _c=False, k=k: self.show_workspace(k))
         self.addAction(act)
         return row
 
@@ -394,6 +417,7 @@ class MainWindow(QMainWindow):
         self.wordmark.setText(f"EV<span style='color:{pal['primary']}'>-</span>LAB")
         for k, btn in enumerate(self.nav_buttons):
             btn.setIcon(glyphs.icon(glyphs.WORKSPACE_GLYPHS[k], pal["muted"], 18, active=pal["primary"]))
+        self.btn_home.setIcon(glyphs.icon("overview", pal["muted"], 18, active=pal["primary"]))
         self.btn_ws_course.setIcon(glyphs.icon("help", pal["text"], 16))
         self.btn_ws_report.setIcon(glyphs.icon("report", pal["text"], 16))
         self.btn_collapse.setIcon(glyphs.icon("expand" if self.sidebar_compact() else "collapse", pal["muted"], 16))
@@ -402,6 +426,7 @@ class MainWindow(QMainWindow):
         """A workspace is shown: check its sidebar entry and write the header."""
         if k < 0:
             return
+        self.pages.setCurrentWidget(self.tabs)
         tab = self.tabs.widget(k)
         num, name = workspace_label(tab.title)
         self.nav_buttons[k].setChecked(True)
@@ -410,8 +435,39 @@ class MainWindow(QMainWindow):
         self.ws_caption.setText(CAPTIONS[k])
         self.btn_ws_course.setVisible(k != COURSE_INDEX)
 
+    def show_workspace(self, index: int) -> None:
+        """Return from the overview even when the requested tab was already selected."""
+        if self.tabs.currentIndex() == index:
+            self._on_workspace(index)
+        else:
+            self.tabs.setCurrentIndex(index)
+        self._focus_page()
+
+    def _record_cycle(self, result: tuple) -> None:
+        self.dashboard.record_run(result)
+        if self.pages.currentWidget() is self.dashboard:
+            self._refresh_dashboard()
+
+    def _refresh_dashboard(self) -> None:
+        vehicle_tab = self.tabs.widget(3)
+        self.dashboard.set_configuration(self.group, self.session.motor, vehicle_tab.vehicle(), vehicle_tab.pack())
+
+
+    def show_dashboard(self) -> None:
+        """Open the session overview without triggering a simulation."""
+        self._refresh_dashboard()
+        self.pages.setCurrentWidget(self.dashboard)
+        self.btn_home.setChecked(True)
+        self.ws_index.clear()
+        self.ws_title.setText("Vue d’ensemble")
+        self.ws_caption.setText("Configuration et résultats de la session")
+        self.btn_ws_course.show()
+        self.dashboard.machine_button.setFocus()
+
     def _focus_page(self) -> None:
         """After a click in the sidebar, keyboard focus goes to the workspace shown (not the button)."""
+        if self.pages.currentWidget() is self.dashboard:
+            return
         fw = QApplication.focusWidget()
         if fw is None or (isinstance(fw, QToolButton) and fw.objectName() in ("navItem", "navHelp", "collapse")):
             self.tabs.currentWidget().setFocus()
@@ -425,7 +481,7 @@ class MainWindow(QMainWindow):
             self._compact_user = compact
         self.sidebar.setFixedWidth(SIDEBAR_COMPACT if compact else SIDEBAR_WIDTH)
         style = Qt.ToolButtonStyle.ToolButtonIconOnly if compact else Qt.ToolButtonStyle.ToolButtonTextBesideIcon
-        for btn in self.nav_buttons:
+        for btn in [self.btn_home, *self.nav_buttons]:
             btn.setToolButtonStyle(style)
         for w in (self.wordmark, self.subtitle, self.chain_note, *self.nav_group_labels, *self.help_buttons):
             w.setVisible(not compact)
@@ -446,6 +502,7 @@ class MainWindow(QMainWindow):
 
     def show_for_screen(self) -> None:
         """Show the window: maximised on a small screen (laptop), else at its default size."""
+        self.show_dashboard()
         screen = self.screen() or QApplication.primaryScreen()
         avail = screen.availableGeometry() if screen is not None else None
         if avail is not None and opens_maximised(avail.width(), avail.height()):
@@ -460,6 +517,7 @@ class MainWindow(QMainWindow):
         theme.apply(QApplication.instance(), name)
         theme.save(name)
         self.theme_actions[name].setChecked(True)
+        self.dashboard.restyle()
         self._style_shell()
         for k in range(self.tabs.count()):
             tab = self.tabs.widget(k)
@@ -470,7 +528,7 @@ class MainWindow(QMainWindow):
 
     def open_course(self, tab: str | None = None) -> bool:
         """Show tab 8 at the page of a tab (identification … optimisation), or at the introduction (None)."""
-        self.tabs.setCurrentIndex(COURSE_INDEX)
+        self.show_workspace(COURSE_INDEX)
         if tab is None:
             return self.course.show_page(cours.PAGES[0].slug)
         return self.course.show_tab_page(tab)
@@ -478,6 +536,8 @@ class MainWindow(QMainWindow):
     def course_for_current_tab(self) -> bool:
         """F1: the course page of the tab on screen (tab 8 stays where it is)."""
         k = self.tabs.currentIndex()
+        if self.pages.currentWidget() is self.dashboard or k == LAB3D_INDEX:
+            return self.open_course()
         if k == COURSE_INDEX:
             return False
         return self.open_course(cours.TABS[k])
@@ -508,7 +568,7 @@ class MainWindow(QMainWindow):
 
     def open_tab(self, name: str) -> None:
         """Switch to a tab by its name in io.cours.TABS (a link « → Ouvrir l'onglet N » of the course)."""
-        self.tabs.setCurrentIndex(cours.TABS.index(name))
+        self.show_workspace(cours.TABS.index(name))
 
     # --- reports -------------------------------------------------------------------
 
@@ -531,6 +591,10 @@ class MainWindow(QMainWindow):
         menu.addSeparator()
         menu.addAction(act_quit)
         view = self.menuBar().addMenu("Affichage")
+        self.act_home = view.addAction("Vue d’ensemble")
+        self.act_home.setShortcut(QKeySequence("Ctrl+0"))
+        self.act_home.triggered.connect(self.show_dashboard)
+        view.addSeparator()
         aide = self.menuBar().addMenu("Aide")
         self.act_course = QAction("Cours", self)
         self.act_course.setToolTip("Onglet 8 · Cours : les lois de chaque onglet, dans la notation du cours")
@@ -650,7 +714,7 @@ class MainWindow(QMainWindow):
 
     def _status_from(self, tab, message: str) -> None:
         """Show a tab's message only if that tab is visible (background recomputes stay quiet)."""
-        if self.tabs.currentWidget() is tab:
+        if self.pages.currentWidget() is self.tabs and self.tabs.currentWidget() is tab:
             self.statusBar().showMessage(message)
 
     def _on_motor_published(self, _motor) -> None:
@@ -660,6 +724,8 @@ class MainWindow(QMainWindow):
             tab = self.tabs.widget(i)
             if hasattr(tab, "on_motor_changed"):
                 tab.on_motor_changed()
+        if self.pages.currentWidget() is self.dashboard:
+            self._refresh_dashboard()
 
     def refresh_status(self, keep_message: bool = False) -> None:
         """Show which motor the whole chain is using (window title and status bar)."""

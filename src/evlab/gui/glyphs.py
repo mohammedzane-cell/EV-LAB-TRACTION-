@@ -41,6 +41,7 @@ GLYPHS: dict[str, str] = {
     # 9 · 3D laboratory: an isometric block (scene)
     "lab3d": '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>',
     # shell actions
+    "overview": '<rect x="3" y="4" width="11" height="10" rx="1"/><path d="M17 5h4M17 9h4M17 13h4M3 18h18"/>',
     "help": '<circle cx="12" cy="12" r="8.5"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.5v.7"/>'
             '<circle cx="12" cy="16.8" r="0.5"/>',
     "report": '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 15h6M9 18h4"/>',
