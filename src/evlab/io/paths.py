@@ -25,6 +25,10 @@ def data_dir() -> Path:
         return local
     # The wheel RECORD knows the actual install scheme (venv, --user or --target).
     dist = metadata.distribution("evlab")
+    # pip --target places shared files directly below the import root.
+    target = Path(dist.locate_file("share/evlab/data"))
+    if (target / "bench_tests_demo.csv").is_file():
+        return target.resolve()
     for entry in dist.files or ():
         if entry.parts[-4:] == ("share", "evlab", "data", "bench_tests_demo.csv"):
             return Path(dist.locate_file(entry)).resolve().parent
