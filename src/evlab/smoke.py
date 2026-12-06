@@ -1,6 +1,6 @@
 """Start-up self-test of an installed or frozen build: `EVLab --smoke [out_dir]` (no window interaction).
 
-Checks, in order: the eight tabs exist (7 + the course); the demo files are found in data/ (tab 1); the
+Checks, in order: the nine lab tabs and Lab 3D scene resource exist; the demo files are found in data/ (tab 1); the
 envelope (scipy) and the cycle (tab 4) are computed in worker threads; a two-process
 optimisation (spawn pool: needs multiprocessing.freeze_support in a frozen build); the
 PDF (reportlab + matplotlib fonts) and Excel exports; a course page of tab 8 (pages read
@@ -53,7 +53,11 @@ def run(out_dir: str | None = None) -> int:
 
     w = MainWindow()
     w.show()
-    check("8 onglets", w.tabs.count() == 8, ", ".join(w.tabs.tabText(i) for i in range(w.tabs.count())))
+    from evlab.gui.tab_lab3d import Lab3DTab, QML_FILE
+
+    check("9 onglets et scène du Labo 3D", w.tabs.count() == 9
+          and isinstance(w.tabs.widget(8), Lab3DTab) and QML_FILE.is_file(),
+          ", ".join(w.tabs.tabText(i) for i in range(w.tabs.count())))
     check("dossier data", (data_dir() / "bench_tests_demo.csv").exists(), str(data_dir()))
     tests = sorted((data_dir() / "tests").glob("*.csv"))
     check("jeux de test (data/tests)", len(tests) == 13 and (data_dir() / "tests" / "README.md").exists(),

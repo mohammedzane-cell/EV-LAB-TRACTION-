@@ -18,6 +18,7 @@ a = Analysis(
     pathex=[str(ROOT / "src")],
     datas=[(str(ROOT / "src" / "evlab" / "gui" / "style.qss"), "evlab/gui"),  # UI theme (gui/theme.py)
            (str(ROOT / "src" / "evlab" / "gui" / "icons"), "evlab/gui/icons"),
+           (str(ROOT / "src" / "evlab" / "gui" / "qml"), "evlab/gui/qml"),
            (str(ROOT / "src" / "evlab" / "docs" / "cours"), "evlab/docs/cours")],  # course pages (tab 8)
     # course pages are read with importlib.resources from the package evlab.docs.cours
     hiddenimports=["evlab.smoke", "evlab.docs", "evlab.docs.cours"],

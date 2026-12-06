@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import sys
+from importlib import metadata
 from pathlib import Path
 
 
@@ -17,4 +18,14 @@ def app_root() -> Path:
 def data_dir() -> Path:
     """data/ (demo CSV files, WLTC files dropped in by the user, FEM cache); EVLAB_DATA overrides it."""
     override = os.environ.get("EVLAB_DATA")
-    return Path(override).expanduser().resolve() if override else app_root() / "data"
+    if override:
+        return Path(override).expanduser().resolve()
+    local = app_root() / "data"
+    if getattr(sys, "frozen", False) or Path(__file__).resolve().parents[2].name == "src":
+        return local
+    # The wheel RECORD knows the actual install scheme (venv, --user or --target).
+    dist = metadata.distribution("evlab")
+    for entry in dist.files or ():
+        if entry.parts[-4:] == ("share", "evlab", "data", "bench_tests_demo.csv"):
+            return Path(dist.locate_file(entry)).resolve().parent
+    raise FileNotFoundError("EV-LAB demo data is missing. Reinstall evlab or set EVLAB_DATA.")

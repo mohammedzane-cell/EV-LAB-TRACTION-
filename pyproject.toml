@@ -44,3 +44,13 @@ qt_api = "pyside6"
 [tool.coverage.run]
 source = ["evlab"]
 branch = false
+
+# Install the same demonstration inputs and field-solver recordings used by the
+# source checkout. Keep user-supplied WLTC data and locally generated runs out.
+[tool.setuptools.data-files]
+"share/evlab/data" = ["data/*_demo.csv"]
+"share/evlab/data/tests" = ["data/tests/*.csv", "data/tests/README.md"]
+"share/evlab/data/fem_cache/m19_18A_10sp_y7_12im" = ["data/fem_cache/m19_18A_10sp_y7_12im/*"]
+"share/evlab/data/fem_cache/m19_7.07A_10sp_y7_12im" = ["data/fem_cache/m19_7.07A_10sp_y7_12im/*"]
+
+"share/evlab/data/previews" = ["data/previews/traction.png"]
