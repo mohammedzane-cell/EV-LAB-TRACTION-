@@ -179,6 +179,9 @@ def evaluate(problem: Problem, design: Design) -> Evaluation:
                  + max(0.0, (i_cycle - problem.drive.i_max) / problem.drive.i_max)
                  + (1.0 if not math.isfinite(t050) else 0.0))
     msgs = []
+    if not math.isfinite(res.summary.wh_per_km):
+        violation += 1.0
+        msgs.append("cycle distance is zero: Wh/km undefined")
     if margin < 1:
         msgs.append(f"cycle outside the envelope (margin {margin:.3f})")
     if t_max > problem.t_winding_limit:
@@ -314,12 +317,19 @@ def optimise(problem: Problem, bounds: Bounds, objective: str = "wh_per_km", eps
 
 def non_dominated(points: Sequence[Evaluation]) -> list[Evaluation]:
     """Feasible points not dominated in (Wh/km, t_0_50), sorted by t_0_50."""
-    feas = [p for p in points if p.feasible and math.isfinite(p.t_0_50)]
-    out = [p for p in feas if not any(
-        (q.wh_per_km <= p.wh_per_km and q.t_0_50 <= p.t_0_50)
-        and (q.wh_per_km < p.wh_per_km or q.t_0_50 < p.t_0_50) for q in feas)]
-    uniq = {(round(p.wh_per_km, 9), round(p.t_0_50, 9)): p for p in out}
-    return sorted(uniq.values(), key=lambda p: p.t_0_50)
+    # Sort both objectives ascending. At a tied time the cheapest point comes
+    # first. Each subsequent time must strictly improve energy to join the front.
+    candidates = sorted(
+        (e for e in points if e.feasible and math.isfinite(e.wh_per_km) and math.isfinite(e.t_0_50)),
+        key=lambda e: (e.t_0_50, e.wh_per_km),
+    )
+    front = []
+    cheapest = math.inf
+    for candidate in candidates:
+        if candidate.wh_per_km < cheapest:
+            front.append(candidate)
+            cheapest = candidate.wh_per_km
+    return front
 
 
 @dataclass(frozen=True)

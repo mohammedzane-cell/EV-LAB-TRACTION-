@@ -216,3 +216,25 @@ def test_budget_is_spent_whatever_the_free_variables(problem):
     assert len(small.log) == 10 == op.run_evaluations(2, 1, op.generations(10, 2, 1))
     pr = op.pareto_front(problem, one, n_points=2, seed=0, popsize=5, workers=1, budget=40)
     assert [len(r.log) for r in pr.runs] == [40, 40]
+
+
+def test_front_matches_pairwise_dominance_including_ties_and_nonfinite_objectives():
+    rng = np.random.default_rng(711)
+    base = op.Evaluation(op.Design(3, 0, 0.8, 1), 0, 0, 1, 330, 15, 0, True, "ok", 0)
+    pts = [replace(base, wh_per_km=float(w), t_0_50=float(t), feasible=bool(ok))
+           for w, t, ok in zip(rng.integers(3, 15, 180), rng.integers(2, 15, 180), rng.integers(0, 2, 180))]
+    # Distinct tradeoffs closer than 1e-9 must survive at full precision.
+    pts.extend([replace(base, wh_per_km=70 + 1e-10, t_0_50=0.9),
+                replace(base, wh_per_km=70, t_0_50=0.9 + 1e-10),
+                replace(base, wh_per_km=math.nan), replace(base, t_0_50=math.inf)])
+    feasible = {(e.t_0_50, e.wh_per_km) for e in pts if e.feasible and math.isfinite(e.t_0_50 + e.wh_per_km)}
+    expected = sorted(p for p in feasible if not any(q != p and q[0] <= p[0] and q[1] <= p[1] for q in feasible))
+    assert [(e.t_0_50, e.wh_per_km) for e in op.non_dominated(pts)] == expected
+
+
+def test_stationary_cycle_has_no_feasible_consumption_objective(problem):
+    cycle = replace(problem.cycle, v=np.zeros_like(problem.cycle.v))
+    e = op.evaluate(replace(problem, cycle=cycle), problem.baseline())
+    assert not e.feasible and e.violation >= 1
+    assert math.isnan(e.wh_per_km) and "distance" in e.message
+    assert e.score("wh_per_km") > op.PENALTY
