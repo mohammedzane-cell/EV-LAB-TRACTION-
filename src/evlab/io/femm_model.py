@@ -100,10 +100,15 @@ class FemCase:
             raise ValueError(f"material must be one of {MATERIALS}, got {self.material!r}")
         for name in ("turns_per_coil", "n_frames", "n_gap", "n_radial", "n_angular", "gap_layers"):
             v = getattr(self, name)
-            if not isinstance(v, int) or v < 1:
+            if isinstance(v, bool) or not isinstance(v, int) or v < 1:
                 raise ValueError(f"{name} must be an integer >= 1, got {v!r}")
         if not math.isfinite(self.current) or self.current <= 0:
             raise ValueError(f"current must be > 0 A, got {self.current!r}")
+
+        if not math.isfinite(self.frequency) or self.frequency <= 0:
+            raise ValueError(f"frequency must be finite and > 0 Hz, got {self.frequency!r}")
+        if self.n_gap <= 2 * self.winding.pole_pairs:
+            raise ValueError("n_gap must exceed twice the pole-pair count to resolve the fundamental")
 
     @property
     def current_rms(self) -> float:
@@ -590,28 +595,26 @@ class Comparison:
 def analytic_fields(result: FemResult) -> tuple[Comparison, np.ndarray]:
     """Comparison and the analytical fundamental B(θ) of every frame at the FEM sample angles (T)."""
     case, w, g = result.case, result.case.winding, result.case.geometry
-    n_theta = w.z * 32
-    rf = wd.rotating_field(w, case.frequency, case.current, n_theta, max(4, case.n_frames), case.turns_per_coil)
-    mmf1 = float(rf.fundamental_amplitude.mean())
+    if not result.frames:
+        raise ValueError("at least one FEM frame is required for a field comparison")
+    phasors = wd.fundamental_phasors(w, case.turns_per_coil)
+    coefficients = np.array([f.currents for f in result.frames]) @ phasors
+    mmf1 = float(np.abs(coefficients).mean())
     kc = wd.carter_factor(g.slot_pitch(w.z) * 1e-3, g.slot_opening * 1e-3, g.gap * 1e-3)
     b_smooth = wd.gap_flux_density(mmf1, g.gap * 1e-3)
     b_carter = wd.gap_flux_density(mmf1, g.gap * 1e-3, kc)
     b1 = result.fundamental()
     p = w.pole_pairs
-    curves = []
-    for k, f in enumerate(result.frames):
-        mmf = sum(i * np.interp(f.theta, rf.theta, wd.phase_mmf(w, ph, n_theta)[1], period=2 * math.pi)
-                  for ph, i in zip(wd.PHASES, f.currents)) * case.turns_per_coil
-        c = np.fft.rfft(mmf)[p] * 2.0 / mmf.size
-        curves.append(FEMM_SIGN * wd.gap_flux_density(1.0, g.gap * 1e-3, kc) * abs(c)
-                      * np.cos(p * f.theta + np.angle(c)))
-    if len(result.frames) >= 2:
+    scale = FEMM_SIGN * wd.gap_flux_density(1.0, g.gap * 1e-3, kc)
+    curves = [scale * np.real(c * np.exp(1j * p * f.theta)) for c, f in zip(coefficients, result.frames)]
+    # A pair of frames half a period apart cannot distinguish forward and reverse rotation.
+    t = np.array([f.t for f in result.frames])
+    if len(t) >= 2 and np.all(np.diff(t) * case.frequency < 0.5 - 1e-12) and np.all(b1 > 0):
         pos = np.array([np.angle(np.fft.rfft(f.b_r)[p]) for f in result.frames])
-        t = np.array([f.t for f in result.frames])
         speed = float(-np.polyfit(t, np.unwrap(pos), 1)[0] / p)
     else:
         speed = math.nan
-    cmp = Comparison(float(b1.mean()), float(np.ptp(b1) / b1.mean()) if b1.size else math.nan, mmf1, kc,
+    cmp = Comparison(float(b1.mean()), float(np.ptp(b1) / b1.mean()) if b1.mean() > 0 else math.nan, mmf1, kc,
                      b_smooth, b_carter, float(b1.mean() / b_carter), speed, 2 * math.pi * case.frequency / p)
     return cmp, np.array(curves)
 

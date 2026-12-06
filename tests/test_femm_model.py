@@ -284,3 +284,25 @@ def test_saturation_lowers_the_fundamental(tmp_path, linear_run):
     r_lin = fm.analytic_fields(linear_run)[0].ratio
     r_sat = hot.fundamental()[0] / fm.analytic_fields(hot)[0].b1_carter
     assert r_sat < r_lin - 0.05
+
+
+@pytest.mark.parametrize("n_gap", [7, 72, 719])
+def test_carter_reference_uses_the_continuous_slot_fundamental(n_gap):
+    case = fm.FemCase(n_frames=2, n_gap=n_gap)
+    theta, r, th, _ = fm.sample_points(case)
+    # Independent quadrature over the exact stepped MMF at fine angular spacing.
+    p = case.winding.pole_pairs
+    grid = 2 * np.pi * (np.arange(36 * 96) + 0.5) / (36 * 96)
+    frames = []
+    coefficients = []
+    for k in range(2):
+        t = case.frame_time(k)
+        cur = case.currents(t)
+        step = _stepped_b(case, cur, grid) / (-2e-3)
+        coefficients.append(2 * np.mean(step * np.exp(-1j * p * grid)))
+        frames.append(fm.FemFrame(t, cur, theta, np.cos(p * theta), r, th, None))
+    comparison, curves = fm.analytic_fields(fm.FemResult(case, tuple(frames), 1))
+    assert math.isnan(comparison.rotation_speed)
+    scale = fm.FEMM_SIGN * wd.MU_0 / (comparison.carter * case.geometry.gap * 1e-3)
+    for c, curve in zip(coefficients, curves):
+        assert np.allclose(curve, scale * np.real(c * np.exp(1j * p * theta)), atol=2e-6)

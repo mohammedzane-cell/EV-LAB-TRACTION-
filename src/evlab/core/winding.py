@@ -164,9 +164,25 @@ def phase_mmf(w: Winding, phase: str, n_theta: int = 36 * 64, turns_per_coil: fl
     theta = (np.arange(n_theta) + 0.5) * 2.0 * math.pi / n_theta
     c = slot_conductors(w, phase, turns_per_coil) * current
     slot_pos = 2.0 * math.pi * np.arange(w.z) / w.z
-    passed = theta[:, None] > slot_pos[None, :]  # slots already crossed at θ
-    f = passed.astype(float) @ c
+    # At an exact slot angle the jump is still ahead (same convention as θ > θ_s).
+    crossed = np.searchsorted(slot_pos, theta, side="left")
+    f = np.r_[0.0, np.cumsum(c)][crossed]
     return theta, f - f.mean()
+
+
+def fundamental_phasors(w: Winding, turns_per_coil: int) -> np.ndarray:
+    """A, B, C winding spatial phasors (turns) at mechanical harmonic p.
+
+    Multiplying each phasor by its phase current (A) and taking the sum gives C
+    in F₁(θ) = Re[C exp(jpθ)] (A·turns). For a stepped winding function the
+    derivative is a train of impulses at the slot axes. Its Fourier coefficient
+    yields C = Σ c_s exp(−jpθ_s)/(jπp), with signed conductors c_s.
+    """
+    _int("turns_per_coil", turns_per_coil)
+    p = w.pole_pairs
+    angles = 2.0 * math.pi * np.arange(w.z) / w.z
+    weights = np.exp(-1j * p * angles) / (1j * math.pi * p)
+    return np.array([slot_conductors(w, ph, turns_per_coil) @ weights for ph in PHASES])
 
 
 def mmf_spectrum(w: Winding, mmf: ArrayLike, nu_max: int = 25, normalise: bool = True) -> dict[int, float]:
@@ -241,6 +257,8 @@ def rotating_field(w: Winding, f: float = 50.0, current: float = 1.0, n_theta: i
         shapes.append(n_k)
     mmf = currents.T @ np.vstack(shapes)
     c = np.fft.rfft(mmf, axis=1)[:, w.pole_pairs] * 2.0 / n_theta
+    # The DFT assumes sample zero is at θ=0. Our grid starts half a sample later.
+    c *= np.exp(-1j * w.pole_pairs * theta[0])
     amp = np.abs(c)
     pos = np.mod(-np.angle(c) / w.pole_pairs, 2.0 * math.pi / w.pole_pairs)
     fund = amp[:, None] * np.cos(w.pole_pairs * theta[None, :] + np.angle(c)[:, None])

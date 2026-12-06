@@ -205,3 +205,27 @@ def test_gap_flux_density():
     assert wd.gap_flux_density(310.1, 0.5e-3, 1.125) == pytest.approx(wd.gap_flux_density(310.1, 0.5e-3) / 1.125)
     with pytest.raises(ValueError):
         wd.gap_flux_density(100.0, 0.5e-3, 0.9)
+
+
+def test_rotating_wave_projects_onto_the_physical_sample_angles(w):
+    # Deliberately coarse mesh makes the half-sample offset visible.
+    rf = wd.rotating_field(w, n_theta=2 * w.z, n_t=8)
+    p = w.pole_pairs
+    basis = np.column_stack([np.cos(p * rf.theta), np.sin(p * rf.theta)])
+    cosine, sine = np.linalg.lstsq(basis, rf.mmf.T, rcond=None)[0]
+    assert np.allclose(rf.fundamental, (basis @ np.vstack([cosine, sine])).T)
+    peak = np.exp(1j * p * rf.fundamental_position)
+    assert np.allclose(peak, (cosine + 1j * sine) / np.hypot(cosine, sine))
+
+
+@pytest.mark.parametrize("pitch", [1, 7, 9])
+def test_fundamental_phasors_against_integral_over_each_slot_interval(pitch):
+    w = wd.Winding(36, 4, 3, pitch)
+    p = w.pole_pairs
+    edges = 2 * np.pi * np.arange(w.z + 1) / w.z
+    integral = np.diff(np.exp(-1j * p * edges)) / (-1j * p)
+    expected = []
+    for ph in wd.PHASES:
+        staircase = np.cumsum(wd.slot_conductors(w, ph, 10))
+        expected.append(staircase @ integral / np.pi)
+    assert np.allclose(wd.fundamental_phasors(w, 10), expected)
