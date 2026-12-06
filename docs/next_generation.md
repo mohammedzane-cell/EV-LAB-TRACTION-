@@ -21,3 +21,9 @@ The implementation starts at 1d394db on feature/ev-lab-virtual-lab. This revisio
 - **Planned** — Project-wide save and restore, a graphical driving-cycle editor, broader uncertainty studies, English and Arabic localization, and a grounded optional engineering assistant.
 - **Experimental** — Demonstration battery, semiconductor, cooling and geometric parameters. Sensitivity studies can explore these assumptions. Experimental qualification needs traceable datasets.
 - **Blocked here** — Manufacturer or bench validation, live FEMM, official WLTC reference traces and Windows hardware measurements. Remaining release checks include deployment on a clean Windows machine and measuring frame times at each graphics preset.
+
+## Verification of the combined branch
+
+- Python 3.12.14, pinned dependencies, Linux offscreen Qt, single-threaded OpenBLAS. Full suite: **797 passed, 10 skipped, 0 failed** in 1338.57 seconds. Three skips require official WLTC files, six require pyfemm or a live FEMM installation, and one requires Xvfb on the test path.
+- The separate Xvfb/Mesa OpenGL run passed all ten render and interaction checks. Switching from the bare chassis to the exterior changed 41.9% of sampled pixels. Opening the cutaway changed 34.1%.
+- A clean target-directory wheel installation passed all **12 startup checks** including simulation, two-process optimization, field recording discovery and PDF/XLSX generation.
