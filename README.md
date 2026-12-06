@@ -5,6 +5,14 @@
 Mini-projet ME3 — ENP Alger, Machines électriques. Laboratoire virtuel d'une chaîne
 de traction de véhicule électrique à moteur asynchrone.
 
+## Next-generation development branch
+
+Open the session dashboard to inspect the motor or run a vehicle cycle. Tab 3 exposes the ideal inverter switching period, tab 7 runs reproducible sweeps, and tab 9 lets you inspect the drivetrain through a cutaway vehicle body.
+
+[Engineering changes, validation and remaining work](docs/next_generation.md)
+
+![EV-LAB session dashboard](docs/images/session_dashboard.png)
+
 ## Purpose
 
 A desktop virtual lab (PySide6, French interface) that follows **one motor through
@@ -53,7 +61,7 @@ python -m evlab
 ```
 
 The `evlab` command (or `EVLab.exe`) does the same. Start-up self-test, without
-using the window (8 tabs, data folder, test datasets, FEM cache, demo files, envelope,
+using the window (9 tabs, data folder, test datasets, FEM cache, demo files, envelope,
 cycle, two-process optimisation, PDF and Excel export, course tab, course PDF: 12 checks;
 log in `<dossier>/smoke.log`, exit code 0 when all pass):
 
