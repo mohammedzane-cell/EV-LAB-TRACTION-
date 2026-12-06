@@ -39,11 +39,14 @@ def load_cycle(path: str | Path) -> Cycle:
     neg = np.nonzero(v < 0)[0]
     if neg.size:
         raise LoaderError(f"{name}, ligne {rows[int(neg[0])]['_line']} : vitesse négative ({v[neg[0]]:g} km/h)")
-    t1 = np.arange(t[0], t[0] + math.floor(t[-1] - t[0]) + 1.0)
-    v1 = np.interp(t1, t, v) * KMH_TO_MS
+    elapsed = t - t[0]
+    t1 = np.arange(math.floor(elapsed[-1]) + 1, dtype=float)
+    if t1[-1] < elapsed[-1]:
+        t1 = np.append(t1, elapsed[-1])
+    v1 = np.interp(t1, elapsed, v) * KMH_TO_MS
     is_demo = is_demo_file(path, meta)
     label = Path(path).stem + (" (démo)" if is_demo else "")
-    return Cycle(t=t1 - t1[0], v=v1, name=label, is_demo=is_demo)
+    return Cycle(t=t1, v=v1, name=label, is_demo=is_demo)
 
 
 def wltc_file(directory: str | Path, wltc_class: int) -> Path | None:

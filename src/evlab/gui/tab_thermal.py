@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
+import numpy as np
 import pyqtgraph as pg
 from PySide6.QtCore import QThreadPool, Qt, Signal
 from PySide6.QtWidgets import (
@@ -35,7 +36,7 @@ from evlab.io.notes import R1_ZERO_NOTE, demo_labels
 TITLE = "5 · Thermique"
 LEFT_WIDTH = 300
 T_ZERO_C = 273.15  # K ↔ °C (display only)
-METHODS = (("implicit", "Euler implicite (1 s)"), ("rk45", "solve_ivp RK45 (contrôle)"))
+METHODS = (("implicit", "Euler implicite (pas du cycle)"), ("rk45", "solve_ivp RK45 (contrôle)"))
 
 
 class ThermalTab(QWidget):
@@ -190,13 +191,13 @@ class ThermalTab(QWidget):
             self.status_message.emit(msg)
             self.thermal_failed.emit(msg)
             return False
-        res, emap, _, _ = self.cycle
+        res, emap, cycle, _ = self.cycle
         ref = thermal.map_copper_temperature(emap, self.session.motor.r1_temperature_k)
         n, cls, method = self.spin_cycles.value(), self.combo_class.currentData(), self.combo_method.currentData()
 
         def job(progress):
             pc, pf = thermal.cycle_losses(res, emap)
-            return thermal.simulate(p, pc, pf, n_cycles=n, copper_ref_k=ref, method=method, insulation_class=cls)
+            return thermal.simulate(p, pc, pf, dt=np.diff(cycle.t), n_cycles=n, copper_ref_k=ref, method=method, insulation_class=cls)
 
         worker = CoreWorker(job)
         worker.signals.finished.connect(self._on_done)

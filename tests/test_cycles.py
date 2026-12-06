@@ -82,3 +82,12 @@ def test_wltc_class1_totals():
         tail = c.v[c.t >= 1022.0]
         n = min(len(low), len(tail))
         assert np.allclose(tail[:n], low[:n], atol=0.05 * KMH), "the extra phase is not a repeat of Low"
+
+
+@pytest.mark.parametrize("duration", [0.25, 2.5])
+def test_fractional_final_interval_preserves_elapsed_time_and_energy_input(tmp_path, duration):
+    cycle = load_cycle(_write(tmp_path, f"t [s],v [km/h]\n10,0\n{10 + duration},36\n"))
+    assert cycle.t[0] == 0
+    assert cycle.t[-1] == duration
+    assert cycle.v[-1] == pytest.approx(10.0)
+    assert cycle_stats(cycle).distance == pytest.approx(5.0 * duration)

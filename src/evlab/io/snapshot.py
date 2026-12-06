@@ -10,6 +10,8 @@ from __future__ import annotations
 import datetime as dt
 from dataclasses import dataclass, field, replace
 
+import numpy as np
+
 from evlab.core import drive, losses, thermal, vehicle
 from evlab.core import winding as wd
 from evlab.core import identification as ident
@@ -77,7 +79,9 @@ def complete(s: Snapshot) -> Snapshot:
     th = s.thermal
     if th is None and res is not None:
         pc, pf = thermal.cycle_losses(res, emap)
-        th = thermal.simulate(s.thermal_params, pc, pf, n_cycles=s.n_thermal_cycles,
+        if s.cycle is None:
+            raise ValueError("cycle timestamps are required to recompute the thermal report")
+        th = thermal.simulate(s.thermal_params, pc, pf, dt=np.diff(s.cycle.t), n_cycles=s.n_thermal_cycles,
                               copper_ref_k=thermal.map_copper_temperature(emap, s.motor.r1_temperature_k),
                               insulation_class=s.insulation_class)
     return replace(s, envelope=env, emap=emap, drive_result=res, sizing=sizing, vehicle=veh, thermal=th,

@@ -212,3 +212,37 @@ def test_thermal_demo_fields_one_flag_per_field():
     assert thermal.demo_fields(replace(P, c_w=4000.0)) == ("c_s", "r_ws", "r_sa")
     assert thermal.demo_fields(thermal.ThermalParams(4000.0, 30_000.0, 0.2, 0.05)) == ()
     assert P.is_demo
+
+
+@pytest.mark.parametrize("method", ["implicit", "rk45"])
+def test_irregular_cycle_conserves_heat_and_preserves_pulse(method):
+    from scipy.linalg import expm
+
+    intervals = np.array([180.0, 0.02, 20.0])
+    heat = np.array([0.0, 150_000.0, 0.0])
+    res = thermal.simulate(P, heat, np.zeros(3), dt=intervals, n_cycles=2, method=method)
+    durations = np.tile(intervals, 2)
+    assert res.t == pytest.approx(np.r_[0.0, np.cumsum(durations)])
+    if method == "implicit":
+        stored = P.c_w * np.diff(res.t_w) + P.c_s * np.diff(res.t_s)
+        rejected = (res.t_s[1:] - TA) / P.r_sa
+        assert stored == pytest.approx((np.tile(heat, 2) - rejected) * durations, abs=1e-7)
+    else:
+        # Independent exact propagator for the piecewise affine heat equation.
+        state = np.array([0.0, 0.0, 1.0])
+        matrix = np.zeros((3, 3))
+        matrix[:2, :2] = _a_matrix(P)
+        for i, (power, duration) in enumerate(zip(np.tile(heat, 2), durations)):
+            matrix[0, 2] = power / P.c_w
+            state = expm(duration * matrix) @ state
+            assert [res.t_w[i + 1], res.t_s[i + 1]] == pytest.approx(TA + state[:2], abs=3e-6)
+    last = res.t_w[-3:]
+    assert res.summary.t_mean == pytest.approx(last @ intervals / intervals.sum())
+    rates = 2 ** ((last - (273.15 + 155)) / 10)
+    assert res.summary.life_hours == pytest.approx(20_000 * intervals.sum() / (rates @ intervals))
+
+
+@pytest.mark.parametrize("dt", [[1], [0, 1], [1, -1], [1, np.inf], [[1, 2]]])
+def test_reject_invalid_interval_durations(dt):
+    with pytest.raises(ValueError, match="dt"):
+        thermal.simulate(P, [1, 2], [0, 0], dt=dt)
