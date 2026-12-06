@@ -4,9 +4,9 @@ The vehicle fits the motor, not the other way round: the motor (Session),
 its envelope (tab 2) and its efficiency map (tab 3) are given; the helper
 proposes the gear ratio and reads the WLTC class from the power-to-mass ratio.
 
-Per 1 s interval k (midpoint speed v̄ = (v_k + v_k+1)/2, a = (v_k+1 − v_k)/Δt,
+Per cycle interval k (midpoint speed v̄ = (v_k + v_k+1)/2, a = (v_k+1 − v_k)/Δt,
 so that Σ m·a·v̄·Δt = Δ(½·m·v²) exactly):
-  F   = m·a + ½·ρ·Cx·S·v̄² + Crr·m·g·cosθ + m·g·sinθ      (F = 0 when held at rest)
+  F   = m·a + ½·ρ·Cx·S·(v_k² + v_k+1²)/2 + Crr·m·g·cosθ + m·g·sinθ      (F = 0 when held at rest)
   ωm  = G·v̄/r
   T   = F·r/(G·ηg) in traction, F·r·ηg/G in braking (regenerative, capped by the
         envelope; the rest goes to the friction brakes; T = 0 when regen is off)
@@ -190,12 +190,26 @@ class Sizing:
 GEAR_SCAN = np.linspace(0.25, 1.0, 301)  # × gear_ratio_max
 
 
+def _interval_loads(cycle: Cycle, veh: Vehicle) -> tuple[np.ndarray, ...]:
+    """Midpoint speed (m/s), acceleration (m/s²) and work-equivalent road forces (N).
+
+    Speed varies linearly between samples. Integrating cubic drag power over
+    the interval and dividing by distance gives ρ·CxS·(v0² + v1²)/4.
+    """
+    v0, v1 = cycle.v[:-1], cycle.v[1:]
+    v = 0.5 * (v0 + v1)
+    a = (v1 - v0) / np.diff(cycle.t)
+    f_aero = 0.25 * RHO_AIR * veh.cx_s * (v0**2 + v1**2)
+    f_roll = np.where(v > 0, veh.crr * veh.mass * G_EARTH * math.cos(veh.grade), 0.0)
+    f_grade = np.where(v > 0, veh.mass * G_EARTH * math.sin(veh.grade), 0.0)
+    return v, a, f_aero, f_roll, f_grade
+
+
 def torque_margin(cycle: Cycle, veh: Vehicle, m: MotorParams, env: drive.Envelope,
                   st: losses.LossSettings, gear_ratios: ArrayLike) -> np.ndarray:
     """Smallest T_limit(ωm)/T_demand over the traction points, for each gear ratio (0 beyond Ω_max)."""
-    v = 0.5 * (cycle.v[1:] + cycle.v[:-1])
-    a = np.diff(cycle.v) / np.diff(cycle.t)
-    f = np.asarray(road_force(veh, v, a))
+    v, a, f_aero, f_roll, f_grade = _interval_loads(cycle, veh)
+    f = veh.mass * a + f_aero + f_roll + f_grade
     trac = f > 0
     if not trac.any():
         return np.full(np.shape(gear_ratios), np.inf)
@@ -351,12 +365,7 @@ def simulate(cycle: Cycle, veh: Vehicle, m: MotorParams, env: drive.Envelope, em
              st: losses.LossSettings) -> DriveResult:
     """Battery power and energy of the vehicle on the cycle (see module docstring)."""
     dt = np.diff(cycle.t)
-    v = 0.5 * (cycle.v[1:] + cycle.v[:-1])
-    a = np.diff(cycle.v) / dt
-    f_aero = 0.5 * RHO_AIR * veh.cx_s * v**2
-    moving = ~((v == 0) & (a == 0))
-    f_roll = np.where(moving, veh.crr * veh.mass * G_EARTH * math.cos(veh.grade), 0.0)
-    f_grade = np.where(moving, veh.mass * G_EARTH * math.sin(veh.grade), 0.0)
+    v, a, f_aero, f_roll, f_grade = _interval_loads(cycle, veh)
     f_inert = veh.mass * a
     force = f_inert + f_aero + f_roll + f_grade
     omega = np.asarray(motor_speed(veh, v))

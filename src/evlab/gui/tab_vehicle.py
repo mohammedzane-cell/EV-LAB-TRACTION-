@@ -13,13 +13,17 @@ from dataclasses import replace
 from pathlib import Path
 
 import pyqtgraph as pg
-from PySide6.QtCore import QThreadPool, Signal
+from PySide6.QtCore import Qt, QThreadPool, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
     QFileDialog,
     QFormLayout,
     QGroupBox,
     QHBoxLayout,
+    QHeaderView,
+    QAbstractItemView,
+    QTableWidget,
+    QTableWidgetItem,
     QLabel,
     QPushButton,
     QSpinBox,
@@ -166,10 +170,10 @@ class VehicleTab(QWidget):
         right.addWidget(self.lbl_warning)
         tiles = QHBoxLayout()
         self.tiles = {
-            "distance": KpiTile("Distance", "km"),
-            "energy": KpiTile("Énergie batterie", "Wh"),
-            "whkm": KpiTile("Consommation", "Wh/km"),
-            "regen": KpiTile("Récupéré", "%"),
+            "distance": KpiTile("Distance cible", "km"),
+            "energy": KpiTile("Énergie nette aux bornes", "Wh"),
+            "whkm": KpiTile("Demande du cycle", "Wh/km"),
+            "regen": KpiTile("Retour / débit demandé", "%"),
         }
         for t in self.tiles.values():
             tiles.addWidget(t)
@@ -203,6 +207,13 @@ class VehicleTab(QWidget):
             pl.setContentsMargins(0, 4, 0, 0)
             pl.addWidget(pw)
             self.cycle_tabs.addTab(page, name)
+        self.balance_table = QTableWidget(0, 2)
+        self.balance_table.setHorizontalHeaderLabels(["Énergie sur le cycle", "Wh"])
+        self.balance_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.balance_table.verticalHeader().hide()
+        self.balance_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        self.balance_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
+        self.cycle_tabs.addTab(self.balance_table, "Bilan du pack")
         lay.addWidget(self.cycle_tabs, 1)
         self.lbl_battery = QLabel("")
         self.lbl_battery.setWordWrap(True)
@@ -308,7 +319,7 @@ class VehicleTab(QWidget):
 
         def job(progress):
             e = env if env is not None else drive.envelope(motor, dst)
-            mp = emap if emap is not None and emap.envelope is e else None
+            mp = emap if emap is not None and emap.envelope is e and emap.settings == st else None
             if mp is None:
                 t, w = losses.default_grid(motor, e, st, 120, 90)
                 mp = losses.efficiency_map(motor, t, w, dst, st, envelope=e)
@@ -350,7 +361,6 @@ class VehicleTab(QWidget):
         self.lbl_gear.setText(f"G proposé {fr(sizing.gear_ratio)} (G max vitesse {fr(sizing.gear_ratio_max)}) : {feas}")
         s = res.summary
         self.tiles["distance"].set_value(fr(s.distance_m / 1000))
-        self.tiles["energy"].set_value(fr(s.energy_j / 3600))
         self.tiles["whkm"].set_value(fr(s.wh_per_km))
         self.tiles["regen"].set_value(fr_fixed(s.regen_percent, 1))
         self.lbl_warning.setText(
@@ -381,24 +391,50 @@ class VehicleTab(QWidget):
             b = battery.simulate(pack, res.p_battery, np.diff(cycle.t), self.spin_soc0.value() / 100.0)
         except ValueError as exc:
             self.battery_result = self.dc_check = None
+            self.plot_soc.clear()
+            self.balance_table.setRowCount(0)
+            self.tiles["energy"].set_value("—")
+            self._draw_power(res, cycle)
             self.lbl_battery.setText(f"Batterie : {exc}")
             self.battery_done.emit(None)
             return
         self.battery_result = b
+        energy = b.energy_balance()
+        self.tiles["energy"].set_value(fr(energy.terminal_wh))
+        self._draw_power(res, cycle, b)
+        rows = (
+            ("Demande nette du cycle", energy.requested_wh),
+            ("Énergie débitée aux bornes", energy.drawn_wh),
+            ("Énergie récupérée aux bornes", energy.returned_wh),
+            ("Énergie nette aux bornes", energy.terminal_wh),
+            ("Pertes Joule du pack", energy.loss_wh),
+            ("Énergie nette prise aux cellules", energy.chemical_wh),
+            ("Demande de décharge non fournie", energy.shortfall_wh),
+            ("Récupération refusée", energy.refused_wh),
+        )
+        self.balance_table.setRowCount(len(rows))
+        for row, (label, value) in enumerate(rows):
+            self.balance_table.setItem(row, 0, QTableWidgetItem(label))
+            self.balance_table.setItem(row, 1, QTableWidgetItem(fr(value)))
         self.plot_soc.clear()
         self.plot_soc.plot(cycle.t, 100.0 * b.soc, pen=pg.mkPen(theme.color("green"), width=2), name="SOC")
         parts = [f"Batterie : SOC {fr_fixed(100 * b.soc[0], 1)} % → {fr_fixed(100 * b.soc[-1], 1)} %",
-                 f"énergie prise aux cellules {fr(b.chemical_energy_wh)} Wh (pertes du pack {fr(b.energy_wh('p_loss'))} Wh)",
-                 f"récupération refusée {fr(b.energy_wh('regen_refused'))} Wh",
-                 f"puissance non fournie {fr(b.energy_wh('shortfall'))} Wh"]
-        dc = battery.dc_link_check(b, vehicle.phase_voltage(res, emap))
+                 f"énergie prise aux cellules {fr(energy.chemical_wh)} Wh"]
+        if energy.shortfall_wh > 0 or energy.refused_wh > 0:
+            parts.append(f"Cycle imposé : décharge non fournie {fr(energy.shortfall_wh)} Wh, "
+                         f"récupération refusée {fr(energy.refused_wh)} Wh. Vitesse et couple imposés.")
+        st = emap.settings
+        modulation = (st.inverter_params.modulation if st.inverter_model == "moyen"
+                      and st.inverter_params is not None else "svpwm")
+        dc = battery.dc_link_check(b, vehicle.phase_voltage(res, emap), modulation)
+        pwm = modulation.upper()
         self.dc_check = dc
         if dc.short_steps:
             parts.append(f"<span style='color:{theme.color('alert_fg')}'>tension du pack insuffisante pendant "
-                         f"{fr(dc.short_time)} s (marge min {fr(dc.min_margin)} V) : l'onduleur (MLI vectorielle) "
+                         f"{fr(dc.short_time)} s (marge min {fr(dc.min_margin)} V) : l'onduleur ({pwm}) "
                          f"ne peut pas appliquer la tension de la carte</span>")
         elif np.isfinite(dc.min_margin):
-            parts.append(f"tension DC suffisante (MLI vectorielle, besoin max {fr(float(np.max(dc.required)))} V, "
+            parts.append(f"tension DC suffisante ({pwm}, besoin max {fr(float(np.max(dc.required)))} V, "
                          f"marge min {fr(dc.min_margin)} V)")
         self.lbl_battery.setText(" · ".join(parts))
         self.battery_done.emit(b)
@@ -410,18 +446,26 @@ class VehicleTab(QWidget):
         self.status_message.emit(msg)
         self.simulation_failed.emit(msg)
 
+    def _draw_power(self, res: vehicle.DriveResult, cycle: vehicle.Cycle,
+                    pack: battery.BatteryResult | None = None) -> None:
+        """Interval averages as steps; show the terminal response when the pack limits demand."""
+        self.plot_power.clear()
+        self.plot_power.plot(cycle.t, res.p_shaft / 1000, stepMode="center",
+                             pen=pg.mkPen(theme.color("orange"), width=1.2), name="arbre moteur")
+        self.plot_power.plot(cycle.t, res.p_battery / 1000, stepMode="center",
+                             pen=pg.mkPen(theme.color("blue"), width=1.5), name="demande aux bornes")
+        if pack is not None and (pack.shortfall.any() or pack.regen_refused.any()):
+            pen = pg.mkPen(theme.color("green"), width=2, style=Qt.PenStyle.DashLine)
+            self.plot_power.plot(cycle.t, pack.p_terminal / 1000, stepMode="center", pen=pen, name="aux bornes du pack")
+        self.plot_power.addLine(y=0, pen=pg.mkPen(theme.color("grey")))
+
     def _draw(self, res: vehicle.DriveResult, cycle: vehicle.Cycle) -> None:
         self.plot_speed.clear()
-        self.plot_power.clear()
         self.plot_motor.clear()
         self.plot_speed.plot(cycle.t, cycle.v * KMH, pen=pg.mkPen(theme.color("blue"), width=2), name=cycle.name)
         if res.outside.any():
             self.plot_speed.plot(res.t[res.outside], res.v[res.outside] * KMH, pen=None, symbol="o", symbolSize=7,
                                  symbolBrush=theme.color("red"), symbolPen=None, name="hors enveloppe")
-        self.plot_power.plot(res.t, res.p_shaft / 1000, pen=pg.mkPen(theme.color("orange"), width=1.2),
-                             name="arbre moteur")
-        self.plot_power.plot(res.t, res.p_battery / 1000, pen=pg.mkPen(theme.color("green"), width=1.5), name="batterie")
-        self.plot_power.addLine(y=0, pen=pg.mkPen(theme.color("grey")))
         self.plot_motor.plot(res.t, res.torque, pen=pg.mkPen(theme.color("blue"), width=1.2),
                              name="couple à l'arbre (négatif en récupération)")
         self.plot_motor.addLine(y=0, pen=pg.mkPen(theme.color("grey")))

@@ -99,3 +99,31 @@ def test_required_dc_voltage_is_the_inverse_of_the_linear_range(modulation):
         inv.required_dc_voltage(-1.0)
     with pytest.raises(ValueError):
         inv.required_dc_voltage(100.0, "sixstep")
+
+
+@pytest.mark.parametrize("modulation", ["spwm", "svpwm"])
+@pytest.mark.parametrize("fraction", [0, .45, 1])
+def test_switch_states_and_phase_volt_seconds_across_all_sectors(modulation, fraction):
+    from dataclasses import replace
+
+    params = replace(P, modulation=modulation)
+    volts = fraction * inv.max_phase_voltage(params)
+    for angle in np.arange(-12, 37) * np.pi / 18:
+        wave = inv.switching_period(params, volts, angle)
+        dt = np.diff(wave.edges)
+        expected = np.sqrt(2) * volts * np.cos(angle - np.array([0, 2*np.pi/3, -2*np.pi/3]))
+        assert wave.edges[0] == 0
+        assert wave.edges[-1] == pytest.approx(1 / params.f_sw)
+        assert np.all(dt > 0)
+        assert np.allclose(wave.phase_v.sum(axis=1), 0)
+        line_ab = params.v_dc * (wave.upper_gates[:, 0].astype(int) - wave.upper_gates[:, 1])
+        assert wave.phase_v[:, 0] - wave.phase_v[:, 1] == pytest.approx(line_ab)
+        assert dt @ wave.phase_v * params.f_sw == pytest.approx(expected, abs=1e-10)
+        assert wave.mean_phase_v == pytest.approx(expected, abs=1e-10)
+
+
+def test_switching_period_bounds():
+    with pytest.raises(ValueError, match="range"):
+        inv.switching_period(P, 1.05 * inv.max_phase_voltage(P), 0)
+    with pytest.raises(ValueError, match="finite"):
+        inv.switching_period(P, 10, math.nan)

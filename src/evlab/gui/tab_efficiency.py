@@ -11,6 +11,8 @@ its bars only draw each term as a share of P_in (no number is derived from them)
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import numpy as np
 import matplotlib
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
@@ -103,8 +105,12 @@ class EfficiencyTab(QWidget):
         self.combo_inv_model.addItem("moyen IGBT/diode (A35)", "moyen")
         self.combo_inv_model.setToolTip("Linéaire : modèle de base. Moyen : pertes de conduction et de commutation "
                                         "des IGBT et des diodes (core.inverter), limite de tension du bus continu")
+        self.combo_modulation = QComboBox()
+        self.combo_modulation.addItem("Vectorielle (SVPWM)", "svpwm")
+        self.combo_modulation.addItem("Sinusoïdale (SPWM)", "spwm")
+        self.combo_modulation.setToolTip("Tension simple efficace maximale : V_dc/√6 en SVPWM, V_dc/(2√2) en SPWM")
         self.spin_vdc = french_spin(50.0, 2000.0, 0, "V", inverter.DEMO_A35["v_dc"])
-        self.spin_vdc.setToolTip("Tension du bus continu (démo A35) ; tension simple max V_dc/√6 en SVPWM")
+        self.spin_vdc.setToolTip("Tension nominale du bus continu du modèle moyen (démo A35)")
         self.spin_fsw = french_spin(0.5, 100.0, 1, "kHz", inverter.DEMO_A35["f_sw"] / 1000.0)
         self.spin_fsw.setToolTip("Fréquence de découpage (démo A35)")
         self.combo_inv_model.currentIndexChanged.connect(self._inverter_model_changed)
@@ -112,6 +118,7 @@ class EfficiencyTab(QWidget):
         form.addRow("Modèle onduleur", self.combo_inv_model)
         form.addRow("Onduleur fixe", self.spin_inv0)
         form.addRow("Onduleur proportionnel", self.spin_invk)
+        form.addRow("Modulation", self.combo_modulation)
         form.addRow("Bus continu V_dc", self.spin_vdc)
         form.addRow("Découpage f_sw", self.spin_fsw)
         self._inverter_model_changed()
@@ -148,6 +155,9 @@ class EfficiencyTab(QWidget):
         self.btn_png.clicked.connect(self._choose_png)
         lv.addWidget(self.btn_compute)
         lv.addWidget(self.btn_png)
+        self.btn_pwm = QPushButton("Explorer la commutation MLI")
+        self.btn_pwm.clicked.connect(self._open_pwm)
+        lv.addWidget(self.btn_pwm)
         lv.addStretch(1)
         root.addWidget(scroll_panel(left))
 
@@ -170,6 +180,15 @@ class EfficiencyTab(QWidget):
         root.addWidget(map_card, 1)
 
         self.on_motor_changed(recompute=False)
+
+    def _open_pwm(self) -> None:
+        from evlab.gui.pwm_lab import PwmLab
+
+        params = self.settings().inverter_params or inverter.demo_inverter()
+        volts = self.session.motor.v_phase
+        if self._selected_ok() and self.emap.valid[self.selected]:
+            volts = float(self.emap.v[self.selected])
+        PwmLab(params, volts, self).show()
 
     def _build_point_panel(self) -> QWidget:
         """« Bilan au point »: values of the map at one grid point and the loss terms (core arrays)."""
@@ -287,6 +306,10 @@ class EfficiencyTab(QWidget):
     def settings(self) -> losses.LossSettings:
         """Core LossSettings from the fields (raises ValueError)."""
         use_tw = self.spin_tw.isEnabled()
+        params = None
+        if self.combo_inv_model.currentData() == "moyen":
+            params = replace(inverter.demo_inverter(self.spin_vdc.value(), 1000.0 * self.spin_fsw.value()),
+                             modulation=self.combo_modulation.currentData())
         return losses.LossSettings(
             beta=self.spin_beta.value(),
             winding_temperature_k=self.spin_tw.value() + T_ZERO_C if use_tw else None,
@@ -296,8 +319,7 @@ class EfficiencyTab(QWidget):
             inverter_fixed_w=self.spin_inv0.value(),
             inverter_fraction=self.spin_invk.value() / 100.0,
             inverter_model=self.combo_inv_model.currentData(),
-            inverter_params=(inverter.demo_inverter(v_dc=self.spin_vdc.value(), f_sw=1000.0 * self.spin_fsw.value())
-                             if self.combo_inv_model.currentData() == "moyen" else None),
+            inverter_params=params,
         )
 
     def _inverter_model_changed(self, _index: int = 0) -> None:
@@ -305,7 +327,7 @@ class EfficiencyTab(QWidget):
         moyen = self.combo_inv_model.currentData() == "moyen"
         for w in (self.spin_inv0, self.spin_invk):
             w.setEnabled(not moyen)
-        for w in (self.spin_vdc, self.spin_fsw):
+        for w in (self.spin_vdc, self.spin_fsw, self.combo_modulation):
             w.setEnabled(moyen)
         if hasattr(self, "chip_demo"):  # not yet built during the panel's construction
             self._update_demo_chip()

@@ -257,3 +257,15 @@ def test_acceleration_time_uses_the_vehicle_grade(motor, env):
     t_flat = vehicle.acceleration_time(flat, motor, env, LOSS, 50 / 3.6)
     assert vehicle.acceleration_time(down, motor, env, LOSS, 50 / 3.6) < t_flat
     assert vehicle.acceleration_time(up, motor, env, LOSS, 50 / 3.6) > t_flat
+
+
+def test_drag_work_of_linear_ramps_independent_of_cycle_sampling(motor, env, emap):
+    veh = vehicle.demo_quadricycle()
+    times = [0., 10., 25., 43.]
+    speeds = [0., 15., 15., 4.]
+    # Exact integral of v³ on two ramps and a constant-speed plateau.
+    integral = 10 * 15**3 / 4 + 15 * 15**3 + 18 * (15**4 - 4**4) / (4 * (15 - 4))
+    for t in (times, sorted(times + [1., 4.5, 27., 42.])):
+        cycle = Cycle(np.array(t), np.interp(t, times, speeds), "ramp", True)
+        run = vehicle.simulate(cycle, veh, motor, env, emap, LOSS)
+        assert run.balance["aero"] == pytest.approx(0.5 * vehicle.RHO_AIR * veh.cx_s * integral, rel=1e-13)

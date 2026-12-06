@@ -117,3 +117,32 @@ def test_demo_chip_lists_vehicle_drive_and_inverter(tab):
 def test_wltc_class_from_core(tab, win):
     sizing, _res, _cycle, emap, veh = tab.result
     assert sizing.wltc_class == vehicle.wltc_class_for(win.session.motor, emap.envelope, emap.settings, veh)
+
+
+def test_pack_limits_are_visible_in_kpi_energy_table_and_power_plot(tab):
+    tab.spin_cells.setValue(10)
+    tab.spin_soc0.setValue(5)
+    pack = tab.battery_result
+    ledger = pack.energy_balance()
+    assert ledger.shortfall_wh > 0 and ledger.refused_wh > 0
+    assert tab.tiles["energy"].value.text() == f"{fr(ledger.terminal_wh)} Wh"
+    assert tab.balance_table.item(7, 1).text() == fr(ledger.refused_wh)
+    assert "Cycle imposé" in tab.lbl_battery.text()
+    curves = {item.name(): item for item in tab.plot_power.listDataItems()}
+    assert np.array_equal(curves["aux bornes du pack"].yData, pack.p_terminal / 1000)
+    assert np.array_equal(curves["demande aux bornes"].yData, pack.p_requested / 1000)
+
+
+def test_spwm_setting_reaches_cycle_voltage_check(qtbot, tab, win):
+    from evlab.core import inverter
+
+    eff = win.tabs.widget(2)
+    eff.combo_inv_model.setCurrentIndex(1)
+    eff.combo_modulation.setCurrentIndex(1)
+    with qtbot.waitSignal(tab.simulation_done, timeout=TIMEOUT):
+        tab.simulate()
+    _, res, _, emap, _ = tab.result
+    assert emap.settings.inverter_params.modulation == "spwm"
+    required = inverter.required_dc_voltage(vehicle.phase_voltage(res, emap), "spwm")
+    assert np.array_equal(tab.dc_check.required, required)
+    assert "SPWM" in tab.lbl_battery.text()

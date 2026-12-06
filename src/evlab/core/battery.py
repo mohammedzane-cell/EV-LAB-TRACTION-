@@ -10,7 +10,7 @@ Equivalent circuit of the pack: an open-circuit voltage V_oc(SOC) in series with
 - Limits, never silently applied: a discharge beyond the current limit or beyond the power ceiling
   V_oc²/(4R), or below the minimum SOC, is reduced and the missing power recorded as « shortfall »;
   a charge beyond the charge-current limit or above the maximum SOC is reduced and the refused
-  regenerative power recorded (it goes to the friction brakes).
+  regenerative power recorded at the pack terminals.
 - SOC: Coulomb counting, SOC_{k+1} = SOC_k − I_k·Δt_k/Q, with the current of the step held constant.
 - Energy per step: V_oc·I·Δt (chemical) = P·Δt (terminal) + R·I²·Δt (Joule loss in the pack).
 
@@ -111,7 +111,7 @@ class PackParams:
 
     def energy_wh(self) -> float:
         """Nominal energy ∫ V_oc dQ over SOC 0 → 1, Wh."""
-        s = np.linspace(0.0, 1.0, 1001)
+        s = np.unique([0.0, *self.cell.soc, 1.0])
         return float(np.trapezoid(ocv(self, s), s)) * self.capacity_c / 3600.0
 
 
@@ -140,10 +140,34 @@ def ocv(pack: PackParams, soc: ArrayLike) -> np.ndarray | float:
 
 def current_for_power(v_oc: float, r: float, p: float) -> float:
     """Current (A, > 0 discharging) that delivers terminal power p (W) from (V_oc, R); p ≤ V_oc²/(4R)."""
-    disc = v_oc * v_oc - 4.0 * r * p
-    if disc < 0:
+    if not (math.isfinite(v_oc) and v_oc > 0 and math.isfinite(r) and r >= 0 and math.isfinite(p)):
+        raise ValueError("need finite V_oc > 0 V, R >= 0 Ω and finite terminal power in W")
+    if r == 0:
+        return p / v_oc
+    if p > v_oc * v_oc / (4.0 * r):
         raise ValueError(f"power {p:.4g} W above the pack's ceiling V_oc²/(4R) = {v_oc * v_oc / (4 * r):.4g} W")
-    return (v_oc - math.sqrt(disc)) / (2.0 * r)
+    # Rationalized low-current root. At the rounded ceiling the discriminant
+    # can be a few ulps below zero even after the feasibility check above.
+    disc = max(0.0, v_oc * v_oc - 4.0 * r * p)
+    return 2.0 * p / (v_oc + math.sqrt(disc))
+
+
+@dataclass(frozen=True)
+class PackEnergyBalance:
+    """Integrated step energies in Wh. Drawn, returned, loss, shortfall and refused are magnitudes.
+
+    requested = terminal + shortfall − refused; terminal = drawn − returned;
+    chemical = terminal + loss (step-start OCV as in the SOC integrator).
+    """
+
+    requested_wh: float
+    drawn_wh: float
+    returned_wh: float
+    terminal_wh: float
+    loss_wh: float
+    chemical_wh: float
+    shortfall_wh: float
+    refused_wh: float
 
 
 @dataclass(frozen=True)
@@ -162,12 +186,26 @@ class BatteryResult:
     p_terminal: np.ndarray  # W, delivered (> 0) or accepted (< 0) at the terminals
     p_loss: np.ndarray  # W, R·I²
     shortfall: np.ndarray  # W, discharge demand that could not be delivered
-    regen_refused: np.ndarray  # W, charging power refused (goes to the friction brakes)
+    regen_refused: np.ndarray  # W, charging power refused at the pack terminals
     pack: PackParams
 
     def energy_wh(self, name: str) -> float:
         """∫ name·dt in Wh for a power series (e.g. "p_terminal", "p_loss", "regen_refused")."""
         return float(np.sum(getattr(self, name) * self.dt)) / 3600.0
+
+    def energy_balance(self) -> PackEnergyBalance:
+        """Requested, transferred and unserved energies for this prescribed cycle, Wh."""
+        step_wh = self.p_terminal * self.dt / 3600.0
+        return PackEnergyBalance(
+            requested_wh=self.energy_wh("p_requested"),
+            drawn_wh=float(np.maximum(step_wh, 0.0).sum()),
+            returned_wh=float(np.maximum(-step_wh, 0.0).sum()),
+            terminal_wh=self.energy_wh("p_terminal"),
+            loss_wh=self.energy_wh("p_loss"),
+            chemical_wh=self.chemical_energy_wh,
+            shortfall_wh=self.energy_wh("shortfall"),
+            refused_wh=self.energy_wh("regen_refused"),
+        )
 
     @property
     def chemical_energy_wh(self) -> float:
@@ -191,8 +229,12 @@ def simulate(pack: PackParams, p_terminal: ArrayLike, dt: ArrayLike, soc0: float
     soc = np.empty(n + 1)
     soc[0] = soc0
     out = {k: np.zeros(n) for k in ("current", "v_oc", "p_terminal", "p_loss", "shortfall", "regen_refused")}
+    # The cell table and initial SOC have already been validated. Look up the
+    # step-start pack OCV directly without revalidating arrays on every step.
+    soc_knots = np.asarray(pack.cell.soc)
+    voltage_knots = pack.n_series * np.asarray(pack.cell.ocv)
     for k in range(n):
-        voc = ocv(pack, min(max(soc[k], 0.0), 1.0))
+        voc = float(np.interp(soc[k], soc_knots, voltage_knots))
         p = p_req[k]
         if p >= 0:  # discharge: current limit, power ceiling, SOC floor
             room = max(0.0, (soc[k] - pack.soc_min) * q / d[k])  # current that would empty the window

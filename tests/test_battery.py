@@ -159,3 +159,40 @@ def test_driven_by_a_real_vehicle_simulation():
     assert batt.soc[-1] < 0.9 and batt.energy_wh("p_loss") > 0
     regen = res.p_battery < 0
     assert regen.any() and np.all(batt.current[regen] < 0)  # regeneration charges the pack
+
+
+@pytest.mark.parametrize("power", [6000.0, -6000.0, 1e-12, -1e-12])
+def test_low_resistance_or_low_power_keeps_sign_and_magnitude(power):
+    current = bt.current_for_power(600.0, 1e-16, power)
+    assert current == pytest.approx(power / 600.0, rel=2e-15, abs=0)
+
+
+def test_pack_energy_integrates_every_ocv_knot():
+    from dataclasses import replace
+
+    cell = replace(bt.DEMO_CELL_A34, soc=(0.1001, 0.1002), ocv=(3.0, 4.0))
+    pack = bt.PackParams(cell, n_series=7, n_parallel=3)
+    exact_cell_v = 3 * 0.1001 + 3.5 * 0.0001 + 4 * 0.8998
+    assert pack.energy_wh() == pytest.approx(exact_cell_v * 7 * 3 * cell.capacity_ah, rel=1e-13)
+
+
+def test_pack_ledger_reconciles_bidirectional_limits_on_nonuniform_steps():
+    req = np.array([70000., -45000., 4500., -985., 1000.])
+    dt = np.array([7., 3., 1.5, 75., 16.])
+    result = bt.simulate(PACK, req, dt, soc0=PACK.soc_min)
+    ledger = result.energy_balance()
+    assert ledger.shortfall_wh > 0 and ledger.refused_wh > 0
+    assert ledger.requested_wh == pytest.approx(np.dot(req, dt) / 3600)
+    assert ledger.drawn_wh == pytest.approx(np.dot(np.maximum(result.current, 0) * result.v_terminal, dt) / 3600)
+    assert ledger.returned_wh == pytest.approx(np.dot(np.maximum(-result.current, 0) * result.v_terminal, dt) / 3600)
+    assert ledger.drawn_wh - ledger.returned_wh == pytest.approx(ledger.terminal_wh)
+    assert ledger.requested_wh == pytest.approx(ledger.terminal_wh + ledger.shortfall_wh - ledger.refused_wh)
+    assert ledger.chemical_wh == pytest.approx(ledger.terminal_wh + ledger.loss_wh)
+
+
+def test_current_for_power_ideal_source_and_invalid_parameters():
+    assert bt.current_for_power(600.0, 0.0, -3000.0) == -5.0
+    assert bt.current_for_power(600.0, 0.5, 600.0**2 / 2) == 600.0
+    for voc, r, p in [(0., 1., 1.), (-1., 1., 1.), (600., -1., 1.), (600., 1., np.nan)]:
+        with pytest.raises(ValueError):
+            bt.current_for_power(voc, r, p)

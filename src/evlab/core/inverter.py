@@ -185,3 +185,45 @@ def active_vector(k: int, v_dc: float) -> tuple[float, float]:
         raise ValueError(f"active vector index must be 1…6, got {k!r}")
     a = (k - 1) * math.pi / 3
     return 2 * v_dc / 3 * math.cos(a), 2 * v_dc / 3 * math.sin(a)
+
+
+@dataclass(frozen=True)
+class SwitchingPeriod:
+    """Ideal two-level bridge at a held αβ reference, over one carrier period.
+
+    edges are interval boundaries (s). Each row of upper_gates describes the
+    three upper switches during that interval. phase_v is the corresponding
+    line-to-neutral voltage (V) for an isolated symmetric star point.
+    """
+
+    edges: np.ndarray
+    upper_gates: np.ndarray
+    phase_v: np.ndarray
+    mean_phase_v: np.ndarray
+
+
+def switching_period(p: InverterParams, v_phase_rms: float, angle_rad: float) -> SwitchingPeriod:
+    """Center-aligned ideal SPWM or symmetric SVPWM for one carrier period.
+
+    v_phase_rms (V) sets the balanced fundamental amplitude. angle_rad is
+    the electrical angle of the held space vector from phase A. Switches
+    are complementary, with zero dead time and zero device voltage drop.
+    """
+    if not math.isfinite(angle_rad):
+        raise ValueError("angle_rad must be finite")
+    m = modulation_index(p, v_phase_rms)
+    axes = np.array([0.0, 2.0 * math.pi / 3, -2.0 * math.pi / 3])
+    refs = m * np.cos(angle_rad - axes)
+    if p.modulation == "svpwm":
+        refs -= 0.5 * (refs.max() + refs.min())
+    # Only numerical roundoff is clipped at validated modulation boundaries.
+    duties = np.clip((1.0 + refs) / 2.0, 0.0, 1.0)
+    period = 1.0 / p.f_sw
+    begins = (1.0 - duties) * (0.5 * period)
+    ends = period - begins
+    edges = np.unique(np.r_[0.0, begins, ends, period])
+    mid = 0.5 * (edges[:-1] + edges[1:])[:, None]
+    gates = (begins <= mid) & (mid < ends)
+    poles = p.v_dc * gates
+    phase_v = poles - poles.mean(axis=1, keepdims=True)
+    return SwitchingPeriod(edges, gates, phase_v, (np.diff(edges) / period) @ phase_v)
