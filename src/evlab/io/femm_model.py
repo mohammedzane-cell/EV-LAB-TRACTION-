@@ -368,12 +368,18 @@ def _build(femm, case: FemCase, fem_file: Path) -> None:
     femm.mi_saveas(_femm_path(fem_file))
 
 
-def sample_points(case: FemCase) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """(θ mid-gap in rad, r grid in mm, θ grid in rad, xy of every sampled point in mm, gap points first)."""
+def _sample_axes(case: FemCase) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     g = case.geometry
     theta = 2.0 * math.pi * (np.arange(case.n_gap) + 0.5) / case.n_gap
     r_grid = np.linspace(g.r_rotor * 0.35, g.r_outer * 0.999, case.n_radial)
     th_grid = 2.0 * math.pi * (np.arange(case.n_angular) + 0.5) / case.n_angular  # off the slot axes
+    return theta, r_grid, th_grid
+
+
+def sample_points(case: FemCase) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """(θ mid-gap in rad, r grid in mm, θ grid in rad, xy of every sampled point in mm, gap points first)."""
+    g = case.geometry
+    theta, r_grid, th_grid = _sample_axes(case)
     rr, tt = np.meshgrid(r_grid, th_grid, indexing="ij")
     xy = np.vstack([np.column_stack([g.r_mid_gap * np.cos(theta), g.r_mid_gap * np.sin(theta)]),
                     np.column_stack([(rr * np.cos(tt)).ravel(), (rr * np.sin(tt)).ravel()])])
@@ -533,9 +539,11 @@ def run(case: FemCase, out_dir: str | Path, progress: Callable[[int, int], None]
             t = case.frame_time(k)
             cur = case.currents(t)
             got = link.solve(cur, fem_file)
-            if not np.allclose(got, cur, rtol=1e-9, atol=1e-9 * case.current):
+            if got.shape != (3,) or not np.allclose(got, cur, rtol=1e-9, atol=1e-9 * case.current):
                 raise RuntimeError(f"FEMM solved frame {k} with currents {got} instead of {cur}")
             b = link.sample(xy)
+            if b.shape != xy.shape or not np.isfinite(b).all():
+                raise RuntimeError(f"incomplete or non-finite FEMM field samples at frame {k}")
             bg, bm = b[: case.n_gap], b[case.n_gap:].reshape(case.n_radial, case.n_angular, 2)
             b_r = bg[:, 0] * np.cos(theta) + bg[:, 1] * np.sin(theta)
             solved[k] = FemFrame(t, cur, theta, b_r, r_grid, th_grid, np.hypot(bm[..., 0], bm[..., 1]))
@@ -645,16 +653,38 @@ def _case_from(d: dict) -> FemCase:
 
 def save_cache(result: FemResult, root: str | Path | None = None) -> Path:
     """Write a run to root/<cache_key>/: frame PNGs, b_r_demo.csv (θ and B_r per frame) and meta.json."""
-    if not result.frames:
-        raise ValueError("no frame to save")
-    folder = Path(root if root is not None else CACHE_DIR) / cache_key(result.case)
-    if folder.exists():
-        shutil.rmtree(folder)
-    folder.mkdir(parents=True)
+    if len(result.frames) != result.case.n_frames:
+        raise ValueError("only a complete FEM run can be cached")
+    parent = Path(root if root is not None else CACHE_DIR)
+    parent.mkdir(parents=True, exist_ok=True)
+    name = cache_key(result.case)
+    # Stage outside the discovery glob, on the same filesystem as the final directory.
+    with tempfile.TemporaryDirectory(prefix=".fem-", dir=parent) as tmp:
+        stage = Path(tmp) / "run"
+        stage.mkdir()
+        _write_cache(result, stage)
+        load_cache(stage)  # refuse corrupt data before publishing any part of it
+        folder = parent / name
+        # Retain legacy names for first recordings. Additional solves (including
+        # cases sharing the short label) get distinct, immutable directories.
+        try:
+            if not folder.exists():
+                stage.rename(folder)
+                return folder
+        except OSError:
+            if not folder.is_dir():  # real filesystem error, not a concurrent publisher
+                raise
+        run_id = Path(tmp).name.removeprefix(".fem-")
+        folder = parent / f"{name}--{time.time_ns()}-{run_id}"
+        stage.rename(folder)
+        return folder
+
+
+def _write_cache(result: FemResult, folder: Path) -> None:
     frames_meta = []
     for k, f in enumerate(result.frames):
         png = None
-        if f.png is not None and Path(f.png).exists():
+        if f.png is not None:
             png = f"frame_{k:03d}.png"
             shutil.copyfile(f.png, folder / png)
         frames_meta.append({"t_s": f.t, "currents_A": list(f.currents), "png": png})
@@ -667,7 +697,6 @@ def save_cache(result: FemResult, root: str | Path | None = None) -> Path:
             "solve_seconds": result.solve_seconds, "solved": list(result.solved),
             "case": _case_dict(result.case), "frames": frames_meta}
     (folder / "meta.json").write_text(json.dumps(meta, indent=1, ensure_ascii=False), encoding="utf-8")
-    return folder
 
 
 def load_cache(folder: str | Path) -> FemResult:
@@ -677,15 +706,39 @@ def load_cache(folder: str | Path) -> FemResult:
         meta = json.loads((folder / "meta.json").read_text(encoding="utf-8"))
         case = _case_from(meta["case"])
         data = np.loadtxt(folder / "b_r_demo.csv", delimiter=",", skiprows=1, ndmin=2)
+        frames_meta = meta["frames"]
+        if len(frames_meta) != case.n_frames or data.shape != (case.n_gap, case.n_frames + 1):
+            raise ValueError("nombre d’images ou de points incompatible avec le cas")
+        expected_theta, r_grid, th_grid = _sample_axes(case)
+        if not np.isfinite(data).all() or not np.allclose(data[:, 0], expected_theta, rtol=0, atol=1e-12):
+            raise ValueError("champ non fini ou grille angulaire incompatible")
+        seconds = float(meta["solve_seconds"])
+        solved = tuple(meta["solved"])
+        if not math.isfinite(seconds) or seconds < 0:
+            raise ValueError("durée de résolution invalide")
+        if (any(type(k) is not int or not 0 <= k < case.n_frames for k in solved)
+                or len(set(solved)) != len(solved)):
+            raise ValueError("indices des images résolues invalides")
+        frames = []
+        for k, fm in enumerate(frames_meta):
+            t = float(fm["t_s"])
+            currents = np.asarray(fm["currents_A"], dtype=float)
+            if not math.isclose(t, case.frame_time(k), rel_tol=1e-10, abs_tol=1e-14):
+                raise ValueError(f"temps incompatible pour l’image {k}")
+            if currents.shape != (3,) or not np.allclose(currents, case.currents(t), rtol=1e-9,
+                                                         atol=1e-9 * case.current):
+                raise ValueError(f"courants incompatibles pour l’image {k}")
+            png = None
+            if fm["png"] is not None:
+                if fm["png"] != f"frame_{k:03d}.png":
+                    raise ValueError(f"nom de fichier invalide pour l’image {k}")
+                png = folder / fm["png"]
+                if not png.is_file() or png.is_symlink():
+                    raise ValueError(f"fichier introuvable ou indirect pour l’image {k}")
+            frames.append(FemFrame(t, tuple(currents), data[:, 0], data[:, k + 1], r_grid, th_grid, None, png))
     except (OSError, KeyError, TypeError, ValueError) as exc:
         raise ValueError(f"cache FEM illisible ({folder.name}) : {exc}") from exc
-    if data.shape[1] != len(meta["frames"]) + 1 or data.shape[0] != case.n_gap:
-        raise ValueError(f"cache FEM incohérent ({folder.name}) : {data.shape} pour {len(meta['frames'])} images")
-    _, r_grid, th_grid, _ = sample_points(case)
-    frames = tuple(FemFrame(fm["t_s"], tuple(fm["currents_A"]), data[:, 0], data[:, k + 1], r_grid, th_grid, None,
-                            folder / fm["png"] if fm["png"] else None)
-                   for k, fm in enumerate(meta["frames"]))
-    return FemResult(case, frames, float(meta["solve_seconds"]), tuple(meta["solved"]), cached=True)
+    return FemResult(case, tuple(frames), seconds, solved, cached=True)
 
 
 def cached_runs(root: str | Path | None = None) -> list[Path]:
@@ -696,11 +749,12 @@ def cached_runs(root: str | Path | None = None) -> list[Path]:
 
 def find_cache(case: FemCase, root: str | Path | None = None) -> Path | None:
     """Saved run with exactly this case, or None."""
-    for folder in cached_runs(root):
-        if folder.name == cache_key(case):
+    key = cache_key(case)
+    for folder in reversed(cached_runs(root)):
+        if folder.name == key or folder.name.startswith(key + "--"):
             try:
                 if load_cache(folder).case == case:
                     return folder
             except ValueError:
-                return None
+                continue
     return None

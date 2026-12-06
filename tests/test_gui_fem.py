@@ -152,3 +152,14 @@ def test_real_femm_run_from_the_dialog(qtbot, tab):
     assert "1 résolue(s) par FEMM, 5 déduite(s) par symétrie" in dlg.lbl_status.text()
     qtbot.waitUntil(lambda: dlg.combo_cache.count() == 1, timeout=5000)  # saved in the (test) cache
     assert fm.load_cache(dlg.combo_cache.currentData()).case == res.case
+
+
+def test_frame_without_map_clears_previous_image(qtbot, tmp_path):
+    dlg = fem_view.FemDialog(None, wd.Winding(36, 4, 3, 7))
+    qtbot.addWidget(dlg)
+    res = _fake_result(tmp_path, n=3)
+    dlg.show_result(res)
+    assert not dlg.image.pixmap().isNull()
+    dlg.show_result(replace(res, frames=tuple(replace(f, png=None) for f in res.frames)))
+    assert "Carte spatiale indisponible" in dlg.image.text()
+    assert "non renseignés" in dlg.lbl_status.text()

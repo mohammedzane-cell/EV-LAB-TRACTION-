@@ -306,3 +306,67 @@ def test_carter_reference_uses_the_continuous_slot_fundamental(n_gap):
     scale = fm.FEMM_SIGN * wd.MU_0 / (comparison.carter * case.geometry.gap * 1e-3)
     for c, curve in zip(coefficients, curves):
         assert np.allclose(curve, scale * np.real(c * np.exp(1j * p * theta)), atol=2e-6)
+
+
+def test_overlapping_cases_and_interrupted_save_preserve_recordings(native, tmp_path):
+    from dataclasses import replace
+
+    case = fm.FemCase(n_frames=3, n_gap=72, n_radial=2, n_angular=24)
+    root = tmp_path / "cache"
+    native(case)
+    result = fm.run(case, tmp_path / "png", frames_png=False)
+    first = fm.save_cache(result, root)
+    other = replace(case, frequency=60)
+    native(other)
+    second = fm.save_cache(fm.run(other, tmp_path / "png", frames_png=False), root)
+    assert fm.cache_key(other) == fm.cache_key(case)
+    assert first != second and fm.find_cache(case, root) == first and fm.find_cache(other, root) == second
+
+    # A failed copy/publish cannot remove or overwrite either recording.
+    broken = replace(result, frames=(replace(result.frames[0], png=tmp_path / "missing.png"), *result.frames[1:]))
+    with pytest.raises(FileNotFoundError):
+        fm.save_cache(broken, root)
+    assert fm.cached_runs(root) == sorted([first, second])
+    assert np.array_equal(fm.load_cache(first).frames[0].b_r, result.frames[0].b_r)
+    latest = fm.save_cache(result, root)
+    assert fm.find_cache(case, root) == latest
+    (latest / "meta.json").write_text("{")
+    assert fm.find_cache(case, root) == first
+
+
+@pytest.mark.parametrize("field,value", [
+    ("currents_A", [2.5, -6., 7.]), ("t_s", 1.), ("png", "../plot.png"), ("png", "frame_000.png")
+])
+def test_rejects_inconsistent_cached_frame_metadata(native, tmp_path, field, value):
+    case = fm.FemCase(n_frames=1, n_gap=12, n_radial=2, n_angular=3)
+    native(case)
+    folder = fm.save_cache(fm.run(case, tmp_path, frames_png=False), tmp_path)
+    path = folder / "meta.json"
+    meta = json.loads(path.read_text(encoding="utf-8"))
+    meta["frames"][0][field] = value
+    path.write_text(json.dumps(meta))
+    with pytest.raises(ValueError, match="cache FEM"):
+        fm.load_cache(folder)
+
+
+@pytest.mark.parametrize("column,value", [(0, 0.), (1, np.nan)])
+def test_rejects_corrupt_air_gap_sample(native, tmp_path, column, value):
+    case = fm.FemCase(n_frames=1, n_gap=12, n_radial=2, n_angular=3)
+    native(case)
+    folder = fm.save_cache(fm.run(case, tmp_path, frames_png=False), tmp_path)
+    path = folder / "b_r_demo.csv"
+    data = np.loadtxt(path, skiprows=1, delimiter=",")
+    data[0, column] = value
+    np.savetxt(path, data, header="theta,B", delimiter=",")
+    with pytest.raises(ValueError, match="cache FEM"):
+        fm.load_cache(folder)
+
+
+def test_invalid_solver_field_fails_before_publication_and_closes_solver(native, tmp_path):
+    case = fm.FemCase(n_frames=1, n_gap=12, n_radial=2, n_angular=3)
+    fake = native(case)
+    fake.mo_getb = lambda x, y: [np.nan, 0]
+    with pytest.raises(RuntimeError, match="field samples at frame 0"):
+        fm.run(case, tmp_path)
+    assert "closefemm" in fake.calls
+    assert list(tmp_path.iterdir()) == []

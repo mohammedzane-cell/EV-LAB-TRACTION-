@@ -261,12 +261,12 @@ class FemDialog(QDialog):
 
         def job(progress):
             res = fm.run(case, out, progress=lambda k, n: progress(f"{k}:{n}"), cancelled=lambda: self._cancel)
-            saved = None
+            saved, warning = None, None
             if len(res.frames) == case.n_frames:  # complete run: kept in data/fem_cache
                 try:
                     saved = fm.save_cache(res)
                 except OSError:
-                    saved = None
+                    saved, warning = None, None
             return res, saved
 
         worker = CoreWorker(job)
@@ -292,11 +292,15 @@ class FemDialog(QDialog):
         self.progress.setValue(k)
 
     def _on_finished(self, payload) -> None:
-        result, saved = payload
+        result, saved, warning = payload
         self.show_result(result)
         if saved is not None:
             self.refresh_cache_list()
             self.lbl_status.setText(self.lbl_status.text() + f" Enregistré dans data/fem_cache/{saved.name}.")
+
+        if warning:
+            self.lbl_status.setText(self.lbl_status.text() + f" Enregistrement impossible : {warning}")
+            theme.set_role(self.lbl_status, "error")
 
     def _on_failed(self, message: str) -> None:
         self.btn_run.setEnabled(self.available)
@@ -330,6 +334,8 @@ class FemDialog(QDialog):
         n, n_solved = len(result.frames), len(result.solved)
         how = (f"{n_solved} résolue(s) par FEMM, {n - n_solved} déduite(s) par symétrie (rotation de 3 encoches, "
                "A+ → C− → B+)" if n_solved and n_solved < n else "toutes résolues par FEMM")
+        if not result.solved:
+            how = "indices des images directement résolues non renseignés"
         if result.cached:
             self.lbl_status.setText(f"Résultats FEM pré-calculés ({self._case_label(case)} ; {how} ; "
                                     f"géométrie démo).")
@@ -355,6 +361,8 @@ class FemDialog(QDialog):
         if f.png is not None:
             self.image.setPixmap(QPixmap(str(f.png)).scaled(
                 self.image.size(), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+        else:
+            self.image.setText("Carte spatiale indisponible pour cette image.")
         deg = np.degrees(f.theta)
         self.curve_fem.setData(deg, f.b_r)
         self.curve_an.setData(deg, self.curves_an[self.frame])
