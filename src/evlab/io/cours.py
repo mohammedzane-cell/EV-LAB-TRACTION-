@@ -17,13 +17,15 @@ evlab://page/<page>.
 
 from __future__ import annotations
 
+import json
 import math
 import re
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from functools import lru_cache
 from importlib import resources
 
+from evlab.core import circuit
 from evlab.core import cours_valeurs as cv
 from evlab.core import identification as ident
 from evlab.core.session import MotorParams
@@ -57,6 +59,7 @@ PAGES = (
     Page("05_thermique", "thermique", "5 · Thermique", "thermique"),
     Page("06_bobinage", "bobinage", "6 · Bobinage", "bobinage"),
     Page("07_optimisation", "optimisation", "7 · Optimisation", "optimisation"),
+    Page("08_atelier", "atelier", "Atelier de glissement"),
     Page("90_hypotheses", "hypotheses", "Hypothèses et limites"),
     Page("91_glossaire", "glossaire", "Glossaire des symboles"),
     Page("92_notation", "notation", "Notation : cours ↔ application"),
@@ -250,3 +253,20 @@ def rechercher(query: str) -> list[tuple[str, int]]:
         if all(counts):
             out.append((p.slug, sum(counts)))
     return out
+
+
+def slip_experiment_json(motor: MotorParams, points: list[circuit.OperatingPoint]) -> str:
+    """Self-contained inputs and SI outputs for reproducing the course's A/B comparison."""
+    payload = {
+        "schema": "evlab.slip-comparison.v1",
+        "model": "evlab.core.circuit.operating_point",
+        "fidelity": "analytical steady-state equivalent circuit",
+        "supply": "rated RMS phase voltage and frequency",
+        "motor": asdict(motor),
+        "units": {"slip": "1", "omega_mech": "rad/s", "torque": "N m", "e": "V",
+                  "i1": "A", "i2": "A", "i_fe": "A", "i_mu": "A", "power_factor": "1",
+                  "p_in": "W", "q_in": "var", "p_cu1": "W", "p_fe": "W", "p_gap": "W",
+                  "p_cu2": "W", "p_mech": "W"},
+        "points": {key: asdict(point) for key, point in zip(("A", "B"), points, strict=True)},
+    }
+    return json.dumps(payload, indent=2, ensure_ascii=False, allow_nan=False) + "\n"

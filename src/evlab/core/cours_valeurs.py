@@ -140,7 +140,8 @@ def _chain(m: MotorParams, cycle: vehicle.Cycle):
     res = vehicle.simulate(cycle, veh, m, env, emap, st)
     p = thermal.demo_thermal()
     pc, pf = thermal.cycle_losses(res, emap)
-    th = thermal.simulate(p, pc, pf, n_cycles=10, copper_ref_k=thermal.map_copper_temperature(emap, m.r1_temperature_k),
+    th = thermal.simulate(p, pc, pf, dt=np.diff(cycle.t), n_cycles=10,
+                          copper_ref_k=thermal.map_copper_temperature(emap, m.r1_temperature_k),
                           insulation_class=CLASS_EX)
     return dset, st, env, emap, veh, sizing, res, p, pc, pf, th
 
@@ -155,7 +156,8 @@ def _exemples_chaine(d: DonneesDemo) -> dict[str, float]:
     at_best = {f"best_{k}": float(getattr(emap, k)[ib]) for k in ("p_cu1", "p_cu2", "p_fe", "p_mech", "p_inv", "p_out", "p_in", "f", "i1")}
     w0 = 2.0 * math.pi * m.f_rated / m.pole_pairs
     tau_f, tau_s = thermal.time_constants(p)
-    mean_pc, mean_pf = float(np.mean(pc)), float(np.mean(pf))
+    dt = np.diff(d.cycle.t)
+    mean_pc, mean_pf = float(np.average(pc, weights=dt)), float(np.average(pf, weights=dt))
     tw_ss, ts_ss = thermal.steady_state(p, mean_pc, mean_pf)
     t_class = thermal.INSULATION_CLASSES[CLASS_EX] + T_ZERO_C
     t_ex = t_class - 10.0

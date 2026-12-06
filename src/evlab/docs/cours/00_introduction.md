@@ -4,6 +4,12 @@ EV-Traction Lab est un laboratoire virtuel de chaîne de traction de véhicule �
 asynchrone. Ce cours énonce et explique chaque loi que l'application utilise, onglet par onglet,
 dans la notation du cours de machines électriques du Pr Boughrara (ENP Alger).
 
+## Choisir un parcours
+
+- **Découverte.** Comparez un rotor à l'arrêt et un rotor au synchronisme dans l'[atelier de glissement](evlab://page/atelier).
+- **Études en génie électrique.** Repérez le couple maximal dans l'atelier, puis étudiez le rôle de la limite de courant dans l'[enveloppe](evlab://page/enveloppe).
+- **Recherche.** Examinez le changement de signe des puissances dans l'atelier et les [vérifications indépendantes des modèles](evlab://page/validation) avant de comparer des [variantes de conception](evlab://page/optimisation).
+
 ## La chaîne
 
 Un seul moteur traverse toute l'application :

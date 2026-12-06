@@ -232,3 +232,55 @@ def test_course_pdf_failure_is_reported(qtbot, win, tmp_path):
     with qtbot.waitSignal(win.export_failed, timeout=TIMEOUT):
         assert win.export_course(tmp_path / "absent" / "cours.pdf") is None
     assert "Échec de l'export du cours" in win.statusBar().currentMessage()
+
+
+def test_lab_compares_slips_from_course_and_reproduces_export(win, qtbot, tmp_path):
+    import json
+    import math
+    from dataclasses import replace
+
+    from evlab.core import circuit
+    from evlab.core.session import MotorParams
+
+    _shown(qtbot, win, lambda: win.open_course(None), "introduction")
+    win.course.btn_slip_lab.click()
+    lab = win.course.slip_lab
+    assert lab.isVisible() and win.course.current == "atelier"
+
+    # The default reference machine at synchronism and locked rotor.
+    assert lab.points[0].torque == 0.0
+    assert lab.table.item(0, 0).text() == "1500,0"
+    assert lab.points[1].omega_mech == 0.0
+    assert lab.points[1].p_mech == 0.0
+    assert lab.points[1].p_cu2 == pytest.approx(lab.points[1].p_gap)
+    lab.procedure.setCurrentIndex(1)
+    lab.slips[1].setValue(50)
+    motor = win.session.motor
+    td5_max = 3 * motor.v_phase**2 / (2 * motor.x_leak * (2 * math.pi * motor.f_rated / motor.pole_pairs))
+    assert lab.points[1].torque == pytest.approx(td5_max)
+    assert lab.markers[1].getData()[1] == pytest.approx([td5_max])
+
+    lab.procedure.setCurrentIndex(2)
+    assert lab.points[1].p_in < 0 < lab.points[0].p_in
+    win.session.set_motor(replace(motor, r1=0.4, r2p=2.2, source="Essai A/B", is_demo=True))
+    win.course.on_motor_changed()
+    assert "Essai A/B (démo)" in lab.supply.text()
+    assert lab.points[1].p_cu1 > 0
+    lab.slips[0].setValue(-2.75)
+    path = tmp_path / "deux_points.json"
+    lab.save_points(str(path))
+    data = json.loads(path.read_text(encoding="utf-8"))
+    restored = MotorParams(**data["motor"])
+    assert restored == win.session.motor
+    assert data["schema"] == "evlab.slip-comparison.v1" and data["units"]["omega_mech"] == "rad/s"
+    for key, expected_slip in (("A", -0.0275), ("B", -0.05)):
+        op = data["points"][key]
+        assert op["slip"] == expected_slip
+        replay = circuit.operating_point(restored, op["slip"])
+        assert op == pytest.approx(vars(replay))
+        assert op["p_in"] == pytest.approx(op["p_cu1"] + op["p_fe"] + op["p_cu2"] + op["p_mech"])
+    lab.close()
+    win.course.btn_slip_lab.click()
+    assert win.course.slip_lab is lab and lab.slips[0].value() == -2.75
+    with pytest.raises(OSError):
+        lab.save_points(str(tmp_path / "unavailable" / "x.json"))

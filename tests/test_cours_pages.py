@@ -199,9 +199,12 @@ def expected():
     sim = vehicle.simulate(cycle, veh, fit, env, emap, st)
     p = thermal.demo_thermal()
     pc, pf = thermal.cycle_losses(sim, emap)
-    th = thermal.simulate(p, pc, pf, n_cycles=10, copper_ref_k=thermal.map_copper_temperature(emap, fit.r1_temperature_k))
+    th = thermal.simulate(p, pc, pf, dt=np.diff(cycle.t), n_cycles=10,
+                          copper_ref_k=thermal.map_copper_temperature(emap, fit.r1_temperature_k))
     tf, ts = thermal.time_constants(p)
-    tw_ss, ts_ss = thermal.steady_state(p, float(np.mean(pc)), float(np.mean(pf)))
+    dt = np.diff(cycle.t)
+    mean_pc, mean_pf = np.dot(pc, dt) / sum(dt), np.dot(pf, dt) / sum(dt)
+    tw_ss, ts_ss = thermal.steady_state(p, mean_pc, mean_pf)
     cool = thermal.simulate(p, np.zeros(7200), np.zeros(7200), t0_k=(tw_ss, ts_ss))
     pick = (cool.t >= 1800) & (np.mod(cool.t, 600) == 0)
     tau_fit, _ = thermal.fit_cooling_curve(cool.t[pick], np.array([circuit.copper_resistance(1.0, t) for t in cool.t_w[pick]]),
@@ -232,7 +235,7 @@ def expected():
              cycle_wh_total=sim.summary.energy_j / 3600, t_0_50=vehicle.acceleration_time(veh, fit, env, st, 50 / 3.6),
              th_cw=p.c_w, th_cs=p.c_s, th_rws=p.r_ws, th_rsa=p.r_sa, th_ta=25.0, tau_rapide_min=tf / 60,
              tau_lent_min=ts / 60, tau_essai_min=tau_fit / 60, essai_n=float(np.count_nonzero(pick)), essai_debut_min=30.0,
-             p_cuivre_moy=np.mean(pc), p_fer_moy=np.mean(pf), tw_permanent=tw_ss - 273.15, ts_permanent=ts_ss - 273.15,
+             p_cuivre_moy=mean_pc, p_fer_moy=mean_pf, tw_permanent=tw_ss - 273.15, ts_permanent=ts_ss - 273.15,
              tw_max=th.summary.t_max - 273.15, tw_moy=th.summary.t_mean - 273.15, marge_classe=th.summary.margin,
              vie_h=th.summary.life_hours, t_classe_ex=155.0, t_moins_10=145.0, vie_classe=20000.0,
              vie_moins_10=40000.0, vie_plus_10=10000.0,

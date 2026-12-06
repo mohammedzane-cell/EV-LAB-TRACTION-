@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QPushButton,
     QTextBrowser,
     QTextEdit,
     QTreeWidget,
@@ -83,6 +84,10 @@ class CoursTab(QWidget):
         left.setFixedWidth(LEFT_WIDTH)
         lv = QVBoxLayout(left)
         lv.setContentsMargins(0, 0, 0, 0)
+        self.slip_lab = None
+        self.btn_slip_lab = QPushButton("Expérimenter le glissement")
+        self.btn_slip_lab.clicked.connect(self.open_slip_lab)
+        lv.addWidget(self.btn_slip_lab)
         self.search = QLineEdit()
         self.search.setPlaceholderText("Rechercher dans le cours…")
         self.search.setToolTip("Les accents et les majuscules sont ignorés : « decrochage » trouve « décrochage »")
@@ -177,6 +182,18 @@ class CoursTab(QWidget):
         return len(selections)
 
     # --- pages ---------------------------------------------------------------------------
+
+    def open_slip_lab(self) -> None:
+        """Open the modeless experiment and select the accompanying course sheet."""
+        from evlab.gui.cours_glissement import SlipLab
+
+        self.show_page("atelier")
+        if self.slip_lab is None:
+            self.slip_lab = SlipLab(self.session, self)
+        self.slip_lab.refresh_motor()
+        self.slip_lab.show()
+        self.slip_lab.raise_()
+        self.slip_lab.activateWindow()
 
     def _style_browser(self) -> None:
         pal = theme.palette()
@@ -289,6 +306,8 @@ class CoursTab(QWidget):
 
     def on_motor_changed(self) -> None:
         """A new motor was published: refresh the live values of the page shown."""
+        if self.slip_lab is not None:
+            self.slip_lab.refresh_motor()
         if self.ex is not None:
             self.show_page(self.current, keep_scroll=True)
 
