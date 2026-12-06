@@ -102,9 +102,18 @@ def run(out: Path | None) -> dict:
     report["hiding_changes_image"] = changed(plain, no_housing)
     tab.group_checks["housing"].setChecked(True)
     tab.combo_scene.setCurrentIndex(1)
-    report["powertrain_drawn"] = drawn(image("6_chaine_de_traction"))
+    bare = image("6_chaine_de_traction")
+    report["powertrain_drawn"] = drawn(bare)
+    tab.combo_body.setCurrentIndex(tab.combo_body.findData("solid"))
+    shell = image("7_vehicle_exterior")
+    tab.combo_body.setCurrentIndex(tab.combo_body.findData("cutaway"))
+    cutaway = image("8_vehicle_cutaway")
+    report["exterior_change"] = changed(bare, shell)
+    report["cutaway_change"] = changed(shell, cutaway)
     report["checks"] = {
         "renders": bool(tab.render_ok),
+        "vehicle_exterior_visible": report["exterior_change"] > 0.01,
+        "vehicle_cutaway_visible": report["cutaway_change"] > 0.01,
         "motor_drawn": report["motor_drawn"] > 0.05,
         "click_picks_a_part": report["picked_at_centre"] in motor_keys,
         "click_on_background_clears": report["picked_background"] == "",
