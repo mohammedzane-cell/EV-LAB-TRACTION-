@@ -22,6 +22,10 @@ MM = 1000.0  # scene unit: millimetre
 
 # appearance of each material role: colour, metalness, roughness, opacity (presentation only)
 MATERIALS: dict[str, tuple[str, float, float, float]] = {
+    "body_paint": ("#288895", 0.44, 0.26, 1.0),
+    "glass": ("#203440", 0.25, 0.18, 1.0),
+    "headlamp": ("#D6FBFA", 0.25, 0.13, 1.0),
+    "taillamp": ("#C54649", 0.25, 0.18, 1.0),
     "housing": ("#6C7785", 0.25, 0.5, 1.0),
     "housing_dark": ("#4C5664", 0.2, 0.55, 1.0),
     "steel": ("#A3AEBD", 0.5, 0.35, 1.0),
@@ -99,6 +103,8 @@ class SceneBridge(QObject):
     explodeChanged = Signal()
     visibilityChanged = Signal()
     coloursChanged = Signal()
+    bodyModeChanged = Signal()
+    qualityChanged = Signal()
     selectedChanged = Signal()
     labelsChanged = Signal()
     anglesChanged = Signal()
@@ -115,6 +121,8 @@ class SceneBridge(QObject):
         self._explode = 0.0
         self._visible: dict[str, bool] = {}
         self._mode = "phases"
+        self._body_mode = "bare"
+        self._quality = "medium"
         self._temps: dict[str, float] = {}  # material → fraction on the temperature scale
         self._selected = ""
         self._labels_on = True
@@ -198,6 +206,27 @@ class SceneBridge(QObject):
 
     def group_visible(self, group: str) -> bool:
         return self._visible.get(group, True)
+
+    @Property(str, notify=bodyModeChanged)
+    def bodyMode(self) -> str:
+        return self._body_mode
+
+    def set_body_mode(self, mode: str) -> None:
+        if mode not in ("bare", "solid", "cutaway", "transparent"):
+            raise ValueError(f"Unknown body mode: {mode}")
+        self._body_mode = mode
+        self.pick("")
+        self.bodyModeChanged.emit()
+
+    @Property(str, notify=qualityChanged)
+    def quality(self) -> str:
+        return self._quality
+
+    def set_quality(self, quality: str) -> None:
+        if quality not in ("low", "medium", "high"):
+            raise ValueError(f"Unknown render quality: {quality}")
+        self._quality = quality
+        self.qualityChanged.emit()
 
     def set_colour_mode(self, mode: str) -> None:
         if mode not in COLOUR_MODES:

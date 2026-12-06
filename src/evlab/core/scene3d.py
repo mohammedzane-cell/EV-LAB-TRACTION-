@@ -633,6 +633,89 @@ def _rim(lay: PowertrainLayout) -> Mesh:
     return merge(m).transformed(rotation("y", math.pi / 2))
 
 
+def _panel(rows: np.ndarray, reverse: bool) -> Mesh:
+    """Open exterior skin, with smooth shading along each longitudinal strip (metres)."""
+    builder = _Builder()
+    for a, b in zip(rows[:, :-1].transpose(1, 0, 2), rows[:, 1:].transpose(1, 0, 2)):
+        tangent = np.gradient((a + b) / 2, axis=0)
+        normal = np.cross(tangent, b - a)
+        normal /= np.linalg.norm(normal, axis=1, keepdims=True)
+        if reverse:
+            builder.add(*_strip(b, a, -normal, -normal))
+        else:
+            builder.add(*_strip(a, b, normal, normal))
+    return builder.mesh()
+
+
+def _vehicle_skin(lay: PowertrainLayout) -> list[Part]:
+    """Original illustrative two-seat body panels, m. Open skins expose the components in section."""
+    axle = lay.wheelbase / 2
+    arch_radius = 1.10 * lay.wheel_radius
+    half_length = axle + arch_radius + 0.13
+    half_width = lay.track / 2 + lay.tyre_width * 0.55
+    # Include samples on each wheel opening so its outline follows the simulated wheel radius.
+    arch_angles = np.linspace(0, math.pi, 25)
+    z = np.unique(np.r_[np.linspace(-half_length, half_length, 53),
+                        -axle + arch_radius * np.cos(arch_angles), axle + arch_radius * np.cos(arch_angles)])
+    s = z / half_length
+    width = half_width * np.interp(s, [-1, -.91, -.60, 0, .66, .89, 1], [.78, .94, 1, .98, 1, .94, .75])
+    lower = np.maximum(0.72 * lay.wheel_radius, lay.wheel_radius
+                       + np.sqrt(np.maximum(0, arch_radius**2 - (abs(z) - axle)**2)))
+    shoulder = 2.18 * lay.wheel_radius + np.interp(s, [-1, -.65, 0, .55, 1], [.07, .17, .19, .12, .01])
+    base = shoulder + .035
+    sections = [-1, -.91, -.79, -.55, -.38, -.18, .12, .23, .52, .65, .84, 1]
+    cabin = np.interp(s, sections, [.02, .04, .09, .40, .49, .52, .51, .48, .13, .055, .04, .02])
+    roof_width = width * np.interp(s, sections, [.93, .92, .91, .78, .73, .71, .69, .71, .87, .92, .93, .92])
+    parts = []
+    for side, sign in (("left", -1), ("right", 1)):
+        def row(x, y):
+            return np.stack(np.broadcast_arrays(sign * x, y, z), axis=-1)
+
+        # The outboard skin runs from the sill to the shoulder and inwards over the bonnet/roof.
+        side_rows = [row(width * .93, lower), row(width, lower + .42 * (shoulder - lower)),
+                     row(width * .985, shoulder), row(width * .948, base)]
+        glass = [side_rows[-1], row(roof_width, base + cabin * .94)]
+        roof = [glass[-1], row(roof_width * .83, base + cabin), row(0., base + cabin + .012)]
+        # Cabin glazing includes the inclined windscreen and rear glass. The centre roof and end decks are painted.
+        glazing_strip = (s > -.80) & (s < .63)
+        windshield = ((s > -.80) & (s < -.50)) | ((s > .22) & (s < .63))
+        pillar = (s > -.13) & (s < -.09)
+        def segments(rows, mask):
+            grid = np.stack(rows, axis=1)
+            breaks = np.flatnonzero(np.diff(mask)) + 1
+            bounds = np.r_[0, breaks, len(z) - 1]
+            return [_panel(grid[a:b + 1], sign > 0) for a, b in zip(bounds, bounds[1:]) if b > a and mask[a]]
+
+        paint = [_panel(np.stack(side_rows, axis=1), sign > 0)]
+        paint += segments(glass, ~glazing_strip | pillar) + segments(roof, ~windshield)
+        windows = segments(glass, glazing_strip & ~pillar) + segments(roof, windshield)
+        front = np.array([sign * width[-1], 0., z[-1]])
+        rear = np.array([sign * width[0], 0., z[0]])
+        # Front and rear fascias fill the nose below the deck; slim lighting strips mark the two ends.
+        for index in (0, -1):
+            end = z[index]
+            contour = np.array([r[index] for r in roof[::-1] + glass[:1] + side_rows[-2::-1]])
+            centreline = contour.copy()
+            centreline[:, 0] = 0
+            for p, q, pc, qc in zip(contour, contour[1:], centreline, centreline[1:]):
+                verts = np.array([p, q, qc, pc])
+                tris = np.array([[0, 1, 2], [0, 2, 3]])
+                desired = np.array([0., 0., np.sign(end)])
+                if np.cross(q - p, qc - p)[2] * end < 0:
+                    tris = tris[:, ::-1]
+                paint.append(Mesh(verts, np.tile(desired, (4, 1)), tris))
+        lift = (0., .55, 0.)
+        parts.append(Part("body_" + side, "body", "body_paint", merge(paint), explode=lift,
+                          anchor=(sign * half_width, float(base[len(base)//2]), 0.)))
+        parts.append(Part("glass_" + side, "body", "glass", merge(windows), explode=lift))
+        for label, end, height in (("headlamp", front, base[-1]), ("taillamp", rear, base[0])):
+            corner = (end[0] * .96, height - .045, end[2] + np.sign(end[2]) * .006)
+            inner = (end[0] * .18, height - .064, corner[2])
+            parts.append(Part(label + "_" + side, "body", label, cylinder_between(inner, corner, .012, 10),
+                              explode=lift))
+    return parts
+
+
 def powertrain_parts(lay: PowertrainLayout, g: MotorGeometry, pack: battery_mod.PackParams) -> list[Part]:
     """Components of the powertrain: battery, inverter, cables, motor, two-stage reduction, differential,
     half-shafts, wheels and chassis. x lateral, y up, z forward; the motor axis is along x."""
@@ -641,6 +724,7 @@ def powertrain_parts(lay: PowertrainLayout, g: MotorGeometry, pack: battery_mod.
     gx = lay.gearbox_x
     half_track = 0.5 * lay.track
     r = lay.wheel_radius
+    parts.extend(_vehicle_skin(lay))
     # chassis frame (illustrative)
     rails = [box((x, 0.20, 0.0), (0.06, 0.06, lay.wheelbase + 0.6)) for x in (-0.45, 0.45)]
     rails += [box((0.0, 0.20, z), (0.96, 0.05, 0.05)) for z in (-0.5 * lay.wheelbase, 0.15, 0.5 * lay.wheelbase - 0.45)]

@@ -76,6 +76,11 @@ NAMES = {
     "wheel_rl": "Roue arrière gauche", "wheel_rr": "Roue arrière droite", "dc_+": "Câble DC +", "dc_-": "Câble DC −",
     "ac_U": "Câble de phase U", "ac_V": "Câble de phase V", "ac_W": "Câble de phase W",
 }
+for _side, _location in (("left", "gauche"), ("right", "droit")):
+    for _part, _name in (("body", "Panneau de carrosserie"), ("glass", "Vitrage"), ("headlamp", "Phare avant"),
+                         ("taillamp", "Feu arrière")):
+        NAMES[f"{_part}_{_side}"] = f"{_name} {_location}"
+
 for _k in ("wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr"):
     NAMES[_k + "_rim"] = "Jante — " + NAMES[_k].lower()
 LABELLED = {
@@ -178,6 +183,19 @@ class Lab3DTab(QWidget):
             self.combo_colours.addItem(name, key)
         self.combo_colours.currentIndexChanged.connect(self._colour_mode_changed)
         form.addRow("Couleurs", self.combo_colours)
+        self.combo_body = QComboBox()
+        for key, name in (("bare", "Châssis nu"), ("solid", "Extérieur"), ("cutaway", "Coupe longitudinale"),
+                          ("transparent", "Transparente")):
+            self.combo_body.addItem(name, key)
+        self.combo_body.currentIndexChanged.connect(self._body_changed)
+        form.addRow("Carrosserie", self.combo_body)
+        self.body_label = form.labelForField(self.combo_body)
+        self.combo_quality = QComboBox()
+        for key, name in (("low", "Économique"), ("medium", "Standard"), ("high", "Haute · ombres")):
+            self.combo_quality.addItem(name, key)
+        self.combo_quality.setCurrentIndex(1)
+        self.combo_quality.currentIndexChanged.connect(lambda: self.bridge.set_quality(self.combo_quality.currentData()))
+        form.addRow("Qualité 3D", self.combo_quality)
         self.lbl_scale = QLabel("")
         self.lbl_scale.setWordWrap(True)
         self.lbl_scale.setProperty("role", "muted")
@@ -317,8 +335,10 @@ class Lab3DTab(QWidget):
         labels = {k: NAMES[k] for k in self.parts}
         self.bridge.set_parts(scene, parts, labels, centre, radius, main=set(LABELLED[scene]))
         self.chk_cut.setEnabled(scene == "motor")
-        self.slider_explode.setEnabled(scene == "motor")
-        if scene != "motor":
+        self.combo_body.setVisible(scene == "powertrain")
+        self.body_label.setVisible(scene == "powertrain")
+        self.slider_explode.setEnabled(scene == "motor" or self.combo_body.currentData() != "bare")
+        if not self.slider_explode.isEnabled():
             self.slider_explode.setValue(0)
         for key, page in self.group_pages.items():
             page.setVisible(key == scene)
@@ -345,6 +365,13 @@ class Lab3DTab(QWidget):
                     f"réducteur dessiné en deux étages de √G = {fr(lay.stage_ratio)}. Empattement, voie et "
                     f"emplacements : disposition illustrative.")
         self.lbl_scene.setText(text)
+
+    def _body_changed(self) -> None:
+        mode = self.combo_body.currentData()
+        self.bridge.set_body_mode(mode)
+        self.slider_explode.setEnabled(mode != "bare")
+        if mode == "bare":
+            self.slider_explode.setValue(0)
 
     def _colour_mode_changed(self) -> None:
         self.bridge.set_colour_mode(self.combo_colours.currentData())
@@ -520,7 +547,7 @@ class Lab3DTab(QWidget):
             f"v = {fr_fixed(f.v * 3.6, 1)} km/h · n moteur = {fr_fixed(f.omega_motor * RPM, 0)} tr/min · "
             f"n roues = {fr_fixed(f.omega_wheel * RPM, 0)} tr/min",
             f"C arbre = {fr_fixed(f.torque, 1)} N·m",
-            f"P batterie = {kw(f.p_battery)} · P DC onduleur = {kw(f.p_dc)}",
+            f"P batterie demandée = {kw(f.p_battery)} · P DC onduleur = {kw(f.p_dc)}",
             f"P AC moteur = {kw(f.p_ac)} · P arbre = {kw(f.p_shaft)}",
             f"P roues (moteur) = {kw(f.p_wheel)} · freins à friction = {kw(f.p_friction)}",
         ]
@@ -593,6 +620,9 @@ class Lab3DTab(QWidget):
         elif key == "terminal_box":
             out.append(f"Couplage étoile, tension simple V = {fr(m.v_phase)} V, f = {fr(m.f_rated)} Hz "
                        f"(moteur identifié, onglet 1).")
+        elif p.group == "body":
+            out.append("Enveloppe illustrative du véhicule. La coupe longitudinale découvre les composants "
+                       "du côté droit. En transparence, un clic traverse la carrosserie pour les sélectionner.")
         elif key == "battery":
             out.append(f"{facts['n_series']} cellules en série × {facts['n_parallel']}, "
                        f"{fr(facts['energy_wh'] / 1000)} kWh, {fr(facts['v_nominal'])} V à 50 % de SOC (onglet 4, "

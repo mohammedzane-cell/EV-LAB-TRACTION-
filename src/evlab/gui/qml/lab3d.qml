@@ -9,6 +9,10 @@ Item {
     id: root
     objectName: "lab3dRoot"
 
+    function skinVisible(key) {
+        return bridge.bodyMode !== "bare" && (bridge.bodyMode !== "cutaway" || key.endsWith("_left"))
+    }
+
     function angleFor(spin) {
         if (spin === "motor") return bridge.angleMotor
         if (spin === "intermediate") return bridge.angleIntermediate
@@ -39,8 +43,8 @@ Item {
         environment: SceneEnvironment {
             backgroundMode: SceneEnvironment.Color
             clearColor: bridge.theme.background
-            antialiasingMode: SceneEnvironment.MSAA
-            antialiasingQuality: SceneEnvironment.Medium
+            antialiasingMode: bridge.quality === "low" ? SceneEnvironment.NoAA : SceneEnvironment.MSAA
+            antialiasingQuality: bridge.quality === "high" ? SceneEnvironment.High : SceneEnvironment.Medium
         }
 
         Node {
@@ -58,7 +62,13 @@ Item {
                 DirectionalLight { brightness: 0.9; ambientColor: Qt.rgba(0.22, 0.23, 0.25, 1.0) }
             }
         }
-        DirectionalLight { eulerRotation: Qt.vector3d(-55, 25, 0); brightness: 1.0 }
+        DirectionalLight {
+            eulerRotation: Qt.vector3d(-55, 25, 0)
+            brightness: 1.0
+            castsShadow: bridge.quality === "high"
+            shadowMapQuality: Light.ShadowMapQualityMedium
+            shadowMapFar: bridge.radius * 5
+        }
         DirectionalLight { eulerRotation: Qt.vector3d(25, -150, 0); brightness: 0.35 }
 
         Model {  // ground of the vehicle scene
@@ -79,7 +89,8 @@ Item {
                 required property var modelData
                 property string partKey: modelData.key
                 objectName: "holder_" + partKey
-                visible: bridge.visibleGroups[modelData.group] !== false
+                property bool isBody: modelData.group === "body"
+                visible: bridge.visibleGroups[modelData.group] !== false && (!isBody || root.skinVisible(partKey))
                 position: Qt.vector3d(modelData.origin[0] + modelData.explode[0] * bridge.explode,
                                       modelData.origin[1] + modelData.explode[1] * bridge.explode,
                                       modelData.origin[2] + modelData.explode[2] * bridge.explode)
@@ -90,7 +101,7 @@ Item {
                     objectName: "part_" + holder.partKey
                     property string partKey: holder.partKey
                     geometry: bridge.geometry(holder.partKey)
-                    pickable: true
+                    pickable: !holder.isBody || bridge.bodyMode !== "transparent"
                     // the SOC column: its height is the battery SOC (core.battery via the playback)
                     scale: holder.partKey === "battery_soc" ? Qt.vector3d(1, Math.max(bridge.soc, 0.005), 1)
                                                             : Qt.vector3d(1, 1, 1)
@@ -99,9 +110,9 @@ Item {
                         baseColor: look.color
                         metalness: look.metalness
                         roughness: look.roughness
-                        opacity: look.opacity
-                        alphaMode: look.opacity < 1 ? PrincipledMaterial.Blend : PrincipledMaterial.Opaque
-                        cullMode: look.opacity < 1 ? Material.NoCulling : Material.BackFaceCulling
+                        opacity: holder.isBody && bridge.bodyMode === "transparent" ? 0.14 : look.opacity
+                        alphaMode: opacity < 1 ? PrincipledMaterial.Blend : PrincipledMaterial.Opaque
+                        cullMode: opacity < 1 || holder.isBody ? Material.NoCulling : Material.BackFaceCulling
                         emissiveFactor: bridge.selected === holder.partKey ? Qt.vector3d(0.05, 0.42, 0.50)
                                                                            : Qt.vector3d(0, 0, 0)
                     }
@@ -110,7 +121,7 @@ Item {
         }
 
         Repeater3D {  // power-flow markers (powertrain scene, during playback)
-            model: bridge.particles
+            model: bridge.bodyMode === "solid" && bridge.explode === 0 ? [] : bridge.particles
             delegate: Model {
                 required property var modelData
                 source: "#Sphere"
@@ -148,6 +159,9 @@ Item {
             required property var modelData
             property bool shown: ((bridge.labelsVisible && modelData.main) || bridge.selected === modelData.key)
                                  && bridge.visibleGroups[modelData.group] !== false
+                                 && (modelData.group !== "body" || root.skinVisible(modelData.key))
+                                 && (bridge.scene !== "powertrain" || bridge.bodyMode !== "solid"
+                                     || modelData.group === "body" || bridge.selected === modelData.key)
             property vector3d at: {
                 root.cameraTick
                 return view.mapFrom3DScene(Qt.vector3d(modelData.anchor[0] + modelData.explode[0] * bridge.explode,
