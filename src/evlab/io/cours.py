@@ -255,7 +255,17 @@ def rechercher(query: str) -> list[tuple[str, int]]:
     return out
 
 
-def slip_experiment_json(motor: MotorParams, points: list[circuit.OperatingPoint]) -> str:
+def terminal_flow(power_w: float) -> str:
+    """Classify signed model power at the machine terminals, with a 1 nW numerical zero band."""
+    if not math.isfinite(power_w):
+        raise ValueError("terminal power must be finite")
+    if abs(power_w) <= 1e-9:
+        return "balanced"
+    return "absorbed" if power_w > 0 else "returned"
+
+
+def slip_experiment_json(motor: MotorParams, points: list[circuit.OperatingPoint],
+                         guided_trial: dict | None = None) -> str:
     """Self-contained inputs and SI outputs for reproducing the course's A/B comparison."""
     payload = {
         "schema": "evlab.slip-comparison.v1",
@@ -269,4 +279,6 @@ def slip_experiment_json(motor: MotorParams, points: list[circuit.OperatingPoint
                   "p_cu2": "W", "p_mech": "W"},
         "points": {key: asdict(point) for key, point in zip(("A", "B"), points, strict=True)},
     }
+    if guided_trial is not None:
+        payload["guided_trial"] = guided_trial
     return json.dumps(payload, indent=2, ensure_ascii=False, allow_nan=False) + "\n"

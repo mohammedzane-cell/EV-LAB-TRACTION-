@@ -49,6 +49,20 @@ Source du circuit : {{moteur:source}}. Alimentation nominale à {{moteur:f_n}} H
 La solution analytique du couple maximal donne un glissement de {{moteur:g_c}} en
 valeur relative.
 
+## Défi · Freiner et restituer de l’énergie
+
+Choisissez **Freiner et restituer de l'énergie**. Gardez les réglages de départ.
+Le rotor tourne au-dessus du synchronisme aux deux points. Prédisez le sens de la
+puissance active aux bornes de la machine en B, puis choisissez **Vérifier au
+point B**. Lisez le signe du couple, la puissance mécanique interne et les trois
+pertes. Quelle quantité détermine le sens du transfert aux bornes ?
+
+Saisissez votre explication et exportez le premier essai en JSON. Réglez ensuite
+B à −5 % et faites une nouvelle prédiction. Comparez vos deux fichiers. Sur le
+moteur de référence, le couple freine dans les deux cas. Les pertes électriques
+expliquent le changement de signe de la puissance aux bornes. Pour étudier la
+charge de la batterie, il faut aussi prendre en compte le variateur et le pack.
+
 ## Consigner une conclusion
 
 Exportez les deux points en JSON depuis l'atelier. Indiquez la source du moteur,

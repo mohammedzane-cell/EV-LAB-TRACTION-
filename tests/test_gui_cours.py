@@ -284,3 +284,51 @@ def test_lab_compares_slips_from_course_and_reproduces_export(win, qtbot, tmp_pa
     assert win.course.slip_lab is lab and lab.slips[0].value() == -2.75
     with pytest.raises(OSError):
         lab.save_points(str(tmp_path / "unavailable" / "x.json"))
+
+
+def test_prediction_precedes_observation_and_exports_the_same_trial(qtbot, tmp_path):
+    import json
+    from dataclasses import replace
+
+    from evlab.core.session import Session
+    from evlab.gui.cours_glissement import SlipLab
+
+    session = Session()
+    lab = SlipLab(session)
+    qtbot.addWidget(lab)
+    lab.refresh_motor()
+    lab.show()
+    lab.procedure.setCurrentIndex(lab.procedure.findData("terminal_flow"))
+    assert not lab.table.isVisible() and not lab.plot.isVisible()
+    assert not lab.verify.isEnabled() and not lab.btn_export.isEnabled()
+    with pytest.raises(ValueError):
+        lab.save_points(str(tmp_path / "pending.json"))
+    assert not (tmp_path / "pending.json").exists()
+    # A negative torque can coexist with positive terminal electrical power.
+    for slip_b, observed in ((-0.5, "absorbed"), (-5.0, "returned")):
+        lab.slips[1].setValue(slip_b)
+        assert lab.answer is None and not lab.reflection.text()
+        lab.prediction.setCurrentIndex(lab.prediction.findData("returned"))
+        lab.verify.click()
+        assert lab.table.isVisible() and lab.plot.isVisible() and lab.btn_export.isEnabled()
+        b = lab.points[1]
+        assert b.torque < 0 and (b.p_in > 0) == (observed == "absorbed")
+        assert b.p_in == pytest.approx(b.p_mech + b.p_fe + b.p_cu1 + b.p_cu2)
+        lab.reflection.setText("Interprétation de l'étudiant")
+        lab.refresh_motor()  # same motor, same trial when the dialogue is reopened
+        path = tmp_path / f"trial_{slip_b}.json"
+        lab.save_points(str(path))
+        data = json.loads(path.read_text(encoding="utf-8"))
+        assert data["points"]["B"]["slip"] == pytest.approx(slip_b / 100)
+        assert data["guided_trial"] == {
+            "question": "terminal_active_power_direction_at_B",
+            "prediction": "returned", "observed": observed, "agrees": observed == "returned",
+            "learner_explanation": "Interprétation de l'étudiant",
+        }
+    session.set_motor(replace(session.motor, r1=0.5))
+    lab.refresh_motor()
+    assert not lab.btn_export.isEnabled() and not lab.reflection.text()
+    lab.procedure.setCurrentIndex(0)
+    assert not lab.challenge.isVisible() and lab.table.isVisible()
+    lab.save_points(str(path))
+    assert "guided_trial" not in json.loads(path.read_text(encoding="utf-8"))

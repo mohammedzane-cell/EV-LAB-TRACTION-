@@ -9,15 +9,15 @@ import pyqtgraph as pg
 from PySide6.QtCore import QIODevice, QSaveFile, QSignalBlocker, Qt
 from PySide6.QtWidgets import (
     QAbstractItemView, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout,
-    QHBoxLayout, QHeaderView, QLabel, QMessageBox, QPushButton, QTableWidget,
+    QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMessageBox, QPushButton, QTableWidget,
     QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
 from evlab.core import circuit
 from evlab.core.session import Session
 from evlab.gui import theme
-from evlab.gui.widgets import french_spin
-from evlab.io.cours import format_value, slip_experiment_json
+from evlab.gui.widgets import card, french_spin
+from evlab.io.cours import format_value, slip_experiment_json, terminal_flow
 
 # Two editable slips in percent per procedure. These are experiment inputs.
 PROCEDURES = (
@@ -28,6 +28,13 @@ PROCEDURES = (
     ("Passage en génératrice", 5.0, -5.0,
      "Le couple et la puissance électrique changent-ils de signe au même glissement ?"),
 )
+
+FLOW_CHALLENGE = "Freiner et restituer de l'énergie"
+DIRECTIONS = {
+    "absorbed": "La machine absorbe de la puissance",
+    "returned": "La machine restitue de la puissance",
+    "balanced": "La puissance active est nulle",
+}
 
 READINGS = (
     ("Vitesse (tr/min)", "omega_mech", 30.0 / math.pi),
@@ -52,6 +59,7 @@ class SlipLab(QDialog):
         root = QVBoxLayout(self)
         self.procedure = QComboBox()
         self.procedure.addItems([p[0] for p in PROCEDURES])
+        self.procedure.addItem(FLOW_CHALLENGE, "terminal_flow")
         fields = QFormLayout()
         fields.addRow("&Expérience", self.procedure)
         self.supply = QLabel()
@@ -75,6 +83,32 @@ class SlipLab(QDialog):
             self.slips.append(spin)
         controls.addStretch()
         root.addLayout(controls)
+        self.challenge, challenge_body, _ = card("Prédire le sens de la puissance active au point B")
+        choice = QHBoxLayout()
+        self.prediction = QComboBox()
+        self.prediction.setAccessibleName("Prédiction pour le point B")
+        self.prediction.addItem("Choisir une prédiction…")
+        for key, text in DIRECTIONS.items():
+            self.prediction.addItem(text, key)
+        self.verify = QPushButton("Vérifier au point B")
+        self.verify.setProperty("role", "primary")
+        self.verify.clicked.connect(self.reveal_flow)
+        self.prediction.currentIndexChanged.connect(
+            lambda index: self.verify.setEnabled(index > 0 and self.prediction.isEnabled()))
+        choice.addWidget(self.prediction, 1)
+        choice.addWidget(self.verify)
+        challenge_body.addLayout(choice)
+        self.observation = QLabel()
+        self.observation.setWordWrap(True)
+        self.observation.setTextFormat(Qt.TextFormat.PlainText)
+        challenge_body.addWidget(self.observation)
+        self.reflection = QLineEdit()
+        self.reflection.setPlaceholderText("Votre explication · reliez le couple, les pertes et la puissance aux bornes.")
+        self.reflection.setAccessibleName("Votre explication")
+        challenge_body.addWidget(self.reflection)
+        root.addWidget(self.challenge)
+        self.answer = None
+        self.evidence_key = None
         body = QHBoxLayout()
         self.table = QTableWidget(len(READINGS), 2)
         self.table.setAccessibleName("Comparaison des deux points de fonctionnement")
@@ -114,7 +148,14 @@ class SlipLab(QDialog):
         self.set_procedure(0)
 
     def set_procedure(self, index: int) -> None:
-        _, a, b, prompt = PROCEDURES[index]
+        guided = self.procedure.currentData() == "terminal_flow"
+        self.challenge.setVisible(guided)
+        if guided:
+            a, b = -5.0, -0.5
+            prompt = ("Le rotor dépasse le synchronisme. Prévoyez le sens de la puissance aux bornes "
+                      "de la machine, puis testez une autre valeur de B.")
+        else:
+            _, a, b, prompt = PROCEDURES[index]
         self.prompt.setText(prompt)
         for spin, value in zip(self.slips, (a, b)):
             with QSignalBlocker(spin):
@@ -131,12 +172,48 @@ class SlipLab(QDialog):
         self.refresh_points()
 
     def refresh_points(self) -> None:
+        key = (self.session.motor, self.procedure.currentIndex(), *(s.value() for s in self.slips))
+        if key != self.evidence_key:
+            self.evidence_key = key
+            self.answer = None
+            self.prediction.setEnabled(True)
+            self.prediction.setCurrentIndex(0)
+            self.verify.setEnabled(False)
+            self.reflection.clear()
+            self.reflection.hide()
+            self.observation.setText("Pensez au signe du couple et aux pertes du circuit avant d’afficher les résultats.")
+            show_readings = self.procedure.currentData() != "terminal_flow"
+            self.table.setVisible(show_readings)
+            self.plot.setVisible(show_readings)
+            self.btn_export.setEnabled(show_readings)
         self.calculated_motor = self.session.motor
         self.points = [circuit.operating_point(self.calculated_motor, spin.value() / 100.0) for spin in self.slips]
         for column, point in enumerate(self.points):
             self.markers[column].setData([100 * point.slip], [point.torque])
             for row, (_name, field, display_scale) in enumerate(READINGS):
                 self.table.item(row, column).setText(format_value(getattr(point, field) * display_scale, "5"))
+
+    def reveal_flow(self) -> None:
+        prediction = self.prediction.currentData()
+        if self.procedure.currentData() != "terminal_flow" or prediction not in DIRECTIONS:
+            return
+        b = self.points[1]
+        observed = terminal_flow(b.p_in)
+        self.answer = {"question": "terminal_active_power_direction_at_B", "prediction": prediction,
+                       "observed": observed, "agrees": prediction == observed}
+        outcome = "Prédiction confirmée." if prediction == observed else "Le calcul donne un autre résultat."
+        self.observation.setText(
+            f"{outcome} {DIRECTIONS[observed]}. En B, le couple vaut {format_value(b.torque, '4')} N·m "
+            f"et la puissance mécanique interne {format_value(b.p_mech, '5')} W. "
+            f"En ajoutant les pertes cuivre stator ({format_value(b.p_cu1, '4')} W), "
+            f"cuivre rotor ({format_value(b.p_cu2, '4')} W) et fer ({format_value(b.p_fe, '4')} W), "
+            f"on retrouve la puissance électrique absorbée de {format_value(b.p_in, '5')} W.")
+        self.prediction.setEnabled(False)
+        self.verify.setEnabled(False)
+        self.table.show()
+        self.plot.show()
+        self.reflection.show()
+        self.btn_export.setEnabled(True)
 
     def choose_export(self) -> None:
         path, _ = QFileDialog.getSaveFileName(self, "Exporter l'expérience", "glissement.json", "JSON (*.json)")
@@ -147,7 +224,12 @@ class SlipLab(QDialog):
                 QMessageBox.warning(self, "Export impossible", str(exc))
 
     def save_points(self, path: str) -> None:
-        data = slip_experiment_json(self.calculated_motor, self.points).encode("utf-8")
+        record = None
+        if self.procedure.currentData() == "terminal_flow":
+            if self.answer is None:
+                raise ValueError("Vérifiez la prédiction avant d'exporter l'expérience.")
+            record = {**self.answer, "learner_explanation": self.reflection.text().strip()}
+        data = slip_experiment_json(self.calculated_motor, self.points, record).encode("utf-8")
         output = QSaveFile(path)
         if not output.open(QIODevice.OpenModeFlag.WriteOnly):
             raise OSError(output.errorString())

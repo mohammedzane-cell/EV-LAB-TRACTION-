@@ -354,3 +354,11 @@ def test_print_mode_shows_answers_and_no_links():
     printed = cours.rendre("identification", ref(), imprimer=True)
     assert printed.split("## Questions")[0] == screen.split("## Questions")[0].replace(
         "[page Validation](evlab://page/validation)", "page Validation")
+
+
+def test_terminal_flow_zero_band_is_in_watts():
+    assert cours.terminal_flow(1e-9) == cours.terminal_flow(-1e-9) == "balanced"
+    assert cours.terminal_flow(1.1e-9) == "absorbed"
+    assert cours.terminal_flow(-1.1e-9) == "returned"
+    with pytest.raises(ValueError):
+        cours.terminal_flow(float("nan"))
