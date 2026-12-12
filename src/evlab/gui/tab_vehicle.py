@@ -15,7 +15,7 @@ from pathlib import Path
 import pyqtgraph as pg
 from PySide6.QtCore import Qt, QThreadPool, Signal
 from PySide6.QtWidgets import (
-    QCheckBox,
+    QCheckBox, QComboBox, QStackedWidget,
     QFileDialog,
     QFormLayout,
     QGroupBox,
@@ -57,6 +57,9 @@ class VehicleTab(QWidget):
 
     status_message = Signal(str)
     busy = Signal(bool)
+    forward_done = Signal(object)
+    forward_invalidated = Signal()
+    forward_inspect_requested = Signal(int)
     simulation_done = Signal(object)  # (Sizing, DriveResult, Cycle, EfficiencyMap)
     simulation_failed = Signal(str)
     battery_done = Signal(object)  # core.battery.BatteryResult or None (tab 9)
@@ -107,6 +110,10 @@ class VehicleTab(QWidget):
         form.addRow("Rapport G", self.spin_g)
         form.addRow("", self.btn_propose)  # own row: the label stays whole in the 300 px panel
         form.addRow(self.chk_regen)
+        self.mode = QComboBox()
+        self.mode.addItems(["Cycle imposé · demande", "Dynamique directe · limites"])
+        self.mode.setAccessibleName("Méthode de simulation")
+        lv.addWidget(self.mode)
         lv.addWidget(box)
 
         cyc = QGroupBox("Classe WLTC et cycle")
@@ -225,7 +232,23 @@ class VehicleTab(QWidget):
         for pw in (self.plot_speed, self.plot_power, self.plot_motor, self.plot_soc):
             pw.sigXRangeChanged.connect(self._sync_time_axis)
         right.addWidget(plot_card, 1)
-        root.addLayout(right, 1)
+        from evlab.gui.forward_panel import ForwardPanel
+
+        self.views = QStackedWidget()
+        prescribed = QWidget()
+        prescribed.setLayout(right)
+        self.views.addWidget(prescribed)
+        self.forward = ForwardPanel()
+        self.forward.inspect_requested.connect(self.forward_inspect_requested)
+        self.views.addWidget(self.forward)
+        root.addWidget(self.views, 1)
+        self.mode.currentIndexChanged.connect(self.views.setCurrentIndex)
+        self.mode.currentIndexChanged.connect(self._mode_changed)
+        self._revision = 0
+        for field in (self.spin_mass, self.spin_cxs, self.spin_crr, self.spin_r, self.spin_eta_g,
+                      self.spin_aux, self.spin_grade, self.spin_g, self.spin_cells, self.spin_cap, self.spin_soc0):
+            field.valueChanged.connect(self._clear_forward)
+        self.chk_regen.toggled.connect(self._clear_forward)
         self._g_from_user = False
         self._run_battery()  # pack values from core before any simulation
 
@@ -271,7 +294,35 @@ class VehicleTab(QWidget):
         self.emap = emap
         self._invalidate()
 
+    def _mode_changed(self, index: int) -> None:
+        self.btn_simulate.setText("Lancer l’essai" if index else "Simuler le cycle")
+        self.btn_propose.setEnabled(not index)
+        if index:
+            self.lbl_gear.setText("Essai avec le rapport G affiché. Les rapports PDF utilisent le cycle imposé.")
+        if self.btn_simulate.isEnabled():
+            self.simulate()
+
+    def _clear_forward(self) -> None:
+        self._revision += 1
+        self.forward.clear("Paramètres modifiés. Lancez un essai pour recalculer les limites.")
+        self.forward_invalidated.emit()
+
+    def _forward_ready(self, output) -> None:
+        revision, result = output
+        self.btn_simulate.setEnabled(True)
+        self.mode.setEnabled(True)
+        self.busy.emit(False)
+        if revision != self._revision:
+            return
+        self.stale = False
+        self.lbl_cycle.setText(result.requested.name)
+        self.lbl_class.setText("Essai sous contraintes")
+        self.forward.display(result, result.requested.name)
+        self.status_message.emit("Essai sous contraintes terminé · export CSV disponible")
+        self.forward_done.emit(result)
+
     def _invalidate(self) -> None:
+        self._clear_forward()
         self.stale = True
         if self.isVisible():
             self.simulate()
@@ -317,6 +368,14 @@ class VehicleTab(QWidget):
         user_cycle, use_proposed = self.user_cycle, not self._g_from_user
         dst = env.settings if env is not None else DEFAULT_DRIVE
 
+        direct = self.mode.currentIndex() == 1
+        pack, soc = self.pack(), self.spin_soc0.value() / 100
+        self._clear_forward()
+        revision = self._revision
+        self.mode.setEnabled(False)
+        if direct:
+            self.forward.clear("Calcul des efforts disponibles et de la vitesse…")
+
         def job(progress):
             e = env if env is not None else drive.envelope(motor, dst)
             mp = emap if emap is not None and emap.envelope is e and emap.settings == st else None
@@ -326,12 +385,15 @@ class VehicleTab(QWidget):
             cls = vehicle.wltc_class_for(motor, e, st, veh)
             path = user_cycle or wltc_file(DATA, cls) or DATA / CYCLE_FILE
             cycle = load_cycle(path)
+            if direct:
+                from evlab.core.forward import simulate_forward
+                return revision, simulate_forward(cycle, veh, motor, e, mp, pack, soc)
             sizing = vehicle.size_vehicle(motor, e, st, veh, cycle)
             v = replace(veh, gear_ratio=sizing.gear_ratio) if use_proposed else veh
             return sizing, vehicle.simulate(cycle, v, motor, e, mp, mp.settings), cycle, v, path, mp, e
 
         worker = CoreWorker(job)
-        worker.signals.finished.connect(self._on_done)
+        worker.signals.finished.connect(self._forward_ready if direct else self._on_done)
         worker.signals.failed.connect(self._on_failed)
         self._worker = worker
         self.btn_simulate.setEnabled(False)
@@ -341,6 +403,7 @@ class VehicleTab(QWidget):
         return True
 
     def _on_done(self, out) -> None:
+        self.mode.setEnabled(True)
         sizing, res, cycle, veh, path, mp, env = out
         self.result = (sizing, res, cycle, mp, veh)
         self.stale = False
@@ -440,6 +503,9 @@ class VehicleTab(QWidget):
         self.battery_done.emit(b)
 
     def _on_failed(self, message: str) -> None:
+        self.mode.setEnabled(True)
+        if self.mode.currentIndex():
+            self.forward.clear(message)
         self.btn_simulate.setEnabled(True)
         self.busy.emit(False)
         msg = f"Échec de la simulation : {message}"

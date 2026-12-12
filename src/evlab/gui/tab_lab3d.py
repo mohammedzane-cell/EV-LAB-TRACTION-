@@ -16,6 +16,8 @@ from __future__ import annotations
 import math
 from pathlib import Path
 
+import pyqtgraph as pg
+
 from PySide6.QtCore import QElapsedTimer, Qt, QTimer, QUrl, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -48,6 +50,8 @@ T_ZERO_C = 273.15  # K ↔ °C (display only)
 RPM = 60.0 / (2.0 * math.pi)  # rad/s → tr/min (display only)
 QML_FILE = Path(__file__).with_name("qml") / "lab3d.qml"
 SPEEDS = ((1.0, "× 1 (temps réel)"), (5.0, "× 5"), (20.0, "× 20"), (60.0, "× 60"))
+LIMIT_NAMES = {"motor": "enveloppe moteur", "battery": "batterie", "voltage": "tension du bus",
+               "friction": "frein mécanique", "auxiliary": "auxiliaires"}
 N_MARKERS = 5  # power-flow markers per link
 
 SCENES = (("motor", "Moteur asynchrone"), ("powertrain", "Chaîne de traction du véhicule"))
@@ -107,6 +111,7 @@ class Lab3DTab(QWidget):
         self.battery: battery_mod.BatteryResult | None = None
         self.thermal: thermal_mod.ThermalResult | None = None
         self.thermal_request = None  # callable: asks tab 5 to compute for the current cycle (set by the window)
+        self.forward_pb: scene3d.Playback | None = None
         self.pb: scene3d.Playback | None = None
         self.t = 0.0
         self.slowdown = 1.0
@@ -130,9 +135,28 @@ class Lab3DTab(QWidget):
         self.lbl_render.setProperty("role", "note")
         self.lbl_render.setVisible(False)
         self.stage.addWidget(self.lbl_render)
+        self.telemetry = QLabel()
+        self.telemetry.setTextFormat(Qt.TextFormat.RichText)
+        self.telemetry.setWordWrap(True)
+        self.telemetry.setMargin(8)
+        self.telemetry.setVisible(False)
+        self.stage.addWidget(self.telemetry)
         self.placeholder = QLabel("Scène 3D : elle s'affiche à l'ouverture de l'onglet.")
         self.placeholder.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.stage.addWidget(self.placeholder, 1)
+        self.trace = pg.PlotWidget()
+        self.trace.setMinimumHeight(112)
+        self.trace.setMaximumHeight(152)
+        self.trace.setLabel("left", "Vitesse", units="km/h")
+        self.trace.setLabel("bottom", "Temps", units="s")
+        self.trace.setMouseEnabled(x=False, y=False)
+        self.trace.addLegend(offset=(8, 2))
+        self.trace_target = self.trace.plot(pen=theme.pen("grey", dash=True), name="Consigne")
+        self.trace_actual = self.trace.plot(pen=theme.pen("primary"), name="Simulée")
+        self.trace_cursor = pg.InfiniteLine(angle=90, movable=False, pen=theme.pen("orange", 1.5))
+        self.trace.addItem(self.trace_cursor)
+        self.trace.setVisible(False)
+        self.stage.addWidget(self.trace)
         stage_w = QWidget()
         stage_w.setLayout(self.stage)
         root.addWidget(stage_w, 1)
@@ -150,6 +174,14 @@ class Lab3DTab(QWidget):
 
         box = QGroupBox("Scène")
         bl = QVBoxLayout(box)
+        self.combo_source = QComboBox()
+        self.combo_source.addItem("Cycle imposé", "prescribed")
+        self.combo_source.addItem("Essai sous contraintes", "forward")
+        self.combo_source.setAccessibleName("Source de la télémétrie")
+        self.combo_source.setToolTip("Choisir le résultat qui pilote la scène, les roues et les mesures.")
+        self.combo_source.hide()
+        self.combo_source.currentIndexChanged.connect(self._switch_source)
+        bl.addWidget(self.combo_source)
         self.combo_scene = QComboBox()
         for key, name in SCENES:
             self.combo_scene.addItem(name, key)
@@ -306,6 +338,9 @@ class Lab3DTab(QWidget):
 
     def on_theme_changed(self) -> None:
         pal = theme.palette()
+        theme.style_plot(self.trace)
+        self.trace_actual.setPen(theme.pen("primary"))
+        self.telemetry.setStyleSheet(f"background-color: {pal['card']}; border-left: 3px solid {pal['primary']};")
         self.bridge.set_theme({"background": pal["plot_bg"], "accent": pal["primary"], "text": pal["text"],
                                "card": pal["card"], "border": pal["border"], "ground": pal["card"]})
 
@@ -315,9 +350,13 @@ class Lab3DTab(QWidget):
         return self.combo_scene.currentData()
 
     def _vehicle(self) -> vehicle_mod.Vehicle:
+        if self._is_forward():
+            return self.forward_pb.forward.vehicle
         return self.cycle_ctx[4] if self.cycle_ctx is not None else vehicle_mod.demo_quadricycle()
 
     def _pack(self) -> battery_mod.PackParams:
+        if self._is_forward():
+            return self.forward_pb.forward.battery.pack
         return self.battery.pack if self.battery is not None else battery_mod.demo_pack()
 
     def _build_scene(self) -> None:
@@ -360,7 +399,7 @@ class Lab3DTab(QWidget):
         else:
             veh = self._vehicle()
             lay = scene3d.demo_layout(veh)
-            src = "onglet 4" if self.cycle_ctx is not None else "véhicule de démonstration, onglet 4 non simulé"
+            src = "onglet 4" if self.cycle_ctx is not None or self._is_forward() else "véhicule de démonstration, onglet 4 non simulé"
             text = (f"Rayon de roue {fr(veh.wheel_radius)} m et rapport G = {fr(veh.gear_ratio)} ({src}) ; "
                     f"réducteur dessiné en deux étages de √G = {fr(lay.stage_ratio)}. Empattement, voie et "
                     f"emplacements : disposition illustrative.")
@@ -379,6 +418,52 @@ class Lab3DTab(QWidget):
         self._temperature_scale()
 
     # --- links with the other tabs -------------------------------------------------------------
+
+    def _is_forward(self) -> bool:
+        return self.forward_pb is not None and self.combo_source.currentData() == "forward"
+
+    def on_forward(self, result) -> None:
+        """Retain the immutable completed experiment; only an explicit source change selects it."""
+        self.forward_pb = scene3d.forward_playback(result)
+        self.combo_source.show()
+        self.trace_target.setData(result.requested.t, result.requested.v * 3.6)
+        self.trace_actual.setData(result.achieved.t, result.achieved.v * 3.6)
+        self.trace.enableAutoRange()
+        if self._is_forward():
+            self._switch_source()
+
+    def invalidate_forward(self) -> None:
+        self.forward_pb = None
+        self.combo_source.setCurrentIndex(0)
+        self.combo_source.hide()
+        self.trace_target.clear()
+        self.trace_actual.clear()
+
+    def inspect_forward(self, interval: int) -> None:
+        if self.forward_pb is None:
+            return
+        times = self.forward_pb.t
+        if not 0 <= interval < len(times) - 1:
+            raise ValueError("Invalid forward interval")
+        self.pause()
+        self.combo_source.setCurrentIndex(1)
+        self.combo_scene.setCurrentIndex(self.combo_scene.findData("powertrain"))
+        self.combo_body.setCurrentIndex(self.combo_body.findData("cutaway"))
+        self.seek(float((times[interval] + times[interval + 1]) / 2))
+
+    def _switch_source(self) -> None:
+        self.pause()
+        self.t = 0.
+        self.frame = None
+        forward = self._is_forward()
+        self.trace.setVisible(forward)
+        self.telemetry.setVisible(forward)
+        self._rebuild_playback()
+        self._build_scene()
+        if self.pb is None:
+            self.bridge.set_angles(0., 0., 0.)
+            self.bridge.set_particles([])
+            self.bridge.set_temperatures({})
 
     def on_winding(self, w: wd.Winding) -> None:
         """Tab 6 changed the winding: rebuild the motor (Z, 2p, y, slot table)."""
@@ -409,11 +494,16 @@ class Lab3DTab(QWidget):
         self._rebuild_playback()
 
     def _want_thermal(self) -> None:
-        if (self.isVisible() and self.cycle_ctx is not None and self.thermal is None
+        if (not self._is_forward() and self.isVisible() and self.cycle_ctx is not None and self.thermal is None
                 and self.combo_colours.currentData() == "thermal" and self.thermal_request is not None):
             self.thermal_request()
 
     def _rebuild_playback(self) -> None:
+        if self._is_forward():
+            self.pb = self.forward_pb
+            self.t = min(max(self.t, float(self.pb.t[0])), float(self.pb.t[-1]))
+            self._update_playback_ui()
+            return
         if self.cycle_ctx is None:
             self.pb = None
             self._update_playback_ui()
@@ -459,6 +549,9 @@ class Lab3DTab(QWidget):
         if self.pb.thermal_cycle is not None:
             k, n = self.pb.thermal_cycle
             parts.append(f"Températures : cycle {k} sur {n} du modèle à 2 nœuds (onglet 5).")
+        if self._is_forward():
+            parts.append("Vitesse interpolée entre états calculés ; puissances moyennes par pas. "
+                         "Aucune température ni réduction thermique calculée dans cet essai.")
         if self.pb.is_demo:
             parts.append("Cycle ou véhicule démo.")
         self.lbl_playback_note.setText(" ".join(parts))
@@ -520,6 +613,8 @@ class Lab3DTab(QWidget):
         self.bridge.set_temperatures(temps)
         self._flow(f, advance)
         self._readouts(f)
+        if self.bridge.selected:
+            self._show_selection(self.bridge.selected, announce=False)
 
     def _flow(self, f: scene3d.Frame, advance: float) -> None:
         if self.scene_key() != "powertrain":
@@ -547,10 +642,20 @@ class Lab3DTab(QWidget):
             f"v = {fr_fixed(f.v * 3.6, 1)} km/h · n moteur = {fr_fixed(f.omega_motor * RPM, 0)} tr/min · "
             f"n roues = {fr_fixed(f.omega_wheel * RPM, 0)} tr/min",
             f"C arbre = {fr_fixed(f.torque, 1)} N·m",
-            f"P batterie demandée = {kw(f.p_battery)} · P DC onduleur = {kw(f.p_dc)}",
+            f"{'P aux bornes du pack' if self._is_forward() else 'P batterie demandée'} = {kw(f.p_battery)} · P DC onduleur = {kw(f.p_dc)}",
             f"P AC moteur = {kw(f.p_ac)} · P arbre = {kw(f.p_shaft)}",
             f"P roues (moteur) = {kw(f.p_wheel)} · freins à friction = {kw(f.p_friction)}",
         ]
+        if f.v_target is not None:
+            state = " · ".join(LIMIT_NAMES.get(limit, limit) for limit in f.limits) or "aucune limite active"
+            self.telemetry.setText(
+                f"<b>{fr_fixed(f.v * 3.6, 1)} km/h</b> simulés &nbsp;·&nbsp; "
+                f"consigne {fr_fixed(f.v_target * 3.6, 1)} km/h &nbsp;·&nbsp; {state}<br>"
+                f"Bus {fr_fixed(f.v_terminal, 1)} V &nbsp;·&nbsp; "
+                f"courant pack {fr_fixed(f.i_terminal, 1)} A &nbsp;·&nbsp; "
+                f"SOC {fr_fixed(f.soc * 100, 1)} % &nbsp;·&nbsp; t = {fr_fixed(f.t, 2)} s"
+            )
+            self.trace_cursor.setValue(f.t)
         if f.soc is not None:
             lines.append(f"SOC = {fr_fixed(100 * f.soc, 1)} %")
         if f.t_winding is not None:
@@ -566,6 +671,9 @@ class Lab3DTab(QWidget):
     def _temperature_scale(self) -> None:
         if self.combo_colours.currentData() != "thermal":
             self.lbl_scale.setText("")
+            return
+        if self._is_forward():
+            self.lbl_scale.setText("Essai sous contraintes : températures indisponibles. Couleurs des matériaux.")
             return
         if self.pb is None or self.pb.t_winding is None:
             self.lbl_scale.setText("Températures : lancez le calcul de l'onglet 5 (demandé automatiquement "
@@ -587,12 +695,13 @@ class Lab3DTab(QWidget):
         """Select a part as a click would."""
         self.bridge.pick(key)
 
-    def _show_selection(self, key: str) -> None:
+    def _show_selection(self, key: str, announce: bool = True) -> None:
         if not key or key not in self.parts:
             self.lbl_selected.setText("Aucune pièce sélectionnée. Cliquez une pièce dans la scène.")
             return
         self.lbl_selected.setText(f"<b>{NAMES.get(key, key)}</b><br>" + "<br>".join(self._describe(key)))
-        self.status_message.emit(f"Labo 3D : {NAMES.get(key, key)}")
+        if announce:
+            self.status_message.emit(f"Labo 3D : {NAMES.get(key, key)}")
 
     def _describe(self, key: str) -> list[str]:
         p, w, m = self.parts[key], self.winding, self.session.motor

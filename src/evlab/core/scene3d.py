@@ -21,7 +21,8 @@ counter-clockwise seen from outside, normals outward. Angles in rad, powers in W
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from typing import TYPE_CHECKING
 
 import numpy as np
 from numpy.typing import ArrayLike
@@ -31,6 +32,9 @@ from evlab.core import losses as losses_mod
 from evlab.core import thermal as thermal_mod
 from evlab.core import vehicle as vehicle_mod
 from evlab.core import winding as winding_mod
+
+if TYPE_CHECKING:
+    from evlab.core.forward import ForwardResult
 
 TWO_PI = 2.0 * math.pi
 PHASE_INDEX = {"A": 0, "B": 1, "C": 2}
@@ -887,6 +891,8 @@ class Playback:
     thermal_cycle: tuple[int, int] | None = None  # (shown cycle, cycles simulated), 1-based
     is_demo: bool = False
 
+    forward: ForwardResult | None = None
+
     @property
     def duration(self) -> float:
         return float(self.t[-1] - self.t[0])
@@ -943,6 +949,16 @@ def playback(res: vehicle_mod.DriveResult, cycle: vehicle_mod.Cycle, veh: vehicl
                     thermal_cycle=shown, is_demo=bool(cycle.is_demo or veh.is_demo))
 
 
+def forward_playback(result: ForwardResult) -> Playback:
+    """Prepare a constrained run for 3D. Step-average powers are signed in W; angles integrate achieved speed."""
+    vehicle = result.vehicle
+    pack = result.battery
+    base = playback(result.drive, result.achieved, vehicle, battery=pack)
+    dc = pack.p_terminal - result.p_auxiliary
+    return replace(base, p_battery=pack.p_terminal, p_dc=dc, p_ac=dc - result.p_inverter,
+                   p_friction=result.p_friction, forward=result)
+
+
 @dataclass(frozen=True)
 class Frame:
     """State of the scene at one instant (SI). Angles in rad: motor, intermediate shaft (turns the other
@@ -965,6 +981,10 @@ class Frame:
     soc: float | None
     t_winding: float | None
     t_frame: float | None
+    v_target: float | None = None  # target speed at the same time, m/s (constrained run)
+    v_terminal: float | None = None  # DC-link voltage, V (direct-connected pack)
+    i_terminal: float | None = None  # positive on discharge, A
+    limits: tuple[str, ...] = ()
 
 
 def frame_at(pb: Playback, t: float) -> Frame:
@@ -981,14 +1001,30 @@ def frame_at(pb: Playback, t: float) -> Frame:
     def interp(a: np.ndarray | None) -> float | None:
         return None if a is None else float(np.interp(t, pb.t, a))
 
-    return Frame(t=float(t), v=float(pb.v[k]), omega_motor=float(pb.omega_motor[k]),
-                 omega_wheel=float(pb.omega_wheel[k]), torque=float(pb.torque[k]),
+    v, om, ow = float(pb.v[k]), float(pb.omega_motor[k]), float(pb.omega_wheel[k])
+    target = voltage = current = None
+    limits = ()
+    if pb.forward is not None:
+        run = pb.forward
+        # Both velocities are boundary states. Integrate the linear speed ramp inside this interval.
+        v = float(np.interp(t, pb.t, run.achieved.v))
+        target = float(np.interp(t, pb.t, run.requested.v))
+        ow = v / run.vehicle.wheel_radius
+        om = ow * pb.gear_ratio
+        aw = pb.angle_wheel[k] + 0.5 * (run.achieved.v[k] + v) * tau / run.vehicle.wheel_radius
+        am = aw * pb.gear_ratio
+        voltage = float(run.battery.v_terminal[k])
+        current = float(run.battery.current[k])
+        limits = tuple(name for name, flags in run.limits.items() if flags[k])
+
+    return Frame(t=float(t), v=v, omega_motor=om, omega_wheel=ow, torque=float(pb.torque[k]),
                  p_battery=float(pb.p_battery[k]), p_dc=float(pb.p_dc[k]),
                  p_ac=None if pb.p_ac is None else float(pb.p_ac[k]), p_shaft=float(pb.p_shaft[k]),
                  p_wheel=float(pb.p_wheel[k]), p_friction=float(pb.p_friction[k]),
                  angle_motor=float(am), angle_intermediate=float(-am / pb.stage_ratio),
                  angle_wheel=float(aw), soc=interp(pb.soc), t_winding=interp(pb.t_winding),
-                 t_frame=interp(pb.t_frame))
+                 t_frame=interp(pb.t_frame), v_target=target, v_terminal=voltage,
+                 i_terminal=current, limits=limits)
 
 
 MAX_DISPLAY_SPEED = math.pi  # rad/s on screen: half a turn per second
@@ -999,7 +1035,10 @@ def display_slowdown(pb: Playback, rate: float) -> float:
     most MAX_DISPLAY_SPEED on screen when the cycle plays rate times faster than real time. All parts
     use the same k, so their speed ratios stay exact."""
     _pos("rate", rate)
-    return max(1.0, float(np.max(np.abs(pb.omega_motor))) * rate / MAX_DISPLAY_SPEED)
+    omega_peak = float(np.max(np.abs(pb.omega_motor)))
+    if pb.forward is not None:
+        omega_peak = float(np.max(pb.forward.achieved.v)) * pb.gear_ratio / pb.forward.vehicle.wheel_radius
+    return max(1.0, omega_peak * rate / MAX_DISPLAY_SPEED)
 
 
 def flow_direction(power: float, threshold: float = 1.0) -> int:

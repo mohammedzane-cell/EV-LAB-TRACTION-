@@ -206,7 +206,8 @@ class MainWindow(QMainWindow):
 
         for k, hint in EMPTY_HINTS.items():
             for pw in self.tabs.widget(k).findChildren(pg.PlotWidget):
-                empty_state(pw, hint)
+                if pw is not self.tabs.widget(3).forward.plot:
+                    empty_state(pw, hint)
         for pw in self.tabs.findChildren(pg.PlotWidget):
             theme.style_plot(pw)  # plots built after theme.apply: titles, ticks and axes of the design system
         self._build_menu()
@@ -238,6 +239,10 @@ class MainWindow(QMainWindow):
         if hasattr(lab, "on_cycle"):
             veh_tab.simulation_done.connect(lab.on_cycle)
             veh_tab.battery_done.connect(lab.on_battery)
+            veh_tab.forward_done.connect(lab.on_forward)
+            veh_tab.forward_invalidated.connect(lab.invalidate_forward)
+            veh_tab.forward_inspect_requested.connect(lambda _index: self.show_workspace(LAB3D_INDEX))
+            veh_tab.forward_inspect_requested.connect(lab.inspect_forward)
             th_tab.thermal_done.connect(lambda r: lab.on_thermal(r, th_tab.cycle[0] if th_tab.cycle else None))
             win_tab.winding_changed.connect(lab.on_winding)
             lab.thermal_request = th_tab.compute
@@ -644,13 +649,13 @@ class MainWindow(QMainWindow):
         emap = t3.emap if t3.emap is not None and t3.emap.envelope is env and t3.emap.settings == lset else None
         sizing = res = cycle = None
         if getattr(t4, "result", None) is not None:
-            sizing, res, cycle, _, _ = t4.result
+            sizing, res, cycle, _, cycle_vehicle = t4.result
         thermal = t5.result if t5.result is not None and t5.cycle is not None and t5.cycle[0] is res else None
         return Snapshot(
             group=group, date=dt.date.today(), motor=motor, drive_settings=dset, loss_settings=lset,
             thermal_params=t5.params(), winding=t6.winding or wd.Winding(36, 4, 3, 7),
             identification=t1.result, envelope=env, emap=emap,
-            vehicle=t4.vehicle() if cycle is not None else None, sizing=sizing, drive_result=res, cycle=cycle,
+            vehicle=cycle_vehicle if cycle is not None else None, sizing=sizing, drive_result=res, cycle=cycle,
             thermal=thermal, insulation_class=t5.combo_class.currentData(), n_thermal_cycles=t5.spin_cycles.value(),
             pareto=t7.result,
         )
