@@ -5,6 +5,14 @@
 Mini-projet ME3 — ENP Alger, Machines électriques. Laboratoire virtuel d'une chaîne
 de traction de véhicule électrique à moteur asynchrone.
 
+## Signature experience
+
+In **4 · Véhicule & WLTC**, choose **Dynamique directe · limites** to compare requested and achieved speed. Use **Limite suivante** to inspect a constraint, then open that interval in **Labo 3D**. Use CSV for forward results. The session PDF and workbook describe the prescribed cycle.
+
+[Engineering report](docs/reports/EV_LAB_SIGNATURE_EXPERIENCE_REPORT.md) · [PDF](docs/reports/EV_LAB_SIGNATURE_EXPERIENCE_REPORT.pdf)
+
+![Living Vehicle cutaway and measured simulation channels](docs/images/signature_vehicle.png)
+
 ## Next-generation development branch
 
 Open the session dashboard to inspect the motor or run a vehicle cycle. Tab 3 exposes the ideal inverter switching period, tab 7 runs reproducible sweeps, and tab 9 lets you inspect the drivetrain through a cutaway vehicle body.
