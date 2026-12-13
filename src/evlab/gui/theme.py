@@ -100,16 +100,19 @@ def _style_plot(pw, pal: dict[str, str]) -> None:
     pw.setBackground(pal["plot_bg"])
     item = pw.getPlotItem()
     tick_font = QFont()
-    tick_font.setFamilies(list(FONT_FAMILIES))
+    tick_font.setFamilies(list(MONO_FAMILIES))
     tick_font.setPointSizeF(PLOT_FONT_POINT_SIZE)
+    label_font = QFont(tick_font)
+    label_font.setFamilies(list(FONT_FAMILIES))
     for name in ("left", "bottom", "right", "top"):
         axis = item.getAxis(name)
-        axis.setPen(pg.mkPen(pal["grid"]))
+        axis.setPen(pg.mkPen(pal["plot_axis"]))
+        axis.setTickPen(pg.mkPen(pal["grid"]))
         axis.setTextPen(pg.mkPen(pal["plot_fg"]))
         axis.setTickFont(tick_font)
         if axis.label is not None:
             axis.label.setDefaultTextColor(pg.mkColor(pal["plot_fg"]))
-            axis.label.setFont(tick_font)
+            axis.label.setFont(label_font)
     if item.titleLabel.text:
         item.titleLabel.setText(item.titleLabel.text, size="10pt", color=pal["text"])  # panel-sized plot titles
     item.titleLabel.item.setDefaultTextColor(pg.mkColor(pal["text"]))

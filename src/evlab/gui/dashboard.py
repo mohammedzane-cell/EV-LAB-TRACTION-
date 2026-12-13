@@ -9,7 +9,7 @@ import pyqtgraph as pg
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QPainter, QPixmap
 from PySide6.QtWidgets import (
-    QComboBox, QFormLayout, QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea,
+    QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton, QScrollArea,
     QSizePolicy, QVBoxLayout, QWidget,
 )
 
@@ -62,48 +62,74 @@ class Dashboard(QScrollArea):
         layout.setContentsMargins(18, 14, 18, 16)
         layout.setSpacing(10)
 
-        layout.addWidget(section_header("Session en cours"))
+        mast = QHBoxLayout()
+        identity = QVBoxLayout()
+        identity.setSpacing(0)
+        identity.addWidget(section_header("Session d’étude"))
         self.session_title = ElidedLabel()
-        self.session_title.setObjectName("wsTitle")
+        self.session_title.setObjectName("sessionTitle")
         self.session_title.setTextFormat(Qt.TextFormat.PlainText)
-        layout.addWidget(self.session_title)
+        identity.addWidget(self.session_title)
+        mast.addLayout(identity, 1)
+        self.course_button = self._link("Ouvrir le cours", 7)
+        mast.addWidget(self.course_button)
+        layout.addLayout(mast)
 
         equipment = QHBoxLayout()
-        machine, ml, _ = card("Caractéristique du moteur asynchrone")
+        equipment.setSpacing(12)
+        rig, rl, head = card("Plateforme de traction")
+        self.rig_button = self._link("Explorer en 3D", 8)
+        head.addWidget(self.rig_button)
+        self.preview = ScenePreview()
+        rl.addWidget(self.preview, 1)
+        if not self.preview.image.isNull():
+            rl.addWidget(muted(QLabel("Vue du laboratoire 3D · géométrie illustrative")))
+        self.vehicle_name = ElidedLabel()
+        self.vehicle_name.setTextFormat(Qt.TextFormat.PlainText)
+        self.gear = QLabel()
+        self.pack = QLabel()
+        instruments = QWidget()
+        instruments.setObjectName("instrumentStrip")
+        grid = QGridLayout(instruments)
+        grid.setContentsMargins(10, 7, 10, 8)
+        grid.setVerticalSpacing(2)
+        for column, (title, readout) in enumerate((("Véhicule", self.vehicle_name),
+                                                   ("Réduction", self.gear),
+                                                   ("Pack démo", self.pack))):
+            grid.addWidget(section_header(title), 0, column)
+            grid.addWidget(readout, 1, column)
+        grid.setColumnStretch(0, 1)
+        rl.addWidget(instruments)
+        equipment.addWidget(rig, 6)
+
+        machine, ml, _ = card("Caractéristique du moteur")
         self.motor_name = muted(ElidedLabel())
         self.motor_name.setTextFormat(Qt.TextFormat.PlainText)
         ml.addWidget(self.motor_name)
         self.plot = pg.PlotWidget()
-        self.plot.setMinimumHeight(140)
+        self.plot.setMinimumHeight(125)
         self.plot.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Ignored)
-        self.plot.setLabel("left", "Couple électromagnétique", units="N·m")
+        self.plot.setLabel("left", "Couple", units="N·m")
         self.plot.setLabel("bottom", "Vitesse du rotor", units="tr/min")
         self.plot.getAxis("bottom").enableAutoSIPrefix(False)
-        self.plot.showGrid(x=True, y=True, alpha=0.18)
-        self.curve = self.plot.plot(pen=theme.pen("primary"))
+        self.plot.showGrid(x=True, y=True, alpha=0.22)
+        self.curve = self.plot.plot()
+        self.marker = self.plot.plot(pen=None, symbol="o", symbolSize=9)
         self.plot.setAccessibleName("Couple électromagnétique à tension et fréquence nominales")
         ml.addWidget(self.plot, 1)
+        locator = QHBoxLayout()
+        self.point = QComboBox()
+        self.point.setAccessibleName("Point de fonctionnement sur la courbe moteur")
+        self.point.addItems(["Couple maximal", "Démarrage", "Synchronisme"])
+        self.point.currentIndexChanged.connect(self._update_marker)
+        self.point_readout = ElidedLabel()
+        self.point_readout.setObjectName("instrumentValue")
+        locator.addWidget(self.point)
+        locator.addWidget(self.point_readout, 1)
+        ml.addLayout(locator)
         self.machine_button = self._link("Identifier le moteur", 0)
         ml.addWidget(self.machine_button, 0, Qt.AlignmentFlag.AlignLeft)
-        equipment.addWidget(machine, 3)
-
-        rig, rl, _ = card("Banc de traction")
-        form = QFormLayout()
-        self.vehicle_name = QLabel()
-        self.vehicle_name.setWordWrap(True)
-        self.gear = QLabel()
-        self.pack = QLabel()
-        form.addRow("Véhicule", self.vehicle_name)
-        form.addRow("Réduction", self.gear)
-        form.addRow("Pack démo", self.pack)
-        rl.addLayout(form)
-        preview = ScenePreview()
-        rl.addWidget(preview, 1)
-        if not preview.image.isNull():
-            rl.addWidget(muted(QLabel("Aperçu 3D · chaîne de traction démo")))
-        rl.addWidget(self._link("Inspecter la chaîne en 3D", 8))
-        rl.addWidget(self._link("Ouvrir le cours", 7))
-        equipment.addWidget(rig, 2)
+        equipment.addWidget(machine, 5)
         layout.addLayout(equipment, 1)
 
         history, hl, head = card("Essais de la session")
@@ -113,20 +139,23 @@ class Dashboard(QScrollArea):
         self.history.setMinimumContentsLength(18)
         self.history.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self.history.setToolTip("Les cinq derniers cycles simulés depuis le lancement")
-        self.history.setEnabled(False)
+        self.history.hide()
         self.history.currentIndexChanged.connect(self._selected_run)
         head.addWidget(self.history)
         self.status = muted(QLabel("Ouvrez le banc véhicule pour simuler un cycle."))
         self.status.setTextFormat(Qt.TextFormat.PlainText)
         self.status.setWordWrap(True)
         hl.addWidget(self.status)
-        row = QHBoxLayout()
+        self.metrics = QWidget()
+        row = QHBoxLayout(self.metrics)
+        row.setContentsMargins(0, 0, 0, 0)
         self.distance = KpiTile("Distance du cycle", "km")
         self.consumption = KpiTile("Demande nette du cycle", "Wh/km")
         self.outside = KpiTile("Hors enveloppe", "intervalles")
         for tile in (self.distance, self.consumption, self.outside):
             row.addWidget(tile, 1)
-        hl.addLayout(row)
+        hl.addWidget(self.metrics)
+        self.metrics.hide()
         foot = QHBoxLayout()
         self.run_context = muted(ElidedLabel())
         self.run_context.setTextFormat(Qt.TextFormat.PlainText)
@@ -136,6 +165,7 @@ class Dashboard(QScrollArea):
         foot.addWidget(self.vehicle_button)
         hl.addLayout(foot)
         layout.addWidget(history)
+        self.motor: MotorParams | None = None
         self.run_count = 0
         self.restyle()
 
@@ -147,15 +177,29 @@ class Dashboard(QScrollArea):
 
     def set_configuration(self, group: str, motor: MotorParams, veh: Vehicle, pack: PackParams) -> None:
         self.session_title.setText(group)
+        self.motor = motor
         demo = " · démo" if motor.is_demo else ""
         self.motor_name.setText(f"{motor.source}{demo} · {fr(motor.v_phase)} V par phase · "
                                 f"{fr(motor.f_rated)} Hz · {motor.pole_pairs} paire(s) de pôles")
         slip = np.linspace(1.0, 0.0, 201)
         speed_rpm = circuit.mechanical_speed(motor, slip) * (60 / (2 * math.pi))
         self.curve.setData(speed_rpm, circuit.torque(motor, slip))
+        self._update_marker()
         self.vehicle_name.setText(f"{veh.name} · {fr(veh.mass)} kg")
         self.gear.setText(f"G = {fr(veh.gear_ratio, 4)}")
         self.pack.setText(f"{pack.n_series}S{pack.n_parallel}P · {fr(pack.cell.capacity_ah)} Ah / cellule")
+
+    def _update_marker(self) -> None:
+        if self.motor is None:
+            return
+        # The displayed motoring branch spans standstill to synchronism. A
+        # breakdown slip above unity puts its highest accessible torque at start.
+        slips = (min(1.0, float(circuit.breakdown_slip(self.motor))), 1.0, 0.0)
+        slip = slips[self.point.currentIndex()]
+        speed = circuit.mechanical_speed(self.motor, slip) * 60 / (2 * math.pi)
+        torque = circuit.torque(self.motor, slip)
+        self.marker.setData([speed], [torque])
+        self.point_readout.setText(f"{fr(torque, 4)} N·m · {fr(speed, 4)} tr/min")
 
     def set_busy(self, busy: bool) -> None:
         if busy:
@@ -171,7 +215,8 @@ class Dashboard(QScrollArea):
         if self.history.count() == self.history_limit:
             self.history.removeItem(self.history_limit - 1)
         self.history.insertItem(0, f"Essai {self.run_count} · {name}", (res.summary, context))
-        self.history.setEnabled(True)
+        self.history.show()
+        self.metrics.show()
         self.history.setCurrentIndex(0)
         self.status.setText("Simulation du cycle terminée.")
         self._selected_run(0)
@@ -187,4 +232,6 @@ class Dashboard(QScrollArea):
 
     def restyle(self) -> None:
         theme.style_plot(self.plot)
-        self.curve.setPen(theme.pen("primary"))
+        self.curve.setPen(theme.pen("primary", 2.4))
+        self.marker.setSymbolPen(theme.pen("plot_bg", 1.5))
+        self.marker.setSymbolBrush(theme.color("copper"))

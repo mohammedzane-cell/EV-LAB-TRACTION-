@@ -239,6 +239,7 @@ QTabBar::tab:hover:!selected {
 }
 
 QTabBar::tab:selected {
+    background: @accent_soft;
     color: @text;
     border-bottom: 2px solid @primary;
     font-weight: 600;
@@ -253,9 +254,28 @@ QFrame#card {
 }
 
 QLabel#cardTitle {
+    font-family: @display;
     font-weight: 600;
-    font-size: 10.5pt;
+    font-size: 11pt;
     color: @text;
+}
+
+QLabel#sessionTitle {
+    font-family: @display;
+    font-size: 21pt;
+    font-weight: 600;
+    color: @text;
+}
+
+QWidget#instrumentStrip {
+    background: @surface;
+    border-top: 1px solid @divider;
+}
+
+QLabel#instrumentValue {
+    color: @copper;
+    font-family: @mono;
+    font-size: 9pt;
 }
 
 QLabel#sectionHeader {
@@ -273,9 +293,9 @@ QFrame#divider {
 }
 
 QFrame#kpi {
-    background: @card;
+    background: @surface;
     border: 1px solid @border;
-    border-left: 3px solid @primary;
+    border-top: 2px solid @primary;
     border-radius: 4px;
 }
 

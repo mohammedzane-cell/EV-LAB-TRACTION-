@@ -287,10 +287,16 @@ def external_legends(root: QWidget) -> None:
         legend.hide()
         pw.legend_label = label
 
-        def refresh(legend=legend, label=label):
+        def refresh(legend=legend, label=label, layout=lay):
             entries = [_legend_entry(sample.item, lbl.text) for sample, lbl in legend.items]
             label.setText("&nbsp;&nbsp;&nbsp;&nbsp;".join(entries))
             label.setVisible(bool(entries))
+            # Hidden rows are excluded from Qt layout. Release their previous
+            # height and lay out new entries even on an inactive workspace.
+            if not entries:
+                label.resize(label.width(), 0)
+            layout.invalidate()
+            layout.activate()
 
         for meth in ("addItem", "removeItem", "clear"):
             orig = getattr(legend, meth)

@@ -69,3 +69,31 @@ def test_completed_cycle_and_history(win, qtbot):
     for _ in range(d.history_limit):
         d.record_run(result)
     assert d.history.count() == d.history_limit
+
+
+def test_inspector_tracks_motor_and_lies_on_the_displayed_branch(win):
+    from dataclasses import replace
+
+    d = win.dashboard
+    veh = win.tabs.widget(3)
+    for motor in (win.session.motor, replace(win.session.motor, r2p=9.0)):
+        d.set_configuration("Essai", motor, veh.vehicle(), veh.pack())
+        slips = (min(1., circuit.breakdown_slip(motor)), 1., 0.)
+        for i, slip in enumerate(slips):
+            d.point.setCurrentIndex(i)
+            x, y = d.marker.getData()
+            assert x[0] == pytest.approx(circuit.mechanical_speed(motor, slip) * 30 / np.pi)
+            assert y[0] == pytest.approx(circuit.torque(motor, slip))
+            assert fr(y[0], 4) in d.point_readout.text()
+
+
+@pytest.mark.parametrize("width,height", [(1100, 650), (1600, 900)])
+def test_overview_layout_and_empty_state(qtbot, win, width, height):
+    from evlab.gui.layout_check import layout_problems
+
+    win.showNormal()
+    win.resize(width, height)
+    qtbot.wait(80)
+    assert not win.dashboard.history.isVisible() and not win.dashboard.metrics.isVisible()
+    assert layout_problems(win.dashboard.widget()) == []
+    assert win.dashboard.horizontalScrollBar().maximum() == 0

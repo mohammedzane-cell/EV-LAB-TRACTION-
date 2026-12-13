@@ -47,6 +47,8 @@ PALETTES: dict[str, dict[str, str]] = {
         "on_primary": "#FFFFFF",
         "accent_soft": "#D9F1F4",
         "input": "#FFFFFF",
+        "copper": "#864226",
+        "plot_axis": "#8C9EAA",
         "hover": "#E2E8EF",
         "tab": "#E8ECF1",  # secondary surface: table headers, navigation hover
         "selection": "#D3EEF2",
@@ -82,6 +84,8 @@ PALETTES: dict[str, dict[str, str]] = {
         "on_primary": "#031317",
         "accent_soft": "#0F3640",
         "input": "#0F161E",
+        "copper": "#F1B690",
+        "plot_axis": "#536778",
         "hover": "#1C2733",
         "tab": "#18212C",
         "selection": "#103844",
@@ -110,7 +114,7 @@ TEXT_PAIRS = (
     ("demo_fg", "demo_bg"), ("alert_fg", "alert_bg"), ("alert_fg", "card"), ("success", "card"),
     ("note", "card"), ("info", "card"), ("plot_fg", "plot_bg"), ("text", "selection"),
     ("text", "surface"), ("muted", "surface"), ("primary", "surface"), ("primary", "card"),
-    ("text", "accent_soft"), ("muted", "tab"),
+    ("text", "accent_soft"), ("muted", "tab"), ("copper", "card"),
 )
 
 
