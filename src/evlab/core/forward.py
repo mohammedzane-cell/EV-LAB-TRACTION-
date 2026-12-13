@@ -43,6 +43,8 @@ class ForwardResult:
     limits: dict[str, np.ndarray]
     speed_error_rms: float
     pack_temperature_c: np.ndarray | None = None
+    motor_temperature_c: np.ndarray | None = None
+    motor_copper_w: np.ndarray | None = None
 
 
 class _OperatingMap:
@@ -57,12 +59,12 @@ class _OperatingMap:
         self.env = env
         self.envelope_cap = losses.shaft_torque_limit(motor, env, emap.settings)
         self.last = np.logical_and.accumulate(emap.valid, axis=0).sum(axis=0) - 1
-        self.data = np.stack((emap.p_in - emap.p_out, emap.p_inv, emap.v), axis=2)
+        self.data = np.stack((emap.p_in - emap.p_out, emap.p_inv, emap.v, emap.p_cu1, emap.p_cu2, emap.i1), axis=2)
         params = emap.settings.inverter_params
         modulation = params.modulation if params and emap.settings.inverter_model == "moyen" else "svpwm"
         self.dc_factor = inverter.required_dc_voltage(1.0, modulation)
 
-    def read(self, torque: float, omega: float) -> tuple[float, float, float] | None:
+    def read(self, torque: float, omega: float) -> np.ndarray | None:
         if omega > min(self.env.omega_max, self.w[-1]):
             return None
         w = max(self.w[0], omega)
@@ -78,8 +80,9 @@ class _OperatingMap:
         b = 0.0 if j == j0 else (w - self.w[j0]) / (self.w[j] - self.w[j0])
         left = (1-a)*self.data[i0, j0] + a*self.data[i, j0]
         right = (1-a)*self.data[i0, j] + a*self.data[i, j]
-        loss, inv_loss, phase_v = (1-b)*left + b*right
-        return float(loss), float(inv_loss), float(phase_v * self.dc_factor)
+        values = (1-b)*left + b*right
+        values[2] *= self.dc_factor
+        return values
 
 
 @dataclass(frozen=True)
@@ -93,11 +96,13 @@ class _Point:
     inverter_loss: float
     aux: float
     terminal: float
+    copper: tuple[float, float]
 
 
 def simulate_forward(cycle: vehicle.Cycle, veh: vehicle.Vehicle, motor: MotorParams, env: drive.Envelope,
                      emap: losses.EfficiencyMap, pack: battery.PackParams, soc0: float, *,
-                     max_step_s: float = 1.0, pack_thermal: PackThermal | None = None) -> ForwardResult:
+                     max_step_s: float = 1.0, pack_thermal: PackThermal | None = None,
+                     motor_initial_c: float | None = None) -> ForwardResult:
     """Track a reference in m/s with constrained wheel force. Initial speed equals its first sample.
 
     max_step_s sets the largest integration step in seconds. The ideal driver targets the next
@@ -139,7 +144,28 @@ def simulate_forward(cycle: vehicle.Cycle, veh: vehicle.Vehicle, motor: MotorPar
         temperatures[0] = pack_thermal.initial_c
         limits["pack_thermal"] = np.zeros(n, dtype=bool)
 
+    motor_temp = copper = None
+    if motor_initial_c is not None:
+        if not -20 <= motor_initial_c <= 200:
+            raise ValueError("motor start must be between -20 and 200 °C")
+        motor_temp = np.empty((n+1, 2))
+        motor_temp[0] = motor_initial_c
+        copper = np.zeros((n, 2))
+        limits["motor_thermal"] = np.zeros(n, dtype=bool)
+        reference_k = emap.settings.winding_temperature_k or motor.r1_temperature_k or 293.15
+        reference = np.array([reference_k - 273.15, 20.])
+        conductance = np.array([6., 4.])  # W/K to ambient, illustrative
+        capacity = np.array([3500., 5000.])  # J/K
+        tripped = False
+
     for k, h in enumerate(dt):
+        if motor_temp is not None:
+            hottest = max(motor_temp[k])
+            tripped = hottest >= 155 or (tripped and hottest > 135)
+            allowance = 0. if tripped else min(1., (155.-hottest)/35.)
+            limits["motor_thermal"][k] = allowance < 1.
+            resistance_ratio = (234.5 + motor_temp[k]) / (234.5 + reference)
+
         v0, goal = speed[k], target[k + 1]
         voc = float(battery.ocv(pack, soc))
         charge = min(pack.i_charge_max, max(0., (pack.soc_max - soc) * q / h))
@@ -178,11 +204,19 @@ def simulate_forward(cycle: vehicle.Cycle, veh: vehicle.Vehicle, motor: MotorPar
             omega = gear * vbar
             shaft_t = motor_force / gear * (veh.gear_efficiency if braking else 1/veh.gear_efficiency)
             motor_loss = inv_loss = need_dc = 0.
+            heat = (0., 0.)
             if motor_force != 0:
                 values = op.read(abs(shaft_t), omega)
                 if values is None:
                     return None, "motor"
-                motor_loss, inv_loss, need_dc = values
+                motor_loss, inv_loss, need_dc = values[:3]
+                if motor_temp is not None:
+                    if values[5] > allowance * env.settings.i_max or tripped:
+                        return None, "motor_thermal"
+                    # Replace only the two mapped copper terms at frozen currents.
+                    corrected = values[3:5] * resistance_ratio
+                    motor_loss += float(sum(corrected - values[3:5]))
+                    heat = tuple(corrected)
             drive_power = shaft_t * omega + motor_loss
             auxiliary = min(veh.aux_power, max(0., p_max - min(drive_power, 0.)))
             p = drive_power + auxiliary
@@ -191,7 +225,7 @@ def simulate_forward(cycle: vehicle.Cycle, veh: vehicle.Vehicle, motor: MotorPar
             current = battery.current_for_power(voc, r, p)
             if need_dc > voc - r*current:
                 return None, "voltage"
-            return _Point(v1, vbar, net_force, motor_force, shaft_t, motor_loss, inv_loss, auxiliary, p), ""
+            return _Point(v1, vbar, net_force, motor_force, shaft_t, motor_loss, inv_loss, auxiliary, p, heat), ""
 
         point, _ = candidate(0.0)
         assert point is not None
@@ -214,6 +248,11 @@ def simulate_forward(cycle: vehicle.Cycle, veh: vehicle.Vehicle, motor: MotorPar
         # induction motor would draw power to brake.
         if braking and point.terminal >= point.aux:
             point, _ = candidate(0.0)
+        if motor_temp is not None:
+            copper[k] = point.copper
+            equilibrium = 25. + copper[k]/conductance
+            motor_temp[k+1] = motor_temp[k] + (equilibrium - motor_temp[k]) * (
+                -np.expm1(-h*conductance/capacity))
         speed[k+1], mean_v[k] = point.v1, point.mean_v
         force[k], torque[k], loss[k] = point.force, point.torque, point.loss
         aux[k], p_pack[k], p_inv[k] = point.aux, point.terminal, point.inverter_loss
@@ -250,4 +289,4 @@ def simulate_forward(cycle: vehicle.Cycle, veh: vehicle.Vehicle, motor: MotorPar
     rms = math.sqrt(float((error[:-1]**2 + error[:-1]*error[1:] + error[1:]**2) @ dt) / (3 * dt.sum()))
     achieved = vehicle.Cycle(time, speed, f"{cycle.name} · réalisé", cycle.is_demo)
     return ForwardResult(vehicle.Cycle(time, target, cycle.name, cycle.is_demo), achieved, veh, actual, batt,
-                         friction, aux, p_inv, limits, rms, temperatures)
+                         friction, aux, p_inv, limits, rms, temperatures, motor_temp, copper)

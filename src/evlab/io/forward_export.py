@@ -27,6 +27,11 @@ def _columns(result: ForwardResult):
         "pack_heat_W": pack.p_loss, "friction_brake_W": result.p_friction,
         "auxiliary_W": result.p_auxiliary, "inverter_loss_W": result.p_inverter,
     }
+    if result.motor_temperature_c is not None:
+        for i, name in enumerate(("winding", "rotor")):
+            columns[f"{name}_start_degC"] = result.motor_temperature_c[:-1, i]
+            columns[f"{name}_end_degC"] = result.motor_temperature_c[1:, i]
+            columns[f"{name}_copper_W"] = result.motor_copper_w[:, i]
     if result.pack_temperature_c is not None:
         columns["pack_start_degC"] = result.pack_temperature_c[:-1]
         columns["pack_end_degC"] = result.pack_temperature_c[1:]

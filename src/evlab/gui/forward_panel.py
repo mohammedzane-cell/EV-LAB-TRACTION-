@@ -21,6 +21,7 @@ if TYPE_CHECKING:
 
 
 LIMIT_LABELS = {
+    "motor_thermal": "Courant moteur réduit ou coupé par protection thermique",
     "pack_thermal": "Plage de courant réduite par la température du pack",
     "motor": "Enveloppe du moteur atteinte",
     "battery": "Courant, puissance ou SOC du pack limitant",
@@ -99,6 +100,17 @@ class ForwardPanel(QWidget):
         self.causes.setTextFormat(Qt.TextFormat.PlainText)
         body.addWidget(self.causes)
         actions = QHBoxLayout()
+        self.motor_heat = QCheckBox("Thermique moteur")
+        self.motor_heat.setToolTip("Estimation cuivre à courant figé. Réduction dès 120 °C, coupure à 155 °C.")
+        self.motor_start = QDoubleSpinBox()
+        self.motor_start.setRange(-20, 200)
+        self.motor_start.setValue(25)
+        self.motor_start.setSuffix(" °C")
+        self.motor_start.setAccessibleName("Température initiale commune du bobinage et du rotor")
+        self.motor_start.hide()
+        self.motor_heat.toggled.connect(self.motor_start.setVisible)
+        actions.addWidget(self.motor_heat)
+        actions.addWidget(self.motor_start)
         actions.addStretch()
         self.export = QPushButton("Exporter le résultat…")
         self.export.clicked.connect(self._choose_export)
@@ -164,6 +176,10 @@ class ForwardPanel(QWidget):
             f"   ·   {fr(result.p_friction[k] / 1000)} kW au frein")
         if result.pack_temperature_c is not None:
             self.measurements.setText(self.measurements.text() + f" · Pack {fr(result.pack_temperature_c[k+1])} °C")
+        if result.motor_temperature_c is not None:
+            winding, rotor = result.motor_temperature_c[k+1]
+            self.measurements.setText(self.measurements.text() +
+                                      f"\nBobinage {winding:.2f} °C · Rotor {rotor:.2f} °C")
         labels = [LIMIT_LABELS.get(key, key) for key, flags in result.limits.items() if flags[k]]
         self.causes.setText(" · ".join(labels) if labels else "Aucune limite active sur cet intervalle.")
         theme.set_role(self.causes, "warning" if labels else "muted")

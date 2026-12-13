@@ -91,3 +91,21 @@ def test_hot_pack_cutoff_cooling_and_feedback(rig):
     equilibrium = model.ambient_c + result.battery.p_loss / model.conductance_w_k
     assert temperatures[1:] == pytest.approx(equilibrium + (temperatures[:-1] - equilibrium) * np.exp(-.01))
     assert result.battery.current[1] > 0
+
+
+def test_motor_thermal_feedback_and_recovery(rig):
+    target = vehicle.Cycle(np.arange(11.), np.arange(11.), "ramp", True)
+    args = (target, vehicle.demo_quadricycle(), *rig, battery.demo_pack(), .8)
+    cold = simulate_forward(*args, motor_initial_c=25.)
+    hot = simulate_forward(*args, motor_initial_c=155.)
+    assert hot.achieved.v[-1] == 0 < cold.achieved.v[-1]
+    assert hot.limits["motor_thermal"].all()
+    assert hot.motor_temperature_c[-1] == pytest.approx(25 + 130*np.exp(-10*np.array([6/3500,4/5000])))
+    assert cold.motor_copper_w.sum() > 0
+    ledger = cold.drive.balance
+    assert ledger["battery"] == pytest.approx(sum(v for k,v in ledger.items() if k != "battery"))
+    refined = simulate_forward(*args, motor_initial_c=25., max_step_s=.25)
+    assert refined.motor_temperature_c[-1] == pytest.approx(cold.motor_temperature_c[-1], abs=.1)
+    restart = vehicle.Cycle(np.arange(251.), np.clip(np.arange(251.)-240,0,10), "restart", True)
+    run = simulate_forward(restart, *args[1:], motor_initial_c=155.)
+    assert run.achieved.v[-1] > 0
