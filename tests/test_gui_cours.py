@@ -332,3 +332,39 @@ def test_prediction_precedes_observation_and_exports_the_same_trial(qtbot, tmp_p
     assert not lab.challenge.isVisible() and lab.table.isVisible()
     lab.save_points(str(path))
     assert "guided_trial" not in json.loads(path.read_text(encoding="utf-8"))
+
+
+def test_visitor_discovery_answers_resume_and_open_real_labs(qtbot, win):
+    from evlab.gui.cours_decouverte import EXHIBITS
+
+    win.show_workspace(mw.COURSE_INDEX)
+    win.course.btn_discovery.click()
+    tour = win.course.discovery
+    assert tour.isVisible() and tour.index == 0 and "1859" in tour.body.text()
+    tour.choices.button(0).click()
+    assert "À reconsidérer" in tour.feedback.text()
+    tour.choices.button(1).click()
+    assert tour.feedback.text().startswith("Exact")
+    tour.next.click()
+    assert tour.index == 1 and not tour.feedback.isVisible()
+    tour.choices.button(0).click()
+    assert "fréquence électrique" in tour.feedback.text()
+    with qtbot.waitSignal(win.course.open_tab) as signal:
+        tour.launch.click()
+    assert signal.args == ["rendement"]
+    assert win.tabs.currentIndex() == cours.TABS.index("rendement") and not tour.isVisible()
+    win.show_workspace(mw.COURSE_INDEX)
+    win.course.btn_discovery.click()
+    assert tour.index == 1 and tour.choices.checkedId() == 0
+    tour.next.click()
+    tour.choices.button(1).click()
+    assert tour.feedback.text().startswith("Exact") and "freins" in tour.feedback.text()
+    assert all(stop.lab in cours.TABS for stop in EXHIBITS)
+    tour.station_group.button(0).click()
+    assert tour.choices.checkedId() == 1 and tour.feedback.text().startswith("Exact")
+    win.set_theme("dark")
+    assert not tour.strip.grab().isNull()
+    tour.station_group.button(2).click()
+    tour.next.click()
+    assert not tour.isVisible() and win.tabs.currentIndex() == mw.COURSE_INDEX
+    qtbot.waitUntil(lambda: win.course.ex is not None, timeout=TIMEOUT)

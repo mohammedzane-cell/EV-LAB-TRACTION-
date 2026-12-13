@@ -84,6 +84,11 @@ class CoursTab(QWidget):
         left.setFixedWidth(LEFT_WIDTH)
         lv = QVBoxLayout(left)
         lv.setContentsMargins(0, 0, 0, 0)
+        self.discovery = None
+        self.btn_discovery = QPushButton("Parcours découverte")
+        self.btn_discovery.setProperty("role", "primary")
+        self.btn_discovery.clicked.connect(self.open_discovery)
+        lv.addWidget(self.btn_discovery)
         self.slip_lab = None
         self.btn_slip_lab = QPushButton("Expérimenter le glissement")
         self.btn_slip_lab.clicked.connect(self.open_slip_lab)
@@ -182,6 +187,17 @@ class CoursTab(QWidget):
         return len(selections)
 
     # --- pages ---------------------------------------------------------------------------
+
+    def open_discovery(self) -> None:
+        """Open or resume the visitor tour independently of the numerical course examples."""
+        if self.discovery is None:
+            from evlab.gui.cours_decouverte import DiscoveryTour
+
+            self.discovery = DiscoveryTour(self)
+            self.discovery.open_tab.connect(self.open_tab)
+        self.discovery.show()
+        self.discovery.raise_()
+        self.discovery.activateWindow()
 
     def open_slip_lab(self) -> None:
         """Open the modeless experiment and select the accompanying course sheet."""
