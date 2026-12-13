@@ -316,6 +316,21 @@ class LuaRecorder:
         return "\n".join(self.lines) + "\n"
 
 
+def slot_sections(case: FemCase):
+    """FEMM slot vertices in mm, in winding order, with the two layer boundaries."""
+    g = case.geometry
+    r_open = g.r_bore + g.lip
+    r_mid = r_open + g.slot_depth / 2
+    r_bot = r_open + g.slot_depth
+    xb = math.sqrt(g.r_bore**2 - (g.slot_opening / 2) ** 2)
+    for a in slot_angles(case.winding):
+        local = [(xb, -g.slot_opening / 2), (r_open, -g.slot_opening / 2), (r_open, -g.slot_width / 2),
+                 (r_mid, -g.slot_width / 2), (r_bot, -g.slot_width / 2), (r_bot, g.slot_width / 2),
+                 (r_mid, g.slot_width / 2), (r_open, g.slot_width / 2), (r_open, g.slot_opening / 2),
+                 (xb, g.slot_opening / 2)]
+        yield [_rot(x, y, a) for x, y in local]
+
+
 def _build(femm, case: FemCase, fem_file: Path, *, cage=None, slip_hz: float = 0.) -> None:
     """Draw the model with `femm` (pyfemm or a LuaRecorder) and save it."""
     g, w = case.geometry, case.winding
@@ -336,15 +351,9 @@ def _build(femm, case: FemCase, fem_file: Path, *, cage=None, slip_hz: float = 0
     r_open = g.r_bore + g.lip
     r_mid = r_open + g.slot_depth / 2.0
     r_bot = r_open + g.slot_depth
-    xb = math.sqrt(g.r_bore**2 - (g.slot_opening / 2) ** 2)
     angles = slot_angles(w)
     bore_pts = []
-    for a in angles:
-        local = [(xb, -g.slot_opening / 2), (r_open, -g.slot_opening / 2), (r_open, -g.slot_width / 2),
-                 (r_mid, -g.slot_width / 2), (r_bot, -g.slot_width / 2), (r_bot, g.slot_width / 2),
-                 (r_mid, g.slot_width / 2), (r_open, g.slot_width / 2), (r_open, g.slot_opening / 2),
-                 (xb, g.slot_opening / 2)]
-        p = [_rot(x, y, a) for x, y in local]
+    for p in slot_sections(case):
         chain = [(0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (5, 6), (6, 7), (7, 8), (8, 9),
                  (1, 8), (3, 6)]  # opening / body line, layer split line
         for i, j in chain:
@@ -367,7 +376,8 @@ def _build(femm, case: FemCase, fem_file: Path, *, cage=None, slip_hz: float = 0
     def label(x, y, mat, circuit="<None>", turns=0, mesh=0.0):
         femm.mi_addblocklabel(x, y)
         femm.mi_selectlabel(x, y)
-        femm.mi_setblockprop(mat, 0 if mesh else 1, mesh, circuit, 0, 0, turns)
+        group = {"Air": 1, "Cu": 2, iron: 3, "CageAl": 4}[mat] if cage is not None else 0
+        femm.mi_setblockprop(mat, 0 if mesh else 1, mesh, circuit, 0, group, turns)
         femm.mi_clearselected()
 
 

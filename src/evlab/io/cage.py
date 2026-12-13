@@ -71,16 +71,27 @@ def identify(frequency, linkage_per_amp):
                 relative_residual=float(np.linalg.norm(fit.fun)), jacobian_condition=float(np.linalg.cond(fit.jac)))
 
 
-def sweep(folder: Path, cage: Cage, layers: int):
+def sweep(folder: Path, cage: Cage, layers: int, *, case=None, frequencies=None,
+          capture=False, progress=None):
     """Run native FEMM with linear, nonconducting iron and balanced peak currents."""
     import femm
-    case = fm.FemCase(material="linear", gap_layers=layers)
+    if case is None:
+        case = fm.FemCase(material="linear", gap_layers=layers)
+    if case.material != "linear" or case.gap_layers != layers:
+        raise ValueError("Cage requires linear iron and consistent mesh settings")
+    if frequencies is None:
+        frequencies = (.1, .25, .5, 1., 2., 4., 8., 16., 32., 64.)
+    if (len(frequencies) < 4 or not np.isfinite(frequencies).all() or min(frequencies) <= 0
+            or min(np.diff(frequencies)) <= 0):
+        raise ValueError("Invalid slip frequencies")
     cage.centres(case.geometry)
     folder.mkdir(parents=True, exist_ok=False)
     rows = []
     femm.openfemm(1)
     try:
-        for hz in (.1, .25, .5, 1., 2., 4., 8., 16., 32., 64.):
+        for index, hz in enumerate(frequencies):
+            if progress:
+                progress(f"FEMM · {index+1}/{len(frequencies)} · {hz:.4g} Hz")
             model = folder / f"slip-{hz}.fem"
             fm._build(femm, case, model.resolve(), cage=cage, slip_hz=hz)
             for phase, angle in fm.wd.PHASE_SHIFT.items():
@@ -94,6 +105,11 @@ def sweep(folder: Path, cage: Cage, layers: int):
             inductance = complex(linkage/current)
             rows.append(dict(slip_Hz=hz, real_H=inductance.real, imag_H=inductance.imag,
                              elements=femm.mo_numelements()))
+            if capture and index == 0:
+                from evlab.io.field_mesh import extract
+                settings = dict(case=fm._case_dict(case), cage=asdict(cage))
+                mesh = extract(femm, model, hz, settings)
+                mesh.save(folder/"field.npz")
             femm.mo_close()
             femm.mi_close()
     finally:
@@ -110,5 +126,6 @@ if __name__ == "__main__":
     parser.add_argument("--layers", type=int, default=3)
     parser.add_argument("--bars", type=int, default=28)
     parser.add_argument("--ring-ratio", type=float, default=0.)
+    parser.add_argument("--capture", action="store_true")
     args = parser.parse_args()
-    sweep(args.output, Cage(bars=args.bars, ring_ratio=args.ring_ratio), args.layers)
+    sweep(args.output, Cage(bars=args.bars, ring_ratio=args.ring_ratio), args.layers, capture=args.capture)
