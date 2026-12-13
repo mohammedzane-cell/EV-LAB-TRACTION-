@@ -104,6 +104,11 @@ class FemDialog(QDialog):
         self.spin_frames.setValue(12)
         self.spin_frames.setToolTip("Multiple de 6 : seules les images de [0, T/6) sont résolues par FEMM, "
                                     "les autres s'en déduisent par symétrie (3 encoches, A+ → C− → B+)")
+        geometry = fm.StatorGeometry()
+        self.gap = french_spin(.05, 5., 2, "mm", geometry.gap)
+        self.slot_depth = french_spin(1., 40., 2, "mm", geometry.slot_depth)
+        form.addRow("Entrefer", self.gap)
+        form.addRow("Profondeur d’encoche", self.slot_depth)
         form.addRow("Fer", self.combo_mat)
         form.addRow("Préréglage", self.combo_preset)
         form.addRow("Courant", self.spin_i)
@@ -226,7 +231,7 @@ class FemDialog(QDialog):
     @staticmethod
     def _case_label(case: fm.FemCase) -> str:
         return (f"{IRON_NAMES[case.material]}, {current_text(case.current)}, {case.turns_per_coil} spires/bobine, "
-                f"y = {case.winding.y}, {case.n_frames} images")
+                f"y = {case.winding.y}, {case.n_frames} images, entrefer {fr(case.geometry.gap)} mm")
 
     def load_cached(self, folder: Path | None) -> bool:
         if folder is None:
@@ -245,7 +250,8 @@ class FemDialog(QDialog):
         w = self.winding
         if (w.z, w.poles) != (36, 4):
             raise ValueError("le modèle FEM est dessiné pour 36 encoches et 4 pôles (hypothèse A32)")
-        return fm.FemCase(winding=w, turns_per_coil=self.spin_nc.value(), current=self.spin_i.value(),
+        geometry = fm.StatorGeometry(gap=self.gap.value(), slot_depth=self.slot_depth.value())
+        return fm.FemCase(winding=w, geometry=geometry, turns_per_coil=self.spin_nc.value(), current=self.spin_i.value(),
                           n_frames=self.spin_frames.value(), material=self.combo_mat.currentData(),
                           n_radial=50, n_angular=300)
 

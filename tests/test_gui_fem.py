@@ -163,3 +163,15 @@ def test_frame_without_map_clears_previous_image(qtbot, tmp_path):
     dlg.show_result(replace(res, frames=tuple(replace(f, png=None) for f in res.frames)))
     assert "Carte spatiale indisponible" in dlg.image.text()
     assert "non renseignés" in dlg.lbl_status.text()
+
+
+def test_custom_gap_and_slot_depth_reach_solver_case(qtbot, tab):
+    dialog = tab.open_fem()
+    qtbot.addWidget(dialog)
+    dialog.gap.setValue(.85)
+    dialog.slot_depth.setValue(20.)
+    assert dialog.case().geometry.gap == pytest.approx(.85)
+    assert dialog.case().geometry.slot_depth == 20.
+    dialog.slot_depth.setValue(38.)
+    with pytest.raises(ValueError, match="yoke"):
+        dialog.case()

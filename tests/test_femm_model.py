@@ -382,3 +382,12 @@ def test_field_digest_detects_finite_data_change(native, tmp_path):
     np.savetxt(path, data, delimiter=",", header="theta,B")
     with pytest.raises(ValueError, match="SHA-256"):
         fm.load_cache(folder)
+
+
+@pytest.mark.parametrize("dimensions", [
+    {"stack": float("nan")}, {"gap": 65.}, {"slot_depth": 34.}, {"slot_width": 12.},
+    {"slot_opening": 3., "slot_width": 3.},
+])
+def test_rejects_invalid_cross_sections_before_solver(dimensions):
+    with pytest.raises(ValueError):
+        fm.FemCase(geometry=fm.StatorGeometry(**dimensions))

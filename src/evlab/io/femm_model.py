@@ -67,6 +67,15 @@ class StatorGeometry:
     slot_depth: float = 18.0  # body depth hs
     stack: float = 150.0  # axial length (does not change B in 2-D)
 
+    def __post_init__(self) -> None:
+        if any(not math.isfinite(dimension) or dimension <= 0 for dimension in vars(self).values()):
+            raise ValueError("FEM dimensions must be positive and finite (mm)")
+        if self.gap >= self.r_bore or self.slot_opening >= self.slot_width:
+            raise ValueError("geometry requires a positive rotor radius and a semi-open slot")
+        corner_radius = math.hypot(self.r_bore + self.lip + self.slot_depth, self.slot_width / 2)
+        if corner_radius >= self.r_outer:
+            raise ValueError("slot corners must leave a positive stator yoke")
+
     @property
     def r_rotor(self) -> float:
         return self.r_bore - self.gap
@@ -97,6 +106,11 @@ class FemCase:
     gap_layers: int = 3  # air-gap mesh size = gap / gap_layers
 
     def __post_init__(self) -> None:
+        half_pitch = math.pi / self.winding.z
+        g = self.geometry
+        if (g.slot_opening >= 2 * g.r_bore * math.sin(half_pitch)
+                or g.slot_width >= 2 * (g.r_bore + g.lip) * math.tan(half_pitch)):
+            raise ValueError("adjacent slots must leave a positive tooth width")
         if self.material not in MATERIALS:
             raise ValueError(f"material must be one of {MATERIALS}, got {self.material!r}")
         for name in ("turns_per_coil", "n_frames", "n_gap", "n_radial", "n_angular", "gap_layers"):
