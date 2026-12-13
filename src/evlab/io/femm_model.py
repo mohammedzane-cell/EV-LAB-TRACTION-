@@ -316,11 +316,11 @@ class LuaRecorder:
         return "\n".join(self.lines) + "\n"
 
 
-def _build(femm, case: FemCase, fem_file: Path) -> None:
+def _build(femm, case: FemCase, fem_file: Path, *, cage=None, slip_hz: float = 0.) -> None:
     """Draw the model with `femm` (pyfemm or a LuaRecorder) and save it."""
     g, w = case.geometry, case.winding
     femm.newdocument(0)
-    femm.mi_probdef(0, "millimeters", "planar", 1e-8, g.stack, 30)
+    femm.mi_probdef(slip_hz, "millimeters", "planar", 1e-8, g.stack, 30)
     femm.mi_addmaterial("Air", 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0)
     femm.mi_addmaterial("Cu", 1, 1, 0, 0, 58, 0, 0, 1, 0, 0, 0)
     if case.material == "linear":
@@ -379,6 +379,8 @@ def _build(femm, case: FemCase, fem_file: Path) -> None:
     half = math.pi / w.z
     label(*_rot((r_bot + g.r_outer) / 2, 0.0, half), iron, mesh=0.0)
     label(*_rot(g.r_mid_gap, 0.0, half), "Air", mesh=g.gap / case.gap_layers)
+    if cage is not None:
+        cage.draw(femm, g, label)
     label(0.0, 0.0, iron)
     femm.mi_saveas(_femm_path(fem_file))
 
