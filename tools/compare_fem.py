@@ -21,8 +21,7 @@ def compare(coarse: fm.FemResult, fine: fm.FemResult) -> dict:
     base = float(fine.fundamental().mean())
     if not np.isfinite(first).all() or not np.isfinite(last).all() or not scale or base <= 0:
         raise ValueError("A finite field and nonzero reference fundamental are required")
-    spectrum = np.abs(np.fft.rfft(last, axis=1)).mean(axis=0) / last.shape[1]
-    spectrum[1:(last.shape[1]+1)//2] *= 2
+    spectrum = fine.spectrum().mean(axis=0)
     return {
         "gap_layers": [coarse.case.gap_layers, fine.case.gap_layers],
         "fine_mean_peak_T_by_mechanical_order": spectrum.tolist(),

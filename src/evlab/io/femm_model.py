@@ -167,10 +167,18 @@ class FemResult:
     solved: tuple[int, ...] = ()  # frame indices solved by FEMM; the others come from the symmetry
     cached: bool = False  # loaded from data/fem_cache (pre-computed)
 
+    def spectrum(self) -> np.ndarray:
+        """One-sided peak B_r by frame and mechanical order, T."""
+        samples = np.stack([frame.b_r for frame in self.frames])
+        n = samples.shape[1]
+        spectrum = np.abs(np.fft.rfft(samples, axis=1))/n
+        spectrum[:, 1:(n+1)//2] *= 2
+        return spectrum
+
     def fundamental(self) -> np.ndarray:
         """Air-gap B_r fundamental amplitude per frame, T (FFT bin p of B_r(θ))."""
         p = self.case.winding.pole_pairs
-        return np.array([2.0 * abs(np.fft.rfft(f.b_r)[p]) / f.b_r.size for f in self.frames])
+        return self.spectrum()[:, p]
 
 
 # --- availability -----------------------------------------------------------------------

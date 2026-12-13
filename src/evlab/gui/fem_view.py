@@ -107,6 +107,20 @@ class FemDialog(QDialog):
         geometry = fm.StatorGeometry()
         self.gap = french_spin(.05, 5., 2, "mm", geometry.gap)
         self.slot_depth = french_spin(1., 40., 2, "mm", geometry.slot_depth)
+        self.slot_width = french_spin(2.51, 15., 2, "mm", 4. if winding.z == 72 else 6.)
+        self.mesh_layers = QSpinBox()
+        self.mesh_layers.setRange(1, 20)
+        self.mesh_layers.setValue(3)
+        self.pitch = QSpinBox()
+        self.pitch.setRange(1, winding.tau)
+        self.pitch.setValue(winding.y)
+        self.studio_button = QPushButton("Studio électromagnétique…")
+        self.studio_button.setProperty("role", "primary")
+        self.studio_button.clicked.connect(self.open_studio)
+        lv.addWidget(self.studio_button)
+        form.addRow("Pas FEM", self.pitch)
+        form.addRow("Largeur", self.slot_width)
+        form.addRow("Couches d’air", self.mesh_layers)
         form.addRow("Entrefer", self.gap)
         form.addRow("Profondeur d’encoche", self.slot_depth)
         form.addRow("Fer", self.combo_mat)
@@ -138,6 +152,7 @@ class FemDialog(QDialog):
         theme.set_role(self.lbl_status, "success" if self.available else "error")
         lv.addWidget(self.lbl_status)
         self.btn_run = QPushButton("Calculer avec FEMM")
+        self.studio_button.setEnabled(True)
         self.btn_run.setEnabled(self.available)
         self.btn_run.clicked.connect(self.run)
         self.btn_cancel = QPushButton("Annuler")
@@ -246,12 +261,23 @@ class FemDialog(QDialog):
 
     # --- run ------------------------------------------------------------------------
 
-    def case(self) -> fm.FemCase:
+    def open_studio(self):
+        from evlab.gui.em_studio import Studio
+        self.btn_play.setChecked(False)
+        self.studio = Studio(self)
+        self.studio.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        self.studio.show()
+        return self.studio
+
+    def case(self, geometry=None) -> fm.FemCase:
         w = self.winding
-        if (w.z, w.poles) != (36, 4):
-            raise ValueError("le modèle FEM est dessiné pour 36 encoches et 4 pôles (hypothèse A32)")
-        geometry = fm.StatorGeometry(gap=self.gap.value(), slot_depth=self.slot_depth.value())
-        return fm.FemCase(winding=w, geometry=geometry, turns_per_coil=self.spin_nc.value(), current=self.spin_i.value(),
+        if (w.z, w.poles) not in ((36, 4), (72, 8)):
+            raise ValueError("le modèle FEM est dessiné pour 36 encoches et 4 pôles ou 72 encoches et 8 pôles")
+        w = wd.Winding(w.z, w.poles, w.m, self.pitch.value())
+        if geometry is None:
+            geometry = fm.StatorGeometry(slot_width=self.slot_width.value(), gap=self.gap.value(),
+                                         slot_depth=self.slot_depth.value())
+        return fm.FemCase(winding=w, geometry=geometry, gap_layers=self.mesh_layers.value(), turns_per_coil=self.spin_nc.value(), current=self.spin_i.value(),
                           n_frames=self.spin_frames.value(), material=self.combo_mat.currentData(),
                           n_radial=50, n_angular=300)
 
@@ -282,6 +308,7 @@ class FemDialog(QDialog):
         self._worker = worker
         self.progress.setRange(0, len(fm.solved_indices(case)))
         self.progress.setValue(0)
+        self.studio_button.setEnabled(False)
         self.btn_run.setEnabled(False)
         self.btn_cancel.setEnabled(True)
         self.lbl_status.setText("Calcul FEMM en cours (construction du modèle, puis une résolution par image "
@@ -309,6 +336,7 @@ class FemDialog(QDialog):
             theme.set_role(self.lbl_status, "error")
 
     def _on_failed(self, message: str) -> None:
+        self.studio_button.setEnabled(True)
         self.btn_run.setEnabled(self.available)
         self.btn_cancel.setEnabled(False)
         self.lbl_status.setText(f"Échec du calcul FEMM : {message}")
@@ -319,6 +347,7 @@ class FemDialog(QDialog):
     def show_result(self, result: fm.FemResult) -> None:
         """Load solved frames (from run, from the cache, or given directly)."""
         self.result = result
+        self.studio_button.setEnabled(True)
         self.btn_run.setEnabled(self.available)
         self.btn_cancel.setEnabled(False)
         if not result.frames:
