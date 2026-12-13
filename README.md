@@ -5,6 +5,12 @@
 Mini-projet ME3 — ENP Alger, Machines électriques. Laboratoire virtuel d'une chaîne
 de traction de véhicule électrique à moteur asynchrone.
 
+## Consolidated release candidate
+
+Workspace 4 supports optional pack thermal protection in forward dynamics. Export the selected run as interval CSV, interval Excel or a PDF summary. New FEM recordings verify the integrity of the radial field data on reload.
+
+[Consolidated engineering report](docs/reports/EV_LAB_FINAL_ENGINEERING_REPORT.md) · [Illustrated PDF](docs/reports/EV_LAB_FINAL_ENGINEERING_REPORT.pdf)
+
 ## Visual excellence
 
 Choose a torque point on the session dashboard, inspect a switching interval in workspace 3, or open **Parcours découverte** in Cours. In Labo 3D, use **Déployer / assembler** to inspect the motor.
@@ -15,7 +21,7 @@ Choose a torque point on the session dashboard, inspect a switching interval in 
 
 ## Signature experience
 
-In **4 · Véhicule & WLTC**, choose **Dynamique directe · limites** to compare requested and achieved speed. Use **Limite suivante** to inspect a constraint, then open that interval in **Labo 3D**. Use CSV for forward results. The session PDF and workbook describe the prescribed cycle.
+In **4 · Véhicule & WLTC**, choose **Dynamique directe · limites** to compare requested and achieved speed. Use **Limite suivante** to inspect a constraint, then open that interval in **Labo 3D**. Use the forward panel for CSV, Excel or PDF results. The session PDF and workbook describe the prescribed cycle.
 
 [Engineering report](docs/reports/EV_LAB_SIGNATURE_EXPERIENCE_REPORT.md) · [PDF](docs/reports/EV_LAB_SIGNATURE_EXPERIENCE_REPORT.pdf)
 

@@ -1,0 +1,23 @@
+........................................................................ [  8%]
+........................................................................ [ 17%]
+............................ss.......................................... [ 26%]
+......................s.............ssss................................ [ 34%]
+.....................................................s.................. [ 43%]
+........................................................................ [ 52%]
+........................................................................ [ 60%]
+........................................................................ [ 69%]
+........................................................................ [ 78%]
+........................................................................ [ 87%]
+.....................................s.................................. [ 95%]
+...................................                                      [100%]
+=========================== short test summary info ============================
+SKIPPED [1] tests/test_cycles.py:63: data/wltc_class3.csv not provided yet
+SKIPPED [1] tests/test_cycles.py:71: data/wltc_class1.csv not provided yet
+SKIPPED [1] tests/test_femm_model.py:52: could not import 'femm': No module named 'femm'
+SKIPPED [1] tests/test_femm_model.py:248: FEMM indisponible : pyfemm n'est pas installé
+SKIPPED [1] tests/test_femm_model.py:258: FEMM indisponible : pyfemm n'est pas installé
+SKIPPED [1] tests/test_femm_model.py:266: FEMM indisponible : pyfemm n'est pas installé
+SKIPPED [1] tests/test_femm_model.py:279: FEMM indisponible : pyfemm n'est pas installé
+SKIPPED [1] tests/test_gui_fem.py:141: FEMM indisponible : pyfemm n'est pas installé
+SKIPPED [1] tests/test_vehicle.py:113: data/wltc_class1.csv not provided yet
+818 passed, 9 skipped in 1316.06s (0:21:56)
