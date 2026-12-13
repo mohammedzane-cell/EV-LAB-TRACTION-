@@ -5,7 +5,57 @@ The release candidate follows one identified induction motor from its equivalent
 
 ![Session dashboard with a completed vehicle experiment](../images/visual_dashboard.png)
 
-### Current release qualification
+### Electromagnetic Studio
+
+The branch advanced from 0576bcf through 78fb8e9 (geometry and field data) to implementation **9a863c6e822b7935c581234ecf0919de03d9421c** (studio, controls and tests). The documentation commit that follows contains this report and release evidence.
+
+| Baseline gap | Studio outcome | Status |
+|---|---|---|
+| FEM dialog and recorded frames | Preserve magnetostatic solver, replay and the original winding entry point | Implemented and validated in software |
+| Geometry entered without a live section | Shared slot vertices, layer assignment, tree selection, clearance validation, dimensions and linked A/B views | Implemented and validated for 36/4 and 72/8 geometry |
+| Previously CLI-only cage sweep | Configure bars, bridge, material, ring ratio, mesh, and slip range. Run ten points and inspect the complex fit | Experimental, native solve awaits qualification |
+| Sampled radial field and static magnitude images | Synchronized ring and chart cursor, largest spatial harmonics, comparison at matched electrical phase | Implemented and validated with recordings |
+| Element data absent | First harmonic solution exports topology, domains and unsmoothed field phasors | Implemented, awaiting live FEMM qualification |
+| Native element viewport | Flat triangle values, real B arrows, four phasor views, point and line sampling | Validated with analytical fixtures, external validation pending |
+| Comparative research | Synchronized design sections, shared scale and signed field differences. Existing CLI handles gap refinement | Partially implemented. Fitted-parameter sensitivity remains a separate study |
+| Guided education | Predict the direction of the gap effect and test it against Carter’s approximation | Partially implemented. No new Academy lesson record |
+| Lab 3D | The existing motor anatomy uses its own illustrative dimensions and rotor-bar rules | Individual FEM-to-3D selection and field extrusion not implemented |
+| Native graphics and solver | Linux Qt and Mesa checks plus Windows procedure | Windows, Intel hardware and live FEMM externally blocked |
+
+![Earlier FEM dialog with magnitude frame and air-gap plot](../images/06b_fem.png)
+
+![New design view, 72 slots, eight poles and 44 illustrative bar domains](../images/studio_72.png)
+
+**Design workflow.** Open Bobinage, choose either winding, then open the FEM dialog and Studio électromagnétique. The dialog supplies phase peak current, turns and material. The 72-slot default reduces slot width from 6 to 4 mm to maintain tooth clearance. The section and FEMM builder share opening, lip, body and layer split vertices. Circular bar centers come from Cage.centres. Select a winding region or bar on the section or through the tree. Two consecutive clicks measure Euclidean distance in mm. The drawing shows engineering regions. Small arcs and outlines use display approximations. The existing 3D motor remains illustrative.
+
+**Investigation.** Pin the initial section A. Predict the direction of the fundamental change as the gap grows. Change only the gap, then compare the Carter estimates with fixed ampere-turns. The analytical estimate uses the actual winding phasors, slot pitch and opening. Zoom either section to compare the tooth clearance. Applying the candidate updates the static FEM case in the dialog. The study pitch is local to FEM, with no automatic change to the traction circuit. A harmonic cage configuration uses linear iron and its own execution path.
+
+![Native replay of the bundled 18 A M-19 recording](../images/studio_36.png)
+
+**Recorded fields.** The illustrated first frame has 720 angular samples and a 0.9668 T order-two peak. Click the ring or chart to select the nearest recorded angle. Pin an archive using Comparer and choose another with matching frame count, angular sample count and pole count. The display overlays the reference, plots the signed difference B minus A, reports spatial RMS and uses a common symmetric ring scale. The comparison is at equal electrical phase. Changing gap changes the mid-gap sampling radius. Compare one factor at a time for causal interpretation. The bins are one-sided peak amplitudes with DC and Nyquist handled separately. High orders can alias if angular resolution is insufficient.
+
+**Element workflow.** On Windows with pyfemm, the harmonic worker generates a fresh experiment folder. To repeat with the default CLI frequencies use the following command. The GUI uses ten geometrically spaced frequencies across its specified bounds. Retain the actual frequencies in sweep.json for comparisons.
+
+```text
+python -m evlab.io.cage study --layers 3 --capture
+```
+
+Open sweep.json for linkage samples, fitted real and imaginary responses, residual and conditioning. Open field.npz for the first frequency. Native input groups identify air, copper, iron and aluminium. Input-model SHA-256, dimensions, winding, conductivity and frequency accompany the array data. The stored complex columns are A, Bx, By, Hx, Hy, Je and Js in Wb/m, T, A/m and MA/m² as appropriate. FEMM node indices are converted to zero-based connectivity. Field components are unsmoothed values evaluated at element centroids. Each triangle uses its own value throughout. The line probe samples 401 points between two clicks. Only the display of vector arrows is thinned to at most 500 samples. Angles are in degrees and phase at zero amplitude is undefined. Values exactly on a material interface depend on triangle ownership. No nodal smoothing, flux-line reconstruction or integrated rotor-bar current is claimed. Legacy PNG frames contain no topology.
+
+**Windows study.** Run `python tools/qualify_cage.py --solve study3` from the checkout using a Python environment with the wheel and pyfemm installed. Use a new output folder. To recheck the existing files, omit the solve option. The checker enforces matching model hashes, first-frame mesh and frequency, four material groups, identical physical settings, ten samples per mesh, strictly increasing element counts and the two-percent fit and convergence gates below. A temporary analytical fixture exercised the checker and a changed model hash triggered rejection. This verifies the acceptance logic separately from the live solver. The finite-element model and solver version should also be inspected independently.
+
+**Acceptance.** The 72-slot generator test checks 144 copper regions and all layer dividers against recorded geometry commands. A two-triangle fixture checks indexing, material IDs, magnitude and phase of 3 + 4j, rejection of zero-area elements and preservation of a 1-to-3 jump along a probe. A Qt test exercises the analytical sweep fit and the geometry-to-dialog path. For live acceptance, repeat with three gap densities. Compare element counts with FEMM, confirm material assignments and check ten interior centroid phasors across all four groups against unsmoothed FEMM readings at the saved coordinates. Proposed numerical agreement is relative error below 0.1% for resolved nonzero components. Verify native material group semantics and units before interpreting a field. Execution time and memory on production meshes remain open.
+
+**Interaction measurements.** Three warm synchronous redraws at a 1380 × 860 Qt dialog size gave median times of 128.8 ms for the 72-slot section and 256.7 ms for the recorded view on the Linux host. The editor coalesces dimension events for 100 ms. These timings cover drawing and exclude human response, solver time and live COM extraction.
+
+
+### Studio qualification at 9a863c6
+
+**827 passed, nine skipped, zero failures across 836 distinct cases.** After interruption, the first 370 outcomes were mapped from pytest progress to the same collection order. The resumed command excluded those cases and ran the remaining 466, including the new studio tests. Six skips require pyfemm and three require external WLTC data. Eight warnings originate in Matplotlib’s use of a deprecated Qt high-DPI flag. See [initial progress](qualification/studio-first.txt), [reconstructed case list](qualification/studio-first.tsv), [resumed log](qualification/studio-end.txt) and [resumed JUnit](qualification/studio-end.xml).
+
+The same application revision passed [12 installed-wheel checks](qualification/studio-wheel.txt) and [10 Mesa interaction checks](qualification/studio-render.json). Eight framebuffer reads ranged from 13.271 to 35.663 ms. The wheel SHA-256 was 2716d45caa02f6b9922c1a47b13729bd3467f81ddb9e8c5ca2402deef95e2196. The external qualification utility at 8afb549 adds the Windows acceptance checks described above. The application revision was unchanged by this utility and the final documentation commit.
+
+### Baseline qualification at 0576bcf
 
 **823 unique passes, nine skips and zero failures** across 832 cases. The complete regression run took 1,534.48 s and included 820 passes and nine skips. The supplemental run on the updated solver and motor code passed 42 cases with five skips in 5.48 s. Matching JUnit class and test names identified 44 overlapping cases and three additional passes for the cage geometry, analytical fit and two-resistance copper correction. Six unique skips require FEMM and three require external WLTC inputs. [Full log](qualification/pytest.txt), [JUnit](qualification/pytest.xml), [supplement](qualification/supplemental.txt) and [supplemental JUnit](qualification/supplemental.xml).
 

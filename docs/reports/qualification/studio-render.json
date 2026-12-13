@@ -1,0 +1,37 @@
+{
+ "platform": "xcb",
+ "render_ok": true,
+ "framebuffer_read_ms": {
+  "1_moteur_coupe": 35.663,
+  "2_moteur_sans_etiquettes": 13.271,
+  "3_rotor_tourne": 27.284,
+  "4_vue_eclatee": 15.111,
+  "5_sans_carter": 21.438,
+  "6_chaine_de_traction": 13.897,
+  "7_vehicle_exterior": 18.375,
+  "8_vehicle_cutaway": 14.847
+ },
+ "motor_drawn": 0.2524886877828054,
+ "picked_at_centre": "rotor_core",
+ "selection_text": "<b>Tôles rotoriques</b><br>Tourne avec θm = ∫ωm dt du cycle (onglet 4), dessiné ralenti.",
+ "picked_background": "",
+ "rotation_changes_image": 0.02426768278161467,
+ "explode_changes_image": 0.2536556322934032,
+ "hiding_changes_image": 0.14451059776137176,
+ "powertrain_drawn": 0.6158847344605859,
+ "exterior_change": 0.23107882829245058,
+ "cutaway_change": 0.20207192188616338,
+ "checks": {
+  "renders": true,
+  "vehicle_exterior_visible": true,
+  "vehicle_cutaway_visible": true,
+  "motor_drawn": true,
+  "click_picks_a_part": true,
+  "click_on_background_clears": true,
+  "rotation_visible": true,
+  "explode_visible": true,
+  "hiding_visible": true,
+  "powertrain_drawn": true
+ },
+ "ok": true
+}

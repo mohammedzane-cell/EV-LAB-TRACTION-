@@ -5,6 +5,14 @@
 Mini-projet ME3 — ENP Alger, Machines électriques. Laboratoire virtuel d'une chaîne
 de traction de véhicule électrique à moteur asynchrone.
 
+## Electromagnetic Studio
+
+Open **6 · Bobinage → Ouvrir l’animation FEM → Studio électromagnétique**. Select a slot to inspect both phase assignments. Pin the section, vary the gap, and compare the two designs. The **Entrefer FEM** mode replays numerical air-gap samples from the bundled recordings offline.
+
+![Electromagnetic Studio with 72 stator slots](docs/images/studio_72.png)
+
+For experimental harmonic studies, enable the cage on Windows with FEMM and pyfemm. Set the bar dimensions and frequency range, then launch the sweep. Open the resulting **field.npz** for centroid probes or **sweep.json** for parameter identification. Live validation is pending. The [consolidated report](docs/reports/EV_LAB_FINAL_ENGINEERING_REPORT.md) includes qualification evidence and measurement conventions.
+
 ## Scientific qualification
 
 In workspace 4 select **Dynamique directe** and enable **Thermique moteur**. Compare 25 °C and 140 °C starts. Inspect actual speed and the current restriction, then export winding and rotor channels. This option uses illustrative copper heating and cooling with frozen map currents.
