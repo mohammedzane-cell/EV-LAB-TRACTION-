@@ -109,3 +109,19 @@ def test_motor_thermal_feedback_and_recovery(rig):
     restart = vehicle.Cycle(np.arange(251.), np.clip(np.arange(251.)-240,0,10), "restart", True)
     run = simulate_forward(restart, *args[1:], motor_initial_c=155.)
     assert run.achieved.v[-1] > 0
+
+
+def test_temperature_replaces_both_copper_losses_once():
+    motor = replace(td5_ex1(), r1=.25, r1_temperature_k=293.15)
+    env = drive.envelope(motor, drive.demo_settings())
+    st = losses.LossSettings()
+    grid = losses.default_grid(motor, env, st, 80, 60)
+    emap = losses.efficiency_map(motor, *grid, env.settings, st, envelope=env)
+    cycle = vehicle.Cycle(np.array([0., 1.]), np.array([2., 2.5]), "warm", True)
+    args = cycle, vehicle.demo_quadricycle(), motor, env, emap, battery.demo_pack(), .8
+    cold = simulate_forward(*args, motor_initial_c=20.)
+    warm = simulate_forward(*args, motor_initial_c=80.)
+    assert (cold.motor_copper_w > 0).all()
+    assert warm.motor_copper_w == pytest.approx(cold.motor_copper_w * 314.5 / 254.5)
+    assert warm.battery.p_terminal - cold.battery.p_terminal == pytest.approx(
+        (warm.motor_copper_w - cold.motor_copper_w).sum(axis=1))

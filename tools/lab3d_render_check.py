@@ -49,7 +49,10 @@ def run(out: Path | None) -> dict:
 
     def image(name: str):
         pump()
+        start = time.perf_counter()
         img = view.grabFramebuffer()
+        elapsed = (time.perf_counter() - start) * 1000
+        report.setdefault("framebuffer_read_ms", {})[name] = round(elapsed, 3)
         if out is not None:
             out.mkdir(parents=True, exist_ok=True)
             img.save(str(out / f"{name}.png"))
