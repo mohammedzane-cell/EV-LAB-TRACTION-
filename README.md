@@ -5,6 +5,14 @@
 Mini-projet ME3 — ENP Alger, Machines électriques. Laboratoire virtuel d'une chaîne
 de traction de véhicule électrique à moteur asynchrone.
 
+## Visual excellence
+
+Choose a torque point on the session dashboard, inspect a switching interval in workspace 3, or open **Parcours découverte** in Cours. In Labo 3D, use **Déployer / assembler** to inspect the motor.
+
+[Visual engineering report](docs/reports/EV_LAB_VISUAL_EXCELLENCE_REPORT.md) · [PDF](docs/reports/EV_LAB_VISUAL_EXCELLENCE_REPORT.pdf)
+
+![EV-LAB session overview](docs/images/visual_dashboard.png)
+
 ## Signature experience
 
 In **4 · Véhicule & WLTC**, choose **Dynamique directe · limites** to compare requested and achieved speed. Use **Limite suivante** to inspect a constraint, then open that interval in **Labo 3D**. Use CSV for forward results. The session PDF and workbook describe the prescribed cycle.
