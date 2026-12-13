@@ -227,3 +227,11 @@ def switching_period(p: InverterParams, v_phase_rms: float, angle_rad: float) ->
     poles = p.v_dc * gates
     phase_v = poles - poles.mean(axis=1, keepdims=True)
     return SwitchingPeriod(edges, gates, phase_v, (np.diff(edges) / period) @ phase_v)
+
+
+def space_vector(phase_v: ArrayLike) -> np.ndarray:
+    """Amplitude-invariant Clarke transform of (..., 3) phase voltages (V) to (..., 2) αβ (V)."""
+    abc = np.asarray(phase_v, dtype=float)
+    if abc.shape[-1:] != (3,) or not np.isfinite(abc).all():
+        raise ValueError("expected three finite phase voltages per sample")
+    return abc @ np.array([[2/3, 0], [-1/3, 1/SQRT3], [-1/3, -1/SQRT3]])

@@ -3,9 +3,10 @@
 from dataclasses import replace
 from math import radians
 
+import numpy as np
 import pyqtgraph as pg
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QComboBox, QDialog, QFormLayout, QLabel, QVBoxLayout
+from PySide6.QtWidgets import QComboBox, QDialog, QFormLayout, QLabel, QVBoxLayout, QHBoxLayout, QSlider
 
 from evlab.core import inverter
 from evlab.gui import theme
@@ -21,7 +22,7 @@ class PwmLab(QDialog):
         self.params = params
         self.setWindowTitle("Laboratoire MLI · Onduleur triphasé")
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-        self.resize(760, 620)
+        self.resize(960, 670)
         layout = QVBoxLayout(self)
         model = QLabel("Pont idéal à deux niveaux · étoile isolée · commandes complémentaires sans temps mort. "
                        "La référence est maintenue pendant une période de découpage.")
@@ -48,9 +49,25 @@ class PwmLab(QDialog):
         self.gates.getAxis("left").setTicks([[(0, "A"), (2, "B"), (4, "C")]])
         self.phase.setLabel("left", "Phase A / neutre", units="V")
         self.phase.setLabel("bottom", "Temps", units="µs")
+        charts = QHBoxLayout()
+        traces = QVBoxLayout()
+        charts.addLayout(traces, 3)
+        self.vector = pg.PlotWidget(title="Plan αβ · état et moyenne")
+        self.vector.setAspectLocked()
+        self.vector.setLabel("left", "β", units="V")
+        self.vector.setLabel("bottom", "α", units="V")
+        charts.addWidget(self.vector, 2)
+        layout.addLayout(charts, 1)
+        self.step = QSlider(Qt.Orientation.Horizontal)
+        self.step.setAccessibleName("État de commutation")
+        self.step.valueChanged.connect(self.inspect)
+        self.readout = QLabel()
+        self.readout.setWordWrap(True)
+        layout.addWidget(self.step)
+        layout.addWidget(self.readout)
         for plot in (self.gates, self.phase):
             plot.showGrid(x=True, y=True, alpha=.15)
-            layout.addWidget(plot, 1)
+            traces.addWidget(plot, 1)
         self.summary = QLabel()
         self.summary.setWordWrap(True)
         layout.addWidget(self.summary)
@@ -64,11 +81,18 @@ class PwmLab(QDialog):
                          modulation=self.modulation.currentData())
         self.gates.clear()
         self.phase.clear()
+        self.vector.clear()
+        self.wave = None
+        self.step.setEnabled(False)
+        self.readout.clear()
         if self.voltage.value() > inverter.max_phase_voltage(params):
             self.summary.setText(f"Référence hors plage linéaire. Maximum à ce bus et dans ce mode : "
                                  f"{fr(inverter.max_phase_voltage(params))} V efficaces par phase.")
             return
         wave = inverter.switching_period(params, self.voltage.value(), radians(self.angle.value()))
+        self.wave = wave
+        self.step.setEnabled(True)
+        self.step.setRange(0, len(wave.upper_gates) - 1)
         x = wave.edges * 1e6
         for j, colour in enumerate(("blue", "orange", "green")):
             self.gates.plot(x, 2 * j + wave.upper_gates[:, j], stepMode="center",
@@ -78,3 +102,26 @@ class PwmLab(QDialog):
                            style=Qt.PenStyle.DashLine))
         self.summary.setText(f"Tensions simples moyennes sur la période · A {fr(wave.mean_phase_v[0])} V  ·  "
                              f"B {fr(wave.mean_phase_v[1])} V  ·  C {fr(wave.mean_phase_v[2])} V")
+
+        self.markers = [plot.addLine(x=0, pen=theme.pen("primary", 1.3)) for plot in (self.gates, self.phase)]
+        self.inspect()
+
+    def inspect(self):
+        wave = self.wave
+        if wave is None or not hasattr(self, "markers"):
+            return
+        k = self.step.value()
+        start, end = wave.edges[k:k + 2] * 1e6
+        for marker in self.markers:
+            marker.setValue((start + end) / 2)
+        gates = "".join(str(int(value)) for value in wave.upper_gates[k])
+        self.vector.clear()
+        hexagon = np.array([inverter.active_vector(i, self.bus.value()) for i in (1, 2, 3, 4, 5, 6, 1)])
+        self.vector.plot(*hexagon.T, pen=theme.pen("muted", 1), symbol="o", symbolSize=5)
+        state, mean = inverter.space_vector([wave.phase_v[k], wave.mean_phase_v])
+        for (x, y), colour in ((state, "orange"), (mean, "primary")):
+            self.vector.plot([0, x], [0, y], pen=theme.pen(colour, 2.5),
+                             symbol="o", symbolBrush=theme.color(colour), symbolSize=7)
+        self.readout.setText(f"Commandes hautes ABC · {gates}     {fr(start)} → {fr(end)} µs     "
+                             f"État orange ({fr(state[0])}, {fr(state[1])}) V     "
+                             f"Moyenne cyan ({fr(mean[0])}, {fr(mean[1])}) V")
