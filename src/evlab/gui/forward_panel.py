@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (
 from evlab.gui import theme
 from evlab.gui.format import fr, fr_fixed
 from evlab.gui.widgets import KpiTile, card, chip, muted
-from evlab.io.forward_export import write_csv
+from evlab.io.forward_export import write_report
 
 if TYPE_CHECKING:
     from evlab.core.forward import ForwardResult
@@ -87,7 +87,7 @@ class ForwardPanel(QWidget):
         body.addWidget(self.causes)
         actions = QHBoxLayout()
         actions.addStretch()
-        self.export = QPushButton("Exporter le signal CSV…")
+        self.export = QPushButton("Exporter le résultat…")
         self.export.clicked.connect(self._choose_export)
         actions.addWidget(self.export)
         self.inspect = QPushButton("Voir cet intervalle en 3D")
@@ -156,10 +156,10 @@ class ForwardPanel(QWidget):
     def _choose_export(self) -> None:
         if self.result is None:
             return
-        path, _ = QFileDialog.getSaveFileName(self, "Exporter le signal calculé", "dynamique_directe.csv", "CSV (*.csv)")
+        path, _ = QFileDialog.getSaveFileName(self, "Exporter le signal calculé", "dynamique_directe", "CSV (*.csv);;Excel (*.xlsx);;PDF (*.pdf)")
         if path:
             try:
-                write_csv(path, self.result)
+                write_report(path, self.result)
             except (OSError, ValueError) as exc:
                 self.status.setText(f"Échec de l’export : {exc}")
             else:

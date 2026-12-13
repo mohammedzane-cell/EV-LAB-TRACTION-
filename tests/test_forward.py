@@ -58,3 +58,21 @@ def test_depleted_pack_and_friction_brakes(rig):
     assert np.all(run.drive.torque == 0)
     assert np.all(run.p_friction > 0)
     assert run.achieved.v[-1] == 0
+
+
+def test_forward_report_formats(rig, tmp_path):
+    from openpyxl import load_workbook
+    from pypdf import PdfReader
+    from evlab.io.forward_export import write_report
+
+    target = vehicle.Cycle(np.arange(3.), np.array([0., 3., 0.]), "Urban", True)
+    result = simulate_forward(target, vehicle.demo_quadricycle(), *rig, battery.demo_pack(), .8)
+    book = tmp_path / "cycle.xlsx"
+    write_report(book, result)
+    with book.open("rb") as stream:
+        rows = list(load_workbook(stream, read_only=True).active.values)
+    assert len(rows) == len(target.t)
+    assert rows[1][rows[0].index("terminal_W")] == pytest.approx(result.battery.p_terminal[0])
+    pdf = tmp_path / "cycle.pdf"
+    write_report(pdf, result)
+    assert f"{result.speed_error_rms:.3f} m/s" in PdfReader(pdf).pages[0].extract_text()

@@ -12,7 +12,7 @@ if TYPE_CHECKING:
     from evlab.core.forward import ForwardResult
 
 
-def write_csv(path: str | Path, result: ForwardResult) -> None:
+def _columns(result: ForwardResult):
     """Write one row per integration interval, including both boundary speeds and SOC."""
     cycle, target = result.achieved, result.requested
     pack, drive = result.battery, result.drive
@@ -29,14 +29,61 @@ def write_csv(path: str | Path, result: ForwardResult) -> None:
     }
     for name, flags in sorted(result.limits.items()):
         columns[f"limit_{name}"] = flags.astype(int)
+    return columns
+
+
+def write_csv(path: str | Path, result: ForwardResult) -> None:
+    _write(path, result, ".csv")
+
+
+def write_report(path: str | Path, result: ForwardResult) -> None:
+    _write(path, result, Path(path).suffix.lower())
+
+
+def _write(path: str | Path, result: ForwardResult, extension: str) -> None:
+    columns = _columns(result)
     destination = Path(path)
     with tempfile.NamedTemporaryFile(dir=destination.parent, delete=False) as tmp:
         temp = Path(tmp.name)
     try:
-        with temp.open("w", encoding="utf-8", newline="") as stream:
-            writer = csv.writer(stream)
-            writer.writerow(columns)
-            writer.writerows(zip(*columns.values(), strict=True))
+        if extension == ".csv":
+            with temp.open("w", encoding="utf-8", newline="") as stream:
+                writer = csv.writer(stream)
+                writer.writerow(columns)
+                writer.writerows(zip(*columns.values(), strict=True))
+        elif extension == ".xlsx":
+            from openpyxl import Workbook
+
+            book = Workbook(write_only=True)
+            sheet = book.create_sheet("Intervals SI")
+            sheet.append(list(columns))
+            for row in zip(*columns.values(), strict=True):
+                sheet.append([value.item() for value in row])
+            book.save(temp)
+        elif extension == ".pdf":
+            from reportlab.pdfgen.canvas import Canvas
+
+            page = Canvas(str(temp))
+            page.setTitle("EV-LAB | Forward dynamics")
+            page.setFont("Helvetica-Bold", 18)
+            page.drawString(48, 784, "EV-LAB | Forward dynamics")
+            page.setFont("Helvetica", 12)
+            lines = [
+                result.requested.name,
+                f"Simulated distance: {result.drive.summary.distance_m:.2f} m",
+                f"RMS speed tracking error: {result.speed_error_rms:.3f} m/s",
+                f"Final achieved / requested speed: {result.achieved.v[-1]:.3f} / {result.requested.v[-1]:.3f} m/s",
+                f"Initial / final SOC: {result.battery.soc[0]:.5f} / {result.battery.soc[-1]:.5f}",
+                "Active constraints (interval count, simultaneous limits possible)",
+                *(f"{name}: {int(flags.sum())}" for name, flags in sorted(result.limits.items())),
+                "Ideal tracking driver, quasi-static traction map and longitudinal dynamics.",
+                "CSV and XLSX contain the interval channels used for this summary.",
+            ]
+            for index, line in enumerate(lines):
+                page.drawString(48, 748 - index * 22, line)
+            page.save()
+        else:
+            raise ValueError("Use .csv, .xlsx or .pdf")
         os.replace(temp, destination)
     finally:
         temp.unlink(missing_ok=True)
