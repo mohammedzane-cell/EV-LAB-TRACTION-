@@ -370,3 +370,15 @@ def test_invalid_solver_field_fails_before_publication_and_closes_solver(native,
         fm.run(case, tmp_path)
     assert "closefemm" in fake.calls
     assert list(tmp_path.iterdir()) == []
+
+
+def test_field_digest_detects_finite_data_change(native, tmp_path):
+    case = fm.FemCase(n_frames=1, n_gap=12, n_radial=2, n_angular=3)
+    native(case)
+    folder = fm.save_cache(fm.run(case, tmp_path, frames_png=False), tmp_path)
+    path = folder / "b_r_demo.csv"
+    data = np.loadtxt(path, delimiter=",", skiprows=1)
+    data[0, 1] += .1
+    np.savetxt(path, data, delimiter=",", header="theta,B")
+    with pytest.raises(ValueError, match="SHA-256"):
+        fm.load_cache(folder)

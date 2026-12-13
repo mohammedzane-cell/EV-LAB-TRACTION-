@@ -19,6 +19,7 @@ along a circle in the middle of the air gap (B_r(θ)); matplotlib draws the fram
 from __future__ import annotations
 
 import atexit
+import hashlib
 import importlib.util
 import json
 import math
@@ -696,6 +697,9 @@ def _write_cache(result: FemResult, folder: Path) -> None:
             "created": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "solve_seconds": result.solve_seconds, "solved": list(result.solved),
             "case": _case_dict(result.case), "frames": frames_meta}
+    fields = folder / "b_r_demo.csv"
+    with fields.open("rb") as stream:
+        meta["field_sha256"] = hashlib.file_digest(stream, "sha256").hexdigest()
     (folder / "meta.json").write_text(json.dumps(meta, indent=1, ensure_ascii=False), encoding="utf-8")
 
 
@@ -705,7 +709,12 @@ def load_cache(folder: str | Path) -> FemResult:
     try:
         meta = json.loads((folder / "meta.json").read_text(encoding="utf-8"))
         case = _case_from(meta["case"])
-        data = np.loadtxt(folder / "b_r_demo.csv", delimiter=",", skiprows=1, ndmin=2)
+        with (folder / "b_r_demo.csv").open("rb") as stream:
+            if "field_sha256" in meta:
+                if hashlib.file_digest(stream, "sha256").hexdigest() != meta["field_sha256"]:
+                    raise ValueError("empreinte SHA-256 du champ incompatible")
+                stream.seek(0)
+            data = np.loadtxt(stream, delimiter=",", skiprows=1, ndmin=2)
         frames_meta = meta["frames"]
         if len(frames_meta) != case.n_frames or data.shape != (case.n_gap, case.n_frames + 1):
             raise ValueError("nombre d’images ou de points incompatible avec le cas")
