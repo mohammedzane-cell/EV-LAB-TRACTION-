@@ -8,7 +8,7 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
-    QCheckBox, QFileDialog, QHBoxLayout, QLabel, QPushButton, QSlider, QVBoxLayout, QWidget,
+    QCheckBox, QDoubleSpinBox, QFileDialog, QHBoxLayout, QLabel, QPushButton, QSlider, QVBoxLayout, QWidget,
 )
 
 from evlab.gui import theme
@@ -53,7 +53,16 @@ class ForwardPanel(QWidget):
         self.provenance.setToolTip("Cellules NMC de démonstration (A34)")
         self.thermal = QCheckBox("Protection thermique du pack")
         self.thermal.setToolTip("Modèle illustratif à un nœud, ambiance 25 °C, réduction entre 40 et 55 °C.")
+        self.initial_temperature = QDoubleSpinBox()
+        self.initial_temperature.setRange(-10., 70.)
+        self.initial_temperature.setValue(25.)
+        self.initial_temperature.setSuffix(" °C")
+        self.initial_temperature.setAccessibleName("Température initiale du pack")
+        self.initial_temperature.setToolTip("Température initiale du pack, ambiance fixée à 25 °C")
+        self.initial_temperature.hide()
+        self.thermal.toggled.connect(self.initial_temperature.setVisible)
         head.addWidget(self.thermal)
+        head.addWidget(self.initial_temperature)
         head.addWidget(self.provenance)
         self.status = muted(QLabel())
         self.status.setTextFormat(Qt.TextFormat.PlainText)

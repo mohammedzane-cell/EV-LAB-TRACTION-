@@ -239,6 +239,7 @@ class VehicleTab(QWidget):
         prescribed.setLayout(right)
         self.views.addWidget(prescribed)
         self.forward = ForwardPanel()
+        self.forward.initial_temperature.valueChanged.connect(self._clear_forward)
         self.forward.thermal.toggled.connect(self._clear_forward)
         self.forward.inspect_requested.connect(self.forward_inspect_requested)
         self.views.addWidget(self.forward)
@@ -369,6 +370,7 @@ class VehicleTab(QWidget):
         user_cycle, use_proposed = self.user_cycle, not self._g_from_user
         dst = env.settings if env is not None else DEFAULT_DRIVE
 
+        initial_pack_c = self.forward.initial_temperature.value()
         thermal_enabled = self.forward.thermal.isChecked()
         direct = self.mode.currentIndex() == 1
         pack, soc = self.pack(), self.spin_soc0.value() / 100
@@ -390,7 +392,7 @@ class VehicleTab(QWidget):
             if direct:
                 from evlab.core.forward import PackThermal, simulate_forward
                 return revision, simulate_forward(cycle, veh, motor, e, mp, pack, soc,
-                                                  pack_thermal=PackThermal() if thermal_enabled else None)
+                                                  pack_thermal=PackThermal(initial_c=initial_pack_c) if thermal_enabled else None)
             sizing = vehicle.size_vehicle(motor, e, st, veh, cycle)
             v = replace(veh, gear_ratio=sizing.gear_ratio) if use_proposed else veh
             return sizing, vehicle.simulate(cycle, v, motor, e, mp, mp.settings), cycle, v, path, mp, e
