@@ -5,6 +5,24 @@ The release candidate follows one identified induction motor from its equivalent
 
 ![Session dashboard with a completed vehicle experiment](../images/visual_dashboard.png)
 
+### Requirements traceability at 7e46f4a
+
+The virtual laboratory, next-generation, signature and visual reports and the current model interfaces establish the following starting scope. The release verification section records the changes.
+
+| Requirement | Baseline classification | Acceptance evidence |
+|---|---|---|
+| Stator geometry, linear and M-19 steel, double layer | Implemented | FEM case generation and field replay |
+| Field sensitivity and refinement | Partial | Compare like cases, signed radial samples and fundamental magnitude |
+| Cage geometry, bar currents and end rings in field solver, transient FEM, single layer | Missing | Require validated solver modes and references |
+| FEM-derived traction parameters | Blocked | Require slip-frequency linkage data and identification evidence |
+| Motor thermal feedback | Missing | Hot-start speed reduction, energy closure, cooling and step refinement |
+| Pack feedback and regeneration | Implemented | Current limits, SOC, heat and braking checks |
+| Cell balancing and CC-CV | Missing | Require cell-resolved charge and energy accounting |
+| V/f, ideal PWM and inverter losses | Implemented | Analytical switching and map tests |
+| Dynamic dq, FOC, hysteresis and DC converter | Missing | Require dynamic benchmarks |
+| Dashboard, Academy, Living Vehicle and exports | Partial | Session, navigation, playback and export tests |
+| Native Windows, Intel and live solver | Externally blocked | Execute on the target environment |
+
 ### Engineering scope and evidence
 
 | Workflow | Delivered model and status |

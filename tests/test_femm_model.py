@@ -391,3 +391,18 @@ def test_field_digest_detects_finite_data_change(native, tmp_path):
 def test_rejects_invalid_cross_sections_before_solver(dimensions):
     with pytest.raises(ValueError):
         fm.FemCase(geometry=fm.StatorGeometry(**dimensions))
+
+
+def test_refinement_comparison_of_analytic_fields():
+    from dataclasses import replace
+    from tools.compare_fem import compare
+    original = fm.load_cache(fm.cached_runs()[0])
+    def wave(layers, amplitude):
+        frames = tuple(replace(frame, b_r=amplitude*np.cos(2*frame.theta)) for frame in original.frames)
+        return replace(original, frames=frames, case=replace(original.case, gap_layers=layers))
+    result = compare(wave(3, .9), wave(6, 1.))
+    assert result["fine_mean_peak_T_by_mechanical_order"][2] == pytest.approx(1.)
+    assert result["relative_field_l2_change"] == pytest.approx(.1)
+    assert result["relative_fundamental_change"] == pytest.approx(.1)
+    with pytest.raises(ValueError):
+        compare(wave(6, .9), wave(3, 1.))
