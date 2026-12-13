@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pyqtgraph as pg
 
-from PySide6.QtCore import QElapsedTimer, Qt, QTimer, QUrl, Signal
+from PySide6.QtCore import QEasingCurve, QPropertyAnimation, QElapsedTimer, Qt, QTimer, QUrl, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -155,8 +155,13 @@ class Lab3DTab(QWidget):
         self.trace_actual = self.trace.plot(pen=theme.pen("primary"), name="Simulée")
         self.trace_cursor = pg.InfiniteLine(angle=90, movable=False, pen=theme.pen("orange", 1.5))
         self.trace.addItem(self.trace_cursor)
-        self.trace.setVisible(False)
-        self.stage.addWidget(self.trace)
+        # Hide the entire instrument, including its external legend, outside forward playback.
+        self.trace_panel = QWidget()
+        trace_layout = QVBoxLayout(self.trace_panel)
+        trace_layout.setContentsMargins(0, 0, 0, 0)
+        trace_layout.addWidget(self.trace)
+        self.trace_panel.hide()
+        self.stage.addWidget(self.trace_panel)
         stage_w = QWidget()
         stage_w.setLayout(self.stage)
         root.addWidget(stage_w, 1)
@@ -202,6 +207,13 @@ class Lab3DTab(QWidget):
         self.slider_explode.setRange(0, 100)
         self.slider_explode.valueChanged.connect(lambda v: self.bridge.set_explode(v / 100.0))
         form.addRow("Vue éclatée", self.slider_explode)
+        self.assembly_motion = QPropertyAnimation(self.slider_explode, b"value", self)
+        self.assembly_motion.setDuration(950)
+        self.assembly_motion.setEasingCurve(QEasingCurve.Type.InOutCubic)
+        self.animate_assembly = QPushButton("Déployer / assembler")
+        self.animate_assembly.clicked.connect(self._animate_assembly)
+        self.slider_explode.sliderPressed.connect(self.assembly_motion.stop)
+        form.addRow(self.animate_assembly)
         self.chk_cut = QCheckBox("Coupe (un quart du stator retiré)")
         self.chk_cut.setChecked(True)
         self.chk_cut.toggled.connect(self._build_scene)
@@ -377,6 +389,8 @@ class Lab3DTab(QWidget):
         self.combo_body.setVisible(scene == "powertrain")
         self.body_label.setVisible(scene == "powertrain")
         self.slider_explode.setEnabled(scene == "motor" or self.combo_body.currentData() != "bare")
+        self.assembly_motion.stop()
+        self.animate_assembly.setEnabled(self.slider_explode.isEnabled())
         if not self.slider_explode.isEnabled():
             self.slider_explode.setValue(0)
         for key, page in self.group_pages.items():
@@ -405,10 +419,19 @@ class Lab3DTab(QWidget):
                     f"emplacements : disposition illustrative.")
         self.lbl_scene.setText(text)
 
+    def _animate_assembly(self) -> None:
+        self.assembly_motion.stop()
+        current = self.slider_explode.value()
+        self.assembly_motion.setStartValue(current)
+        self.assembly_motion.setEndValue(100 if current < 50 else 0)
+        self.assembly_motion.start()
+
     def _body_changed(self) -> None:
+        self.assembly_motion.stop()
         mode = self.combo_body.currentData()
         self.bridge.set_body_mode(mode)
         self.slider_explode.setEnabled(mode != "bare")
+        self.animate_assembly.setEnabled(mode != "bare")
         if mode == "bare":
             self.slider_explode.setValue(0)
 
@@ -456,7 +479,7 @@ class Lab3DTab(QWidget):
         self.t = 0.
         self.frame = None
         forward = self._is_forward()
-        self.trace.setVisible(forward)
+        self.trace_panel.setVisible(forward)
         self.telemetry.setVisible(forward)
         self._rebuild_playback()
         self._build_scene()

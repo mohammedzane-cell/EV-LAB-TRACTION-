@@ -23,11 +23,11 @@ Item {
     // camera presets: orbit angles (deg) and distance in scene radii
     function setView(preset) {
         orbit.position = Qt.vector3d(bridge.centre[0], bridge.centre[1], bridge.centre[2])
-        var d = bridge.radius * 3.0
+        var d = bridge.radius * (bridge.scene === "powertrain" ? 4.1 : 3.0)
         if (preset === "front") orbit.eulerRotation = Qt.vector3d(0, 0, 0)
         else if (preset === "side") orbit.eulerRotation = Qt.vector3d(0, 90, 0)
         else if (preset === "top") orbit.eulerRotation = Qt.vector3d(-89, 0, 0)
-        else if (bridge.scene === "powertrain") orbit.eulerRotation = Qt.vector3d(-24, 35, 0)
+        else if (bridge.scene === "powertrain") orbit.eulerRotation = Qt.vector3d(-15, 51, 0)
         else orbit.eulerRotation = Qt.vector3d(-18, 62, 0)
         cam.position = Qt.vector3d(0, 0, d)
         cam.eulerRotation = Qt.vector3d(0, 0, 0)
@@ -40,7 +40,14 @@ Item {
         objectName: "view3d"
         anchors.fill: parent
         camera: cam
+        Texture {
+            id: studio
+            source: bridge.quality === "low" ? "" : "studio.ktx"
+        }
         environment: SceneEnvironment {
+            lightProbe: bridge.quality === "low" ? null : studio
+            probeExposure: 1.2
+            tonemapMode: SceneEnvironment.TonemapModeAces
             backgroundMode: SceneEnvironment.Color
             clearColor: bridge.theme.background
             antialiasingMode: bridge.quality === "low" ? SceneEnvironment.NoAA : SceneEnvironment.MSAA
@@ -55,11 +62,12 @@ Item {
                 id: cam
                 objectName: "camera"
                 z: 900
-                fieldOfView: 32
+                // Keep end shields in view as the assembly opens, preserving manual orbit and zoom.
+                fieldOfView: 32 + (bridge.scene === "motor" ? 46 : 10) * bridge.explode
                 clipNear: 5
                 clipFar: 80000
                 // head light: follows the camera
-                DirectionalLight { brightness: 0.9; ambientColor: Qt.rgba(0.22, 0.23, 0.25, 1.0) }
+                DirectionalLight { brightness: 0.55; ambientColor: Qt.rgba(0.22, 0.23, 0.25, 1.0) }
             }
         }
         DirectionalLight {
@@ -69,18 +77,33 @@ Item {
             shadowMapQuality: Light.ShadowMapQualityMedium
             shadowMapFar: bridge.radius * 5
         }
-        DirectionalLight { eulerRotation: Qt.vector3d(25, -150, 0); brightness: 0.35 }
+        DirectionalLight { eulerRotation: Qt.vector3d(25, -150, 0); brightness: 0.8 }
 
         Model {  // ground of the vehicle scene
             visible: bridge.scene === "powertrain"
             source: "#Rectangle"
             eulerRotation.x: -90
-            position: Qt.vector3d(0, -1, 0)
-            scale: Qt.vector3d(50, 50, 1)
+            position: Qt.vector3d(0, -62, 0)
+            scale: Qt.vector3d(600, 600, 1)
             pickable: false
             materials: PrincipledMaterial { baseColor: bridge.theme.ground; roughness: 1.0; metalness: 0.0 }
         }
 
+        // Recessed turntable and thin illuminated perimeter, in millimetres.
+        Model {
+            visible: bridge.scene === "powertrain" && bridge.quality !== "low"
+            source: "#Cylinder"
+            y: -30
+            scale: Qt.vector3d(43, .58, 43)
+            materials: PrincipledMaterial { baseColor: "#398295"; lighting: PrincipledMaterial.NoLighting }
+        }
+        Model {
+            visible: bridge.scene === "powertrain" && bridge.quality !== "low"
+            source: "#Cylinder"
+            y: -29
+            scale: Qt.vector3d(42.8, .58, 42.8)
+            materials: PrincipledMaterial { baseColor: "#293949"; roughness: .56 }
+        }
         Repeater3D {
             id: partRepeater
             model: bridge.parts
@@ -108,13 +131,15 @@ Item {
                     materials: PrincipledMaterial {
                         property var look: bridge.materials[holder.modelData.material]
                         baseColor: look.color
+                        clearcoatAmount: holder.modelData.material === "body_paint" ? 0.85 : 0
+                        clearcoatRoughnessAmount: 0.14
                         metalness: look.metalness
                         roughness: look.roughness
                         opacity: holder.isBody && bridge.bodyMode === "transparent" ? 0.14 : look.opacity
                         alphaMode: opacity < 1 ? PrincipledMaterial.Blend : PrincipledMaterial.Opaque
                         cullMode: opacity < 1 || holder.isBody ? Material.NoCulling : Material.BackFaceCulling
                         emissiveFactor: bridge.selected === holder.partKey ? Qt.vector3d(0.05, 0.42, 0.50)
-                                                                           : Qt.vector3d(0, 0, 0)
+                                                                           : holder.modelData.material === "headlamp" ? Qt.vector3d(.6, .95, 1) : Qt.vector3d(0, 0, 0)
                     }
                 }
             }

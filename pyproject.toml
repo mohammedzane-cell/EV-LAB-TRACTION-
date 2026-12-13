@@ -31,7 +31,7 @@ evlab = "evlab.__main__:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-"evlab.gui" = ["style.qss", "icons/*/*.svg", "qml/*.qml"]
+"evlab.gui" = ["style.qss", "icons/*/*.svg", "qml/*.qml", "qml/*.ktx"]
 "evlab.docs.cours" = ["*.md"]
 
 [tool.pytest.ini_options]

@@ -458,6 +458,18 @@ def motor_parts(g: MotorGeometry, w: winding_mod.Winding, cutaway: bool = False)
         hub_a, hub_b = sorted((sign * (hz - 0.004), sign * (hz + 0.016)))
         m = _sectors(r_hub, g.r_housing, z_a, z_b, 0.0, TWO_PI, cut)
         m += _sectors(r_hub, r_hub + 0.010, hub_a, hub_b, 0.0, TWO_PI, cut)
+        # Raised radial cast ribs, machined rim and fastener heads follow the section.
+        face = sign * (hz + .012)
+        inner, outer = sorted((face - sign * .0005, face + sign * .003))
+        m += _sectors(g.r_housing - .006, g.r_housing, inner, outer, 0., TWO_PI, cut)
+        for k in range(12):
+            angle = (k + .5) * TWO_PI / 12
+            m += _sectors(r_hub + .009, g.r_housing - .0065, inner, outer, angle - .026, .052, cut, 2)
+            if cut and abs(math.remainder(angle, TWO_PI)) < CUT_WIDTH / 2 + .07:
+                continue
+            x = (g.r_housing - .012) * math.cos(angle)
+            y = (g.r_housing - .012) * math.sin(angle)
+            m.append(cylinder_between((x, y, face + sign*.003), (x, y, face + sign*.008), .005, 6))
         parts.append(Part(name, "housing", "housing", merge(m), explode=(0.0, 0.0, ex),
                           anchor=(0.0, g.r_housing * 0.75, sign * (hz + 0.012))))
 
@@ -620,21 +632,53 @@ def _gear(radius: float, width: float, n_teeth: int) -> Mesh:
 
 
 def _wheel(lay: PowertrainLayout) -> Mesh:
-    """Wheel about x centred on the origin: tyre, rim, spokes, hub."""
-    r, w = lay.wheel_radius, lay.tyre_width
-    rim = 0.62 * r
-    return annular_sector(rim, r, -w / 2, w / 2, 0.0, TWO_PI, 64).transformed(rotation("y", math.pi / 2))
+    """Rounded tyre with a beaded sidewall and two circumferential tread grooves; rolling radius in m."""
+    radius, width = lay.wheel_radius, lay.tyre_width
+    # Cross section (radius/R, axial offset/width), travelling from the bead to the tread.
+    side = [(0.695, .39), (.705, .46), (.74, .49), (.82, .50), (.90, .49),
+            (.96, .45), (.989, .39), (1., .31), (1., .225), (.985, .21), (.985, .18), (1., .165)]
+    profile = side + [(r, -x) for r, x in reversed(side)] + [side[0]]
+    angles = np.linspace(0., TWO_PI, 65)
+    radial = np.column_stack((np.cos(angles), np.sin(angles), np.zeros_like(angles)))
+    axial = np.array([0., 0., 1.])
+    b = _Builder()
+    for (r0, x0), (r1, x1) in zip(profile, profile[1:]):
+        dr, dx = (r1 - r0) * radius, (x1 - x0) * width
+        normal = (-dx * radial + dr * axial) / math.hypot(dr, dx)
+        a = radial * (r0 * radius) + axial * (x0 * width)
+        c = radial * (r1 * radius) + axial * (x1 * width)
+        b.add(*_strip(c, a, normal, normal))
+    return b.mesh().transformed(rotation("y", math.pi / 2))
 
 
 def _rim(lay: PowertrainLayout) -> Mesh:
+    """Machined edge and six swept aero spokes on both visible faces of the wheel (m)."""
     r, w = lay.wheel_radius, lay.tyre_width
-    rim = 0.62 * r
-    m = [annular_sector(rim - 0.012, rim + 1e-4, -w / 2 + 0.01, w / 2 - 0.01, 0.0, TWO_PI, 64),
-         annular_sector(0.0, 0.05, -0.03, 0.03, 0.0, TWO_PI, 24)]
-    for k in range(5):
-        a = k * TWO_PI / 5
-        m.append(box((0.0, 0.0, 0.0), (0.03, 2 * rim - 0.02, 0.018)).transformed(rotation("z", a)))
-    return merge(m).transformed(rotation("y", math.pi / 2))
+    rim = .705 * r
+    meshes = [annular_sector(.93 * rim, rim, -.45 * w, .45 * w, n_seg=64),
+              annular_sector(0., .175 * r, -.41 * w, .41 * w, n_seg=32)]
+    b = _Builder()
+    for sign in (-1, 1):
+        face = sign * .44 * w
+        # A raised lip catches light independently of the dished blades.
+        meshes.append(annular_sector(.968 * rim, 1.006 * rim, face - .010 * w, face + .010 * w, n_seg=64))
+        for angle in np.arange(6) * (TWO_PI / 6):
+            blade = []
+            for radius, twist, spread, depth in ((.13, -.10, .39, .35), (.36, .05, .27, .34),
+                                                  (.55, .23, .21, .38), (.69, .38, .12, .42)):
+                theta = angle + twist + np.array([-spread, 0., spread])
+                blade.append(np.column_stack((radius * r * np.cos(theta), radius * r * np.sin(theta),
+                                              sign * w * (depth + np.array([0., .035, 0.])))))
+            # Crown the two facets of each blade to keep the swept shape legible while rotating.
+            for inner, outer in zip(blade, blade[1:]):
+                for j in range(2):
+                    quad = np.array([inner[j], outer[j], outer[j+1], inner[j+1]])
+                    if sign < 0:
+                        quad = quad[::-1]
+                    normal = np.cross(quad[1] - quad[0], quad[2] - quad[0])
+                    normal /= np.linalg.norm(normal)
+                    b.add(quad, np.tile(normal, (4, 1)), np.array([[0, 1, 2], [0, 2, 3]]))
+    return merge(meshes + [b.mesh()]).transformed(rotation("y", math.pi / 2))
 
 
 def _panel(rows: np.ndarray, reverse: bool) -> Mesh:
@@ -652,71 +696,145 @@ def _panel(rows: np.ndarray, reverse: bool) -> Mesh:
 
 
 def _vehicle_skin(lay: PowertrainLayout) -> list[Part]:
-    """Original illustrative two-seat body panels, m. Open skins expose the components in section."""
+    """Original compact fastback body in metres. The illustrative skin has detachable longitudinal halves."""
+    from scipy.interpolate import PchipInterpolator
+
     axle = lay.wheelbase / 2
-    arch_radius = 1.10 * lay.wheel_radius
-    half_length = axle + arch_radius + 0.13
-    half_width = lay.track / 2 + lay.tyre_width * 0.55
-    # Include samples on each wheel opening so its outline follows the simulated wheel radius.
-    arch_angles = np.linspace(0, math.pi, 25)
-    z = np.unique(np.r_[np.linspace(-half_length, half_length, 53),
-                        -axle + arch_radius * np.cos(arch_angles), axle + arch_radius * np.cos(arch_angles)])
-    s = z / half_length
-    width = half_width * np.interp(s, [-1, -.91, -.60, 0, .66, .89, 1], [.78, .94, 1, .98, 1, .94, .75])
-    lower = np.maximum(0.72 * lay.wheel_radius, lay.wheel_radius
-                       + np.sqrt(np.maximum(0, arch_radius**2 - (abs(z) - axle)**2)))
-    shoulder = 2.18 * lay.wheel_radius + np.interp(s, [-1, -.65, 0, .55, 1], [.07, .17, .19, .12, .01])
-    base = shoulder + .035
-    sections = [-1, -.91, -.79, -.55, -.38, -.18, .12, .23, .52, .65, .84, 1]
-    cabin = np.interp(s, sections, [.02, .04, .09, .40, .49, .52, .51, .48, .13, .055, .04, .02])
-    roof_width = width * np.interp(s, sections, [.93, .92, .91, .78, .73, .71, .69, .71, .87, .92, .93, .92])
+    arch = 1.10 * lay.wheel_radius
+    length = axle + arch + .15
+    half_width = (lay.track + lay.tyre_width) / 2
+    # Stations follow the tyres as well as the cabin. Form panels from longitudinal sections, preserving
+    # shut lines and the creases at the wheel shoulders without importing tessellated CAD.
+    arch_stations = arch * np.cos(np.linspace(0, math.pi, 31))
+    z = np.unique(np.round(np.r_[np.linspace(-length, length, 85), -axle + arch_stations,
+                                 axle + arch_stations], 11))
+    s = z / length
+    profile_stations = [-1, -.88, -.68, -.46, -.23, -.08, .12, .29, .51, .66, .86, 1]
+
+    def profile(values):
+        return PchipInterpolator(profile_stations, values)(s)
+
+    width = half_width * profile([.77, .99, 1.05, 1.00, .98, .98, .98, .99, 1.03, 1.06, 1.00, .76])
+    arch_height = np.sqrt(np.maximum(0., arch**2 - (np.abs(z) - axle)**2))
+    sill = np.where(np.abs(np.abs(z) - axle) <= arch, lay.wheel_radius + arch_height, .70 * lay.wheel_radius)
+    shoulder = 2.15 * lay.wheel_radius + profile([.13,.17,.20,.16,.13,.13,.12,.11,.12,.12,.09,.045])
+    base = shoulder + .047
+    cabin = profile([.041,.053,.16,.36,.48,.50,.48,.38,.140,.075,.043,.023])
+    canopy = width * profile([.92,.91,.86,.77,.74,.73,.72,.73,.80,.87,.90,.92])
+    ends = np.sign(s) * np.abs(s) ** 7
     parts = []
     for side, sign in (("left", -1), ("right", 1)):
-        def row(x, y):
-            return np.stack(np.broadcast_arrays(sign * x, y, z), axis=-1)
+        def section(x, y):
+            # Push the centre of each fascia forward/rearward and sweep the corners back into the fenders.
+            bow = ends * (.135 - .14 * (x / half_width)**2)
+            return np.stack(np.broadcast_arrays(sign * x, y, z + bow), axis=-1)
 
-        # The outboard skin runs from the sill to the shoulder and inwards over the bonnet/roof.
-        side_rows = [row(width * .93, lower), row(width, lower + .42 * (shoulder - lower)),
-                     row(width * .985, shoulder), row(width * .948, base)]
-        glass = [side_rows[-1], row(roof_width, base + cabin * .94)]
-        roof = [glass[-1], row(roof_width * .83, base + cabin), row(0., base + cabin + .012)]
-        # Cabin glazing includes the inclined windscreen and rear glass. The centre roof and end decks are painted.
-        glazing_strip = (s > -.80) & (s < .63)
-        windshield = ((s > -.80) & (s < -.50)) | ((s > .22) & (s < .63))
-        pillar = (s > -.13) & (s < -.09)
-        def segments(rows, mask):
+        sides = [section(width * .956, sill), section(width * .986, sill + .12 * (shoulder - sill)),
+                 section(width * .960, sill + .43 * (shoulder - sill)),
+                 section(width * .989, sill + .76 * (shoulder - sill)), section(width, shoulder),
+                 section(width * .989, base - .020), section(width * .959, base)]
+        windows = [sides[-1], section(canopy, base + cabin * .90)]
+        roof = [windows[-1], section(canopy * .94, base + cabin * .965),
+               section(canopy * .78, base + cabin + .012), section(canopy * .48, base + cabin + .032),
+               section(0., base + cabin + .040)]
+
+        def segmented(rows, mask):
             grid = np.stack(rows, axis=1)
-            breaks = np.flatnonzero(np.diff(mask)) + 1
-            bounds = np.r_[0, breaks, len(z) - 1]
+            bounds = np.r_[0, np.flatnonzero(np.diff(mask)) + 1, len(z) - 1]
             return [_panel(grid[a:b + 1], sign > 0) for a, b in zip(bounds, bounds[1:]) if b > a and mask[a]]
 
-        paint = [_panel(np.stack(side_rows, axis=1), sign > 0)]
-        paint += segments(glass, ~glazing_strip | pillar) + segments(roof, ~windshield)
-        windows = segments(glass, glazing_strip & ~pillar) + segments(roof, windshield)
-        front = np.array([sign * width[-1], 0., z[-1]])
-        rear = np.array([sign * width[0], 0., z[0]])
-        # Front and rear fascias fill the nose below the deck; slim lighting strips mark the two ends.
-        for index in (0, -1):
-            end = z[index]
-            contour = np.array([r[index] for r in roof[::-1] + glass[:1] + side_rows[-2::-1]])
-            centreline = contour.copy()
-            centreline[:, 0] = 0
-            for p, q, pc, qc in zip(contour, contour[1:], centreline, centreline[1:]):
-                verts = np.array([p, q, qc, pc])
-                tris = np.array([[0, 1, 2], [0, 2, 3]])
-                desired = np.array([0., 0., np.sign(end)])
-                if np.cross(q - p, qc - p)[2] * end < 0:
-                    tris = tris[:, ::-1]
-                paint.append(Mesh(verts, np.tile(desired, (4, 1)), tris))
+        glazed = (s > -.66) & (s < .55)
+        windshield = ((s > -.66) & (s < -.35)) | ((s > .145) & (s < .55))
+        pillar = (s > -.15) & (s < -.115)
+        paint = [_panel(np.stack(sides, axis=1), sign > 0)]
+        paint += segmented(windows, ~glazed) + segmented(roof[:2], ~windshield) + segmented(roof[1:], ~windshield)
+        # Painted A- and C-pillars follow the roof line around each glass opening.
+        paint += segmented(roof[:2], windshield)
+        # Avoid coincident glass beneath the painted pillar by restricting the glazed roof to its interior.
+        dark = segmented(windows, glazed & ~pillar) + segmented(roof[1:], windshield)
+        paint += segmented(windows, glazed & pillar)
+
+        def tube(points, radius):
+            return merge([cylinder_between(a, b, radius, 8) for a, b in zip(points, points[1:])])
+
+        # Door seam set into the flanks, flush handle and mirror. Sample the body at each shut-line
+        # height so that the trim sits on the creased panels at each longitudinal station.
+        def flank(t, h):
+            levels = [0, .12, .43, .76, 1.]
+            shape = np.interp(h, levels, [.956, .986, .960, .989, 1.0])
+            xyz = section(width * shape + .001, sill + h * (shoulder - sill))
+            return np.array([np.interp(t, s, xyz[:, j]) for j in range(3)])
+
+        fender_seam = [flank(t, h) for t, h in
+                       [(.335, 1.), (.35,.76), (.36,.43), (.36,.12), (.30,.09),
+                        (.10,.09), (-.10,.09), (-.29,.09), (-.34,.12), (-.38,.43),
+                        (-.405,.76), (-.41,1.)]]
+        dark.append(tube(fender_seam, .003))
+        dark.append(tube([flank(-.30, .84), flank(-.21, .84)], .009))
+        mirror_base = flank(.27, 1.)
+        mirror = mirror_base + [sign * .084, .058, .02]
+        dark.append(cylinder_between(mirror_base, mirror, .013, 10))
+        pod = sphere((0., 0., 0.), 1., 8, 20)
+        scale = np.array([.077, .037, .064])
+        normals = pod.normals / scale
+        normals /= np.linalg.norm(normals, axis=1, keepdims=True)
+        paint.append(Mesh(pod.positions * scale + mirror, normals, pod.indices))
+
+        lamps = []
+        for index, name, outward in ((-1, "headlamp", 1), (0, "taillamp", -1)):
+            # Map the end face into a curved fascia. Smooth bevels at its top and bottom make the body
+            # appear stamped rather than a flat extrusion. Local u and v describe a lighting or trim patch.
+            contour = [row[index] for row in sides + windows[1:] + roof[1:]]
+            heights = np.array([p[1] for p in contour])
+            spans = np.abs(np.array([p[0] for p in contour]))
+            def face(u, y, offset=0.):
+                x = u * np.interp(y, heights, spans)
+                depth = z[index] + ends[index] * (.135 - .14 * (x / half_width)**2)
+                return [sign * x, y, depth + outward * offset]
+
+            # Keep each vertex along the bonnet, roof and sill seams coincident with the side skin.
+            rows = np.array([[face(u, y) for u in np.linspace(0., 1., 13)] for y in heights[:-1]])
+            # Cap the top using a centred apex (the final roof station).
+            b = _Builder()
+            for lower, upper in zip(rows[:-1], rows[1:]):
+                normal = np.column_stack((sign * .28 * np.abs(lower[:,0]) / half_width**2,
+                                          np.zeros(len(lower)), np.full(len(lower), outward)))
+                normal /= np.linalg.norm(normal, axis=1, keepdims=True)
+                rings = (lower, upper) if sign == outward else (upper, lower)
+                b.add(*_strip(*rings, normal, normal))
+            apex = np.asarray(contour[-1])
+            pos = np.vstack([rows[-1], apex])
+            k = np.arange(len(rows[-1]) - 1)
+            tri = np.column_stack([k, k + 1, np.full_like(k,len(pos) - 1)])
+            if sign != outward:
+                tri = tri[:, ::-1]
+            b.add(pos, np.tile([0., 0., outward], (len(pos), 1)), tri)
+            paint.append(b.mesh())
+
+            def fascia_strip(us, bottom, top, offset):
+                strip = np.array([[face(u, lo, offset), face(u, hi, offset)]
+                                  for u, lo, hi in zip(us, bottom, top)])
+                return _panel(strip, sign != outward)
+
+            # Lower intake/diffuser and recessed light housings share the dark glazing trim material.
+            w = np.array([0., .22, .49, .74, .90])
+            fy = heights[0] + np.array([.028,.028,.03,.044,.065])
+            dark.append(fascia_strip(w, fy, fy + np.array([.076,.074,.063,.038,.012]), .004))
+            w = np.array([.18, .38, .61, .79, .93, .986])
+            fy = base[index] + np.array([-.093,-.090,-.085,-.074,-.060,-.054])
+            dark.append(fascia_strip(w, fy - .032, fy + .017, .005))
+            light = fascia_strip(w, fy - np.array([.003,.004,.005,.006,.005,.002]),
+                                 fy + .008, .008)
+            # The light wraps from the fascia onto the shoulder of each fender.
+            k = np.flatnonzero(s > .83) if outward > 0 else np.flatnonzero(s < -.85)
+            assembly = [light, _panel(np.stack([section(width + .002, shoulder - .012),
+                                                section(width + .002, shoulder - .004)], 1)[k], sign > 0)]
+            lamps.append((name, merge(assembly)))
         lift = (0., .55, 0.)
         parts.append(Part("body_" + side, "body", "body_paint", merge(paint), explode=lift,
                           anchor=(sign * half_width, float(base[len(base)//2]), 0.)))
-        parts.append(Part("glass_" + side, "body", "glass", merge(windows), explode=lift))
-        for label, end, height in (("headlamp", front, base[-1]), ("taillamp", rear, base[0])):
-            corner = (end[0] * .96, height - .045, end[2] + np.sign(end[2]) * .006)
-            inner = (end[0] * .18, height - .064, corner[2])
-            parts.append(Part(label + "_" + side, "body", label, cylinder_between(inner, corner, .012, 10),
-                              explode=lift))
+        parts.append(Part("glass_" + side, "body", "glass", merge(dark), explode=lift))
+        parts.extend(Part(name + "_" + side, "body", name, mesh, explode=lift) for name, mesh in lamps)
     return parts
 
 
