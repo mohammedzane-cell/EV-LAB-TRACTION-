@@ -8,7 +8,7 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
-    QFileDialog, QHBoxLayout, QLabel, QPushButton, QSlider, QVBoxLayout, QWidget,
+    QCheckBox, QFileDialog, QHBoxLayout, QLabel, QPushButton, QSlider, QVBoxLayout, QWidget,
 )
 
 from evlab.gui import theme
@@ -21,6 +21,7 @@ if TYPE_CHECKING:
 
 
 LIMIT_LABELS = {
+    "pack_thermal": "Plage de courant réduite par la température du pack",
     "motor": "Enveloppe du moteur atteinte",
     "battery": "Courant, puissance ou SOC du pack limitant",
     "voltage": "Tension disponible insuffisante",
@@ -50,6 +51,9 @@ class ForwardPanel(QWidget):
         chart, body, head = card("Réponse du véhicule")
         self.provenance = chip("pack démo")
         self.provenance.setToolTip("Cellules NMC de démonstration (A34)")
+        self.thermal = QCheckBox("Protection thermique du pack")
+        self.thermal.setToolTip("Modèle illustratif à un nœud, ambiance 25 °C, réduction entre 40 et 55 °C.")
+        head.addWidget(self.thermal)
         head.addWidget(self.provenance)
         self.status = muted(QLabel())
         self.status.setTextFormat(Qt.TextFormat.PlainText)
@@ -149,6 +153,8 @@ class ForwardPanel(QWidget):
             f"Sur le pas : {fr(result.drive.torque[k])} N·m à l’arbre   ·   "
             f"{fr(result.battery.v_terminal[k])} V   ·   {fr(result.battery.p_terminal[k] / 1000)} kW au pack"
             f"   ·   {fr(result.p_friction[k] / 1000)} kW au frein")
+        if result.pack_temperature_c is not None:
+            self.measurements.setText(self.measurements.text() + f" · Pack {fr(result.pack_temperature_c[k+1])} °C")
         labels = [LIMIT_LABELS.get(key, key) for key, flags in result.limits.items() if flags[k]]
         self.causes.setText(" · ".join(labels) if labels else "Aucune limite active sur cet intervalle.")
         theme.set_role(self.causes, "warning" if labels else "muted")

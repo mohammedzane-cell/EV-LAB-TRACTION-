@@ -12,6 +12,23 @@ from evlab.core.session import MotorParams
 
 
 @dataclass(frozen=True)
+class PackThermal:
+    """Illustrative one-node pack, with a linear charge/discharge current taper."""
+    ambient_c: float = 25.
+    initial_c: float = 25.
+    capacity_j_k: float = 40000.
+    conductance_w_k: float = 6.
+    taper_c: float = 40.
+    cutoff_c: float = 55.
+
+    def __post_init__(self):
+        if not all(math.isfinite(value) for value in vars(self).values()):
+            raise ValueError("pack thermal parameters must be finite")
+        if min(self.capacity_j_k, self.conductance_w_k) <= 0 or self.cutoff_c <= self.taper_c:
+            raise ValueError("invalid pack thermal capacitance, conductance or taper range")
+
+
+@dataclass(frozen=True)
 class ForwardResult:
     """Node speeds (m/s), interval powers (W), pack trajectory and time-weighted RMS speed error (m/s)."""
 
@@ -25,6 +42,7 @@ class ForwardResult:
     p_inverter: np.ndarray
     limits: dict[str, np.ndarray]
     speed_error_rms: float
+    pack_temperature_c: np.ndarray | None = None
 
 
 class _OperatingMap:
@@ -79,7 +97,7 @@ class _Point:
 
 def simulate_forward(cycle: vehicle.Cycle, veh: vehicle.Vehicle, motor: MotorParams, env: drive.Envelope,
                      emap: losses.EfficiencyMap, pack: battery.PackParams, soc0: float, *,
-                     max_step_s: float = 1.0) -> ForwardResult:
+                     max_step_s: float = 1.0, pack_thermal: PackThermal | None = None) -> ForwardResult:
     """Track a reference in m/s with constrained wheel force. Initial speed equals its first sample.
 
     max_step_s sets the largest integration step in seconds. The ideal driver targets the next
@@ -115,11 +133,24 @@ def simulate_forward(cycle: vehicle.Cycle, veh: vehicle.Vehicle, motor: MotorPar
     r, q = pack.r, pack.capacity_c
     soc = soc0
 
+    temperatures = None
+    if pack_thermal is not None:
+        temperatures = np.empty(n + 1)
+        temperatures[0] = pack_thermal.initial_c
+        limits["pack_thermal"] = np.zeros(n, dtype=bool)
+
     for k, h in enumerate(dt):
         v0, goal = speed[k], target[k + 1]
         voc = float(battery.ocv(pack, soc))
         charge = min(pack.i_charge_max, max(0., (pack.soc_max - soc) * q / h))
         discharge = min(pack.i_discharge_max, voc / (2*r), max(0., (soc - pack.soc_min) * q / h))
+        if pack_thermal is not None:
+            fraction = float(np.clip((pack_thermal.cutoff_c - temperatures[k]) /
+                                     (pack_thermal.cutoff_c - pack_thermal.taper_c), 0., 1.))
+            hot_charge = pack.i_charge_max * fraction
+            hot_discharge = pack.i_discharge_max * fraction
+            limits["pack_thermal"][k] = hot_charge < charge or hot_discharge < discharge
+            charge, discharge = min(charge, hot_charge), min(discharge, hot_discharge)
         p_min, p_max = -charge * (voc + r * charge), discharge * (voc - r * discharge)
         inertia = veh.mass / h
         road = resistance + slope
@@ -190,6 +221,11 @@ def simulate_forward(cycle: vehicle.Cycle, veh: vehicle.Vehicle, motor: MotorPar
         limits["friction"][k] = friction[k] > 1e-8
         limits["auxiliary"][k] = point.aux < veh.aux_power - 1e-9
         current = battery.current_for_power(voc, r, point.terminal)
+        if pack_thermal is not None:
+            conductance = pack_thermal.conductance_w_k
+            equilibrium = pack_thermal.ambient_c + current**2 * r / conductance
+            step = -math.expm1(-conductance * h / pack_thermal.capacity_j_k)
+            temperatures[k+1] = temperatures[k] + (equilibrium - temperatures[k]) * step
         soc = min(pack.soc_max, max(pack.soc_min, soc - current*h/q))
 
     om = gear * mean_v
@@ -214,4 +250,4 @@ def simulate_forward(cycle: vehicle.Cycle, veh: vehicle.Vehicle, motor: MotorPar
     rms = math.sqrt(float((error[:-1]**2 + error[:-1]*error[1:] + error[1:]**2) @ dt) / (3 * dt.sum()))
     achieved = vehicle.Cycle(time, speed, f"{cycle.name} · réalisé", cycle.is_demo)
     return ForwardResult(vehicle.Cycle(time, target, cycle.name, cycle.is_demo), achieved, veh, actual, batt,
-                         friction, aux, p_inv, limits, rms)
+                         friction, aux, p_inv, limits, rms, temperatures)

@@ -239,6 +239,7 @@ class VehicleTab(QWidget):
         prescribed.setLayout(right)
         self.views.addWidget(prescribed)
         self.forward = ForwardPanel()
+        self.forward.thermal.toggled.connect(self._clear_forward)
         self.forward.inspect_requested.connect(self.forward_inspect_requested)
         self.views.addWidget(self.forward)
         root.addWidget(self.views, 1)
@@ -298,7 +299,7 @@ class VehicleTab(QWidget):
         self.btn_simulate.setText("Lancer l’essai" if index else "Simuler le cycle")
         self.btn_propose.setEnabled(not index)
         if index:
-            self.lbl_gear.setText("Essai avec le rapport G affiché. Les rapports PDF utilisent le cycle imposé.")
+            self.lbl_gear.setText("Essai avec le rapport G affiché. Le rapport de session utilise le cycle imposé.")
         if self.btn_simulate.isEnabled():
             self.simulate()
 
@@ -318,7 +319,7 @@ class VehicleTab(QWidget):
         self.lbl_cycle.setText(result.requested.name)
         self.lbl_class.setText("Essai sous contraintes")
         self.forward.display(result, result.requested.name)
-        self.status_message.emit("Essai sous contraintes terminé · export CSV disponible")
+        self.status_message.emit("Essai sous contraintes terminé · exports CSV, Excel et PDF disponibles")
         self.forward_done.emit(result)
 
     def _invalidate(self) -> None:
@@ -368,6 +369,7 @@ class VehicleTab(QWidget):
         user_cycle, use_proposed = self.user_cycle, not self._g_from_user
         dst = env.settings if env is not None else DEFAULT_DRIVE
 
+        thermal_enabled = self.forward.thermal.isChecked()
         direct = self.mode.currentIndex() == 1
         pack, soc = self.pack(), self.spin_soc0.value() / 100
         self._clear_forward()
@@ -386,8 +388,9 @@ class VehicleTab(QWidget):
             path = user_cycle or wltc_file(DATA, cls) or DATA / CYCLE_FILE
             cycle = load_cycle(path)
             if direct:
-                from evlab.core.forward import simulate_forward
-                return revision, simulate_forward(cycle, veh, motor, e, mp, pack, soc)
+                from evlab.core.forward import PackThermal, simulate_forward
+                return revision, simulate_forward(cycle, veh, motor, e, mp, pack, soc,
+                                                  pack_thermal=PackThermal() if thermal_enabled else None)
             sizing = vehicle.size_vehicle(motor, e, st, veh, cycle)
             v = replace(veh, gear_ratio=sizing.gear_ratio) if use_proposed else veh
             return sizing, vehicle.simulate(cycle, v, motor, e, mp, mp.settings), cycle, v, path, mp, e

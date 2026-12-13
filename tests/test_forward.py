@@ -76,3 +76,18 @@ def test_forward_report_formats(rig, tmp_path):
     pdf = tmp_path / "cycle.pdf"
     write_report(pdf, result)
     assert f"{result.speed_error_rms:.3f} m/s" in PdfReader(pdf).pages[0].extract_text()
+
+
+def test_hot_pack_cutoff_cooling_and_feedback(rig):
+    from evlab.core.forward import PackThermal
+    target = vehicle.Cycle(np.arange(5.), np.arange(5.), "start", True)
+    model = PackThermal(initial_c=55., capacity_j_k=500., conductance_w_k=5.)
+    result = simulate_forward(target, vehicle.demo_quadricycle(), *rig, battery.demo_pack(), .8,
+                              pack_thermal=model)
+    temperatures = result.pack_temperature_c
+    assert result.battery.current[0] == 0
+    assert result.achieved.v[1] == 0
+    assert result.limits["pack_thermal"][0]
+    equilibrium = model.ambient_c + result.battery.p_loss / model.conductance_w_k
+    assert temperatures[1:] == pytest.approx(equilibrium + (temperatures[:-1] - equilibrium) * np.exp(-.01))
+    assert result.battery.current[1] > 0
