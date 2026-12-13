@@ -1,6 +1,16 @@
 {
  "platform": "xcb",
  "render_ok": true,
+ "framebuffer_read_ms": {
+  "1_moteur_coupe": 28.252,
+  "2_moteur_sans_etiquettes": 7.162,
+  "3_rotor_tourne": 23.462,
+  "4_vue_eclatee": 11.211,
+  "5_sans_carter": 15.442,
+  "6_chaine_de_traction": 30.671,
+  "7_vehicle_exterior": 29.669,
+  "8_vehicle_cutaway": 11.795
+ },
  "motor_drawn": 0.2524886877828054,
  "picked_at_centre": "rotor_core",
  "selection_text": "<b>Tôles rotoriques</b><br>Tourne avec θm = ∫ωm dt du cycle (onglet 4), dessiné ralenti.",

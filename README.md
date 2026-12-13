@@ -5,6 +5,14 @@
 Mini-projet ME3 — ENP Alger, Machines électriques. Laboratoire virtuel d'une chaîne
 de traction de véhicule électrique à moteur asynchrone.
 
+## Scientific qualification
+
+In workspace 4 select **Dynamique directe** and enable **Thermique moteur**. Compare 25 °C and 140 °C starts. Inspect actual speed and the current restriction, then export winding and rotor channels. This option uses illustrative copper heating and cooling with frozen map currents.
+
+![Hot motor investigation](docs/images/motor_feedback.png)
+
+The optional native FEMM research command is documented in the consolidated report. Its locked-rotor harmonic sweep and parameter identification await live solver qualification. Use the existing FEM dialog for magnetostatic field replay.
+
 ## Consolidated release candidate
 
 Workspace 4 supports optional pack thermal protection in forward dynamics. Export the selected run as interval CSV, interval Excel or a PDF summary. New FEM recordings verify the integrity of the radial field data on reload.
