@@ -101,6 +101,7 @@ class Power(NamedTuple):
     rotor: float
     friction: float
     load: float
+    converted: float
 
 
 def step(machine: Machine, state: State, v: complex, load: float, rs: float, rr: float,
@@ -130,7 +131,7 @@ def step(machine: Machine, state: State, v: complex, load: float, rs: float, rr:
         raise ValueError("Bilan mécanique non convergent · réduire le pas ou vérifier J")
     ir = rm/lr-k*i
     power = Power(1.5*(v.conjugate()*i).real, 1.5*rs*abs(i)**2, 1.5*rr*abs(ir)**2,
-                  machine.friction*wm**2, load*wm)
+                  machine.friction*wm**2, load*wm, torque*wm)
     return State(s+dt*(v-rs*i), 2*rm-r, 2*wm-w, theta+dt*wm), power
 
 

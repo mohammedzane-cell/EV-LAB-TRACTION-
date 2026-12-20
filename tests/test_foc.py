@@ -51,7 +51,8 @@ def test_speed_flux_current_and_integration(nominal):
     assert metrics["overshoot_pct"] < 5 and abs(metrics["end_error"]) < 10
     assert metrics["flux_rms_error_Wb"] < .01*BASE.machine.nominal_flux
     assert metrics["peak_A"] < sqrt(2)*BASE.current_rms
-    assert np.max(abs(d["residual_J"])) < .001*metrics["drawn_J"]
+    for name in ("mechanical_residual_J", "magnetic_residual_J", "residual_J"):
+        assert np.max(abs(d[name])) < .001*metrics["drawn_J"]
     assert np.all(d["ref_Nm"][d["t_s"] < BASE.preflux] == 0.)
     settled = d["t_s"] > .65
     err = np.hypot(d["id_A"]-d["id_ref_A"], d["iq_A"]-d["iq_ref_A"])
@@ -84,6 +85,7 @@ def test_weakening_limits_and_switching(modulation):
     assert d["weakening"].any() and d["current_limit"].any() and d["voltage_limit"].any()
     assert np.max(np.hypot(d["vd_V"], d["vq_V"])) <= c.voltage_peak+1e-10
     assert np.all(np.hypot(d["id_ref_A"], d["iq_ref_A"]) <= d["limit_A"]+1e-10)
+    assert not d["overcurrent"].any()
     assert abs(d["rpm"][-1]-1900) < 20
     j = np.argmax(d["voltage_limit"])
     assert im.clarke(r.pwm(j).mean_phase_v) == pytest.approx(d["v_alpha_V"][j]+1j*d["v_beta_V"][j])
@@ -106,3 +108,21 @@ def test_settings_and_cancellation():
             replace(BASE, **bad)
     with pytest.raises(ValueError, match="interrompu"):
         foc.simulate(BASE, cancelled=lambda: True)
+
+
+def test_measured_trip_preserves_samples_without_clipping():
+    gains = replace(BASE.tuning(), kp_d=2000.)
+    r = foc.simulate(replace(BASE, gains=gains, current_rms=1.))
+    d = r.data
+    assert d["t_s"][-1] < BASE.duration
+    assert d["overcurrent"].sum() == 1 and d["peak_A"][-1] > d["limit_A"][-1]
+
+
+def test_temperature_and_leakage_mapping():
+    hot = im.Machine(replace(td5_ex1(), r1=1., r1_temperature_k=293.15), stator_share=.5)
+    assert hot.resistances(120, 20) == pytest.approx((354.5/254.5, 2.))
+    result = foc.simulate(replace(BASE, machine=hot, winding_c=120., mode="torque",
+                                  torque_slew=40., duration=.65))
+    assert result.data["winding_C"][-1] != 120.
+    assert result.data["request_Nm"][3500] == pytest.approx(4.)
+    assert result.data["torque_Nm"][-1] == pytest.approx(8., abs=.2)

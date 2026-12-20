@@ -230,7 +230,8 @@ def simulate(cfg: Settings, progress=None, cancelled=None) -> Result:
     observer = 0j
     ctl = Command(cfg)
     drawn = returned = copper = drag = work = 0.
-    rows = np.empty((n+1, 33), dtype=complex)
+    rows = np.empty((n+1, 34), dtype=complex)
+    converted = 0.
     for j in range(n+1):
         if j % 256 == 0:
             if cancelled and cancelled():
@@ -250,11 +251,17 @@ def simulate(cfg: Settings, progress=None, cancelled=None) -> Result:
         command = ctl.sample(t, i, speed, observer, rs, tau, cap)
         v = command[0]
         rows[j] = (t, speed, state.angle, i, ir, state.stator, state.rotor, observer,
-                   *command, load, tw, tr, cap, tau, drawn, returned, copper, drag, work, m.energy(i, state.rotor, speed))
+                   *command, load, tw, tr, cap, tau, drawn, returned, copper, drag, work, m.energy(i, state.rotor, speed), converted)
+        # Sampled protection. Retain the measured trip point for diagnostics.
+        # Do not clip the physical currents or extrapolate a post-trip trajectory.
+        if abs(i) > cap:
+            rows = rows[:j+1]
+            break
         if j == n:
             break
         for _ in range(cfg.substeps):
             state, power = im.step(m, state, v, load, rs, rr, h)
+            converted += power.converted*h
             drawn += max(0., power.dc)*h
             returned += max(0., -power.dc)*h
             copper += (power.stator+power.rotor)*h
@@ -274,12 +281,13 @@ def simulate(cfg: Settings, progress=None, cancelled=None) -> Result:
 
 def _trace(cfg, rows):
     (t, speed, angle, i, ir, s, r, estimate, v, target, demand, torque_ref, ref, axis, slip, we,
-     v_sat, i_sat, t_sat, fw, valid, voltage_bound, load, tw, tr, cap, tau, drawn, returned, copper, drag, work, stored) = rows.T
+     v_sat, i_sat, t_sat, fw, valid, voltage_bound, load, tw, tr, cap, tau, drawn, returned, copper, drag, work, stored, converted) = rows.T
     m = cfg.machine
     ia, ib, ic = im.inverse_clarke(i).T
     iq = i*axis.conjugate()
     vdq = v*axis.conjugate()
     torque = m.torque(r, i)
+    kinetic = .5*m.inertia*speed.real**2
     data = dict(t_s=t, rpm=speed*RPM, ref_rpm=target*RPM, mechanical_rad=angle, torque_Nm=torque,
                 request_Nm=demand, ref_Nm=torque_ref, load_Nm=load, id_A=iq.real, iq_A=iq.imag,
                 id_ref_A=ref.real, iq_ref_A=ref.imag, ia_A=ia, ib_A=ib, ic_A=ic,
@@ -292,5 +300,8 @@ def _trace(cfg, rows):
                 torque_limit=t_sat, voltage_reserve=voltage_bound, weakening=fw, oriented=valid, derating=cap.real < cfg.current_rms*SQRT2,
                 overcurrent=abs(i) > cap.real, winding_C=tw, rotor_proxy_C=tr,
                 drawn_J=drawn, returned_J=returned, copper_J=copper, friction_J=drag, load_J=work,
-                stored_J=stored, residual_J=drawn-returned-copper-drag-work-stored)
+                stored_J=stored, converted_J=converted, kinetic_J=kinetic, magnetic_J=stored-kinetic,
+                mechanical_residual_J=converted-drag-work-kinetic,
+                magnetic_residual_J=drawn-returned-copper-converted-stored+kinetic,
+                residual_J=drawn-returned-copper-drag-work-stored)
     return Result(cfg, {name: values.real.copy() for name, values in data.items()})
