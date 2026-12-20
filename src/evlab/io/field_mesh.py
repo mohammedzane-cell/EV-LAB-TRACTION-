@@ -31,8 +31,11 @@ class FieldMesh:
         if np.any(np.abs(u[:, 0]*v[:, 1] - u[:, 1]*v[:, 0]) < 1e-14):
             raise ValueError("Triangle dégénéré")
 
-    def component(self, name, part):
+    def component(self, name, part, angle_deg=0.):
+        """Peak phasors, positive-time convention. Phase of zero is undefined."""
         z = self.values[:, list(CHANNELS).index(name)]
+        if part == "Instantané":
+            return np.real(z*np.exp(1j*np.deg2rad(angle_deg)))
         if part == "Phase":
             return np.where(abs(z) > 0, np.angle(z, deg=True), np.nan)
         return {"Module": np.abs, "Réel": np.real, "Imaginaire": np.imag}[part](z)
