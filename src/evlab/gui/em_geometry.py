@@ -144,11 +144,11 @@ def machine(case, cage=None, cut=0, detail=True):
         br = cage.bar_radius*.001
         bar = sc.annular_sector(0, br, -h, h, n_seg=72 if detail else 24)
         for i, (x, y) in enumerate(centres):
-            add(f"bar_{i}", "bars", "aluminium", bar.transformed(translation=(x, y, 0)), 1.5)
+            add(f"bar_{i}", "bars", "aluminium", bar.transformed(translation=(x, y, 0)), 1.90)
         inner = centres[0, 0]-br
         shaft = min(shaft, inner*.7)
         add("rings", "rings", "aluminium", sc.merge([
-            sc.annular_sector(inner, centres[0, 0]+br, z, z+2*br) for z in (-h-2*br, h)]), 1.5)
+            sc.annular_sector(inner, centres[0, 0]+br, z, z+2*br) for z in (-h-2*br, h)]), 1.90)
 
     # FEMM fills the rotor centre with steel. Only external shaft stubs are shown.
     for sign in (-1, 1):
@@ -163,7 +163,7 @@ def machine(case, cage=None, cut=0, detail=True):
     shell = [sc.annular_sector(r+.00007, r*1.045, -h, h, start, span)]
     for theta in np.arange(start+step/2, 2*pi, step):
         shell.append(sc.annular_sector(r*1.045, r*1.14, -h, h, theta-step*.09, step*.18, 2))
-    add("housing", "housing", "housing_dark", sc.merge(shell), -1.65)
+    add("housing", "housing", "housing_dark", sc.merge(shell), -2.05)
     if detail:
         for name, rad, offset in (("stator", r, -1), ("rotor", rr, .85)):
             angle, width = (start, span) if name == "stator" else (0, 2*pi)

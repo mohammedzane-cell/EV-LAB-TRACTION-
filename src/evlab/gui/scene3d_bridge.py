@@ -96,9 +96,32 @@ def _mm(v) -> list[float]:
     return [float(x) * MM for x in v]
 
 
+class FieldGeometry(QQuick3DGeometry):
+    """One draw call per field or wire overlay, coordinates already in mm."""
+
+    def upload(self, vertices, rgba=None):
+        xyz = vertices.reshape(-1, 3)
+        lines = rgba is None
+        data = xyz if lines else np.column_stack((xyz, np.repeat(rgba, 3, axis=0)))
+        self.clear()
+        self.setVertexData(QByteArray(data.astype(np.float32).tobytes()))
+        self.setStride(12 if lines else 28)
+        t = self.PrimitiveType
+        self.setPrimitiveType(t.Lines if lines else t.Triangles)
+        a = self.Attribute
+        self.addAttribute(a.PositionSemantic, 0, a.F32Type)
+        if not lines:
+            self.addAttribute(a.ColorSemantic, 12, a.F32Type)
+        self.setBounds(QVector3D(*xyz.min(axis=0)), QVector3D(*xyz.max(axis=0)))
+        self.update()
+
+
 class SceneBridge(QObject):
     """Display state of the 3D scene, read by lab3d.qml (context property « bridge »)."""
 
+    fieldChanged = Signal()
+    probeChanged = Signal()
+    locationPicked = Signal(float, float)
     partsChanged = Signal()
     explodeChanged = Signal()
     visibilityChanged = Signal()
@@ -116,6 +139,9 @@ class SceneBridge(QObject):
 
     def __init__(self) -> None:
         super().__init__()
+        self._overlay = {}
+        self._ghost = {}
+        self._probe = []
         self._parts: list[dict] = []
         self._geoms: dict[str, MeshGeometry] = {}
         self._explode = 0.0
@@ -137,6 +163,43 @@ class SceneBridge(QObject):
         self.centre_mm = [0.0, 0.0, 0.0]
 
     # --- scene content --------------------------------------------------------------------------
+
+    @Property("QVariantMap", notify=fieldChanged)
+    def overlay(self):
+        return self._overlay
+
+    @Property("QVariantList", notify=probeChanged)
+    def probe(self):
+        return self._probe
+
+    def mark(self, *xyz):
+        self._probe = list(map(float, xyz))
+        self.probeChanged.emit()
+
+    @Slot(float, float)
+    def probe_at(self, x, y):
+        self.locationPicked.emit(x, y)
+
+    def set_overlay(self, surface=None, colours=None, wire=None):
+        old = self._overlay
+        self._overlay = {}
+        for key, vertices, rgba in (("surface", surface, colours), ("wire", wire, None)):
+            if vertices is not None:
+                geom = old.get(key) or FieldGeometry()
+                QQmlEngine.setObjectOwnership(geom, QQmlEngine.ObjectOwnership.CppOwnership)
+                geom.upload(vertices, rgba)
+                self._overlay[key] = geom
+        self.fieldChanged.emit()
+
+    @Property("QVariantMap", notify=visibilityChanged)
+    def ghost(self):
+        return self._ghost
+
+    def set_inspection_visibility(self, visible, ghost):
+        if self._visible == visible and self._ghost == ghost:
+            return
+        self._visible, self._ghost = visible, ghost
+        self.visibilityChanged.emit()
 
     def set_parts(self, scene: str, parts: list[scene3d.Part], labels: dict[str, str], centre, radius: float,
                   main: set[str] | None = None) -> None:
@@ -160,6 +223,7 @@ class SceneBridge(QObject):
         self.radius_mm = float(radius) * MM
         self._selected = ""
         self.partsChanged.emit()
+        self.coloursChanged.emit()
         self.labelsChanged.emit()
         self.selectedChanged.emit()
 
@@ -193,6 +257,8 @@ class SceneBridge(QObject):
         return self._explode
 
     def set_explode(self, x: float) -> None:
+        if self._explode == x:
+            return
         self._explode = float(x)
         self.explodeChanged.emit()
 
@@ -246,6 +312,8 @@ class SceneBridge(QObject):
 
     def material_colour(self, material: str) -> str:
         colour = MATERIALS[material][0]
+        if self.scene_name == "studio" and self._mode == "phases" and material in PHASE_MATERIALS:
+            return ("#fa9857", "#35cbd3", "#858ced")[PHASE_MATERIALS.index(material)]
         if self._mode == "materials" and material in PHASE_MATERIALS:
             return MATERIALS["copper"][0]
         if self._mode == "thermal":
@@ -267,9 +335,12 @@ class SceneBridge(QObject):
     @Slot(str)
     def pick(self, key: str) -> None:
         """Called by QML on a click: the part under the pointer ("" for the background)."""
+        self.highlight(key)
+        self.picked.emit(self._selected)
+
+    def highlight(self, key):
         self._selected = key if key in self._geoms else ""
         self.selectedChanged.emit()
-        self.picked.emit(self._selected)
 
     @Property(bool, notify=labelsChanged)
     def labelsVisible(self) -> bool:  # noqa: N802 (QML name)

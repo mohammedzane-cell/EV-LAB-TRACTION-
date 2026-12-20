@@ -9,6 +9,11 @@ Item {
     id: root
     objectName: "lab3dRoot"
 
+    property bool orthographic: false
+    property bool inspection: bridge.scene === "studio"
+
+    function project(x, y, z) { return view.mapFrom3DScene(Qt.vector3d(x, y, z)) }
+
     function skinVisible(key) {
         return bridge.bodyMode !== "bare" && (bridge.bodyMode !== "cutaway" || key.endsWith("_left"))
     }
@@ -27,9 +32,10 @@ Item {
         if (preset === "front") orbit.eulerRotation = Qt.vector3d(0, 0, 0)
         else if (preset === "side") orbit.eulerRotation = Qt.vector3d(0, 90, 0)
         else if (preset === "top") orbit.eulerRotation = Qt.vector3d(-89, 0, 0)
+        else if (root.inspection) orbit.eulerRotation = Qt.vector3d(-21, 54, 0)
         else if (bridge.scene === "powertrain") orbit.eulerRotation = Qt.vector3d(-15, 51, 0)
         else orbit.eulerRotation = Qt.vector3d(-18, 62, 0)
-        cam.position = Qt.vector3d(0, 0, d)
+        cam.position = Qt.vector3d(0, 0, (root.inspection && preset === "front") ? d * .8 : d)
         cam.eulerRotation = Qt.vector3d(0, 0, 0)
     }
 
@@ -39,7 +45,7 @@ Item {
         id: view
         objectName: "view3d"
         anchors.fill: parent
-        camera: cam
+        camera: root.orthographic ? parallel : cam
         Texture {
             id: studio
             source: bridge.quality === "low" ? "" : "studio.ktx"
@@ -47,7 +53,7 @@ Item {
         environment: SceneEnvironment {
             lightProbe: bridge.quality === "low" ? null : studio
             probeExposure: 1.2
-            tonemapMode: SceneEnvironment.TonemapModeAces
+            tonemapMode: root.inspection ? SceneEnvironment.TonemapModeNone : SceneEnvironment.TonemapModeAces
             backgroundMode: SceneEnvironment.Color
             clearColor: bridge.theme.background
             antialiasingMode: bridge.quality === "low" ? SceneEnvironment.NoAA : SceneEnvironment.MSAA
@@ -58,12 +64,21 @@ Item {
             id: orbit
             objectName: "orbit"
             eulerRotation: Qt.vector3d(-20, 42, 0)
+            OrthographicCamera {
+                id: parallel
+                z: cam.z
+                clipNear: 1
+                clipFar: 80000
+                horizontalMagnification: Math.max(1,view.height) / (2 * Math.max(cam.z, 1) * Math.tan(cam.fieldOfView * Math.PI/360))
+                verticalMagnification: horizontalMagnification
+            }
             PerspectiveCamera {
                 id: cam
                 objectName: "camera"
                 z: 900
                 // Keep end shields in view as the assembly opens, preserving manual orbit and zoom.
-                fieldOfView: 32 + (bridge.scene === "motor" ? 46 : 10) * bridge.explode
+                fieldOfView: root.inspection ? Math.min(115, (32 + 53 * bridge.explode) * Math.max(1, view.height / Math.max(1,view.width)))
+                                             : 32 + (bridge.scene === "motor" ? 46 : 10) * bridge.explode
                 clipNear: 5
                 clipFar: 80000
                 // head light: follows the camera
@@ -124,27 +139,50 @@ Item {
                     objectName: "part_" + holder.partKey
                     property string partKey: holder.partKey
                     geometry: bridge.geometry(holder.partKey)
-                    pickable: !holder.isBody || bridge.bodyMode !== "transparent"
+                    pickable: !bridge.ghost[holder.modelData.group] && (!holder.isBody || bridge.bodyMode !== "transparent")
                     // the SOC column: its height is the battery SOC (core.battery via the playback)
                     scale: holder.partKey === "battery_soc" ? Qt.vector3d(1, Math.max(bridge.soc, 0.005), 1)
                                                             : Qt.vector3d(1, 1, 1)
                     materials: PrincipledMaterial {
                         property var look: bridge.materials[holder.modelData.material]
-                        baseColor: look.color
+                        baseColor: root.inspection && bridge.selected === holder.partKey ? "#ffe85c" : look.color
                         clearcoatAmount: holder.modelData.material === "body_paint" ? 0.85 : 0
                         clearcoatRoughnessAmount: 0.14
                         metalness: look.metalness
                         roughness: look.roughness
-                        opacity: holder.isBody && bridge.bodyMode === "transparent" ? 0.14 : look.opacity
+                        opacity: bridge.ghost[holder.modelData.group] ? 0.16 : holder.isBody && bridge.bodyMode === "transparent" ? 0.14 : look.opacity
                         alphaMode: opacity < 1 ? PrincipledMaterial.Blend : PrincipledMaterial.Opaque
                         cullMode: opacity < 1 || holder.isBody ? Material.NoCulling : Material.BackFaceCulling
-                        emissiveFactor: bridge.selected === holder.partKey ? Qt.vector3d(0.05, 0.42, 0.50)
+                        emissiveFactor: bridge.selected === holder.partKey ? (root.inspection ? Qt.vector3d(.55,.38,0) : Qt.vector3d(0.05, 0.42, 0.50))
                                                                            : holder.modelData.material === "headlamp" ? Qt.vector3d(.6, .95, 1) : Qt.vector3d(0, 0, 0)
                     }
                 }
             }
         }
 
+        Model {
+            property string partKey: "field"
+            geometry: bridge.overlay.surface || null
+            pickable: visible
+            visible: !!bridge.overlay.surface
+            materials: PrincipledMaterial {
+                lighting: PrincipledMaterial.NoLighting
+                vertexColorsEnabled: true
+                cullMode: Material.NoCulling
+            }
+        }
+        Model {
+            geometry: bridge.overlay.wire || null
+            visible: !!bridge.overlay.wire
+            materials: PrincipledMaterial { lighting: PrincipledMaterial.NoLighting; baseColor: "#354958" }
+        }
+        Model {
+            visible: bridge.probe.length === 3
+            position: visible ? Qt.vector3d(bridge.probe[0], bridge.probe[1], bridge.probe[2]) : Qt.vector3d(0,0,0)
+            source: "#Sphere"
+            scale: Qt.vector3d(.04, .04, .04)
+            materials: PrincipledMaterial { lighting: PrincipledMaterial.NoLighting; baseColor: "#ffce53" }
+        }
         Repeater3D {  // power-flow markers (powertrain scene, during playback)
             model: bridge.bodyMode === "solid" && bridge.explode === 0 ? [] : bridge.particles
             delegate: Model {
@@ -170,7 +208,9 @@ Item {
         acceptedButtons: Qt.LeftButton
         onTapped: function(ep) {
             var r = view.pick(ep.position.x, ep.position.y)
-            bridge.pick(r.objectHit ? r.objectHit.partKey : "")
+            if (r.objectHit && r.objectHit.partKey === "field")
+                bridge.probe_at(r.scenePosition.x, r.scenePosition.y)
+            else bridge.pick(r.objectHit ? r.objectHit.partKey : "")
         }
     }
 
@@ -220,7 +260,7 @@ Item {
     Connections {
         target: bridge
         function onCameraRequested(preset) { root.setView(preset) }
-        function onPartsChanged() { root.setView("iso") }
+        function onPartsChanged() { if (bridge.scene !== "studio") root.setView("iso") }
     }
     Component.onCompleted: setView("iso")
 }

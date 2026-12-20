@@ -8,7 +8,7 @@ What the scene is, and is not (shown in the panel):
 - the geometry is illustrative (A37): Z, 2p, y and the phase of each coil side come from tab 6, the wheel
   radius and the gear ratio from tab 4; the other lengths are typical proportions, not the identified motor;
 - the temperatures are the two averages of the lumped two-node model (tab 5), never a spatial field;
-- no electromagnetic field is drawn in 3D (the rotating field is the 2-D animation of tab 6).
+- the independent FEM inspection mode uses case dimensions and has no traction playback clock.
 """
 
 from __future__ import annotations
@@ -192,6 +192,10 @@ class Lab3DTab(QWidget):
             self.combo_scene.addItem(name, key)
         self.combo_scene.currentIndexChanged.connect(self._build_scene)
         bl.addWidget(self.combo_scene)
+        self.studio_button = QPushButton("Machine FEM   /   2D + 3D")
+        self.studio_button.setProperty("role", "primary")
+        self.studio_button.clicked.connect(self.open_inspector)
+        bl.addWidget(self.studio_button)
         self.chip_illustrative = chip("géométrie illustrative", "demo")
         self.chip_illustrative.setToolTip("Cotes typiques, pas celles du moteur identifié (docs/assumptions.md A37)")
         bl.addWidget(self.chip_illustrative)
@@ -310,6 +314,16 @@ class Lab3DTab(QWidget):
         return panel
 
     # --- QML view (built when first shown) -------------------------------------------------------
+
+    def open_inspector(self):
+        from evlab.gui.fem_view import FemDialog
+        self.pause()
+        self.fem_source = FemDialog(self, self.winding, self.session.motor)
+        self.fem_source.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        self.fem_source.show()
+        studio = self.fem_source.open_studio()
+        studio.show_3d.setChecked(True)
+        return studio
 
     def ensure_view(self) -> bool:
         """Create the Qt Quick 3D view; returns True when the platform renders 3D (RHI graphics API)."""

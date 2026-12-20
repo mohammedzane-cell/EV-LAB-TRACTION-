@@ -105,6 +105,7 @@ class FemDialog(QDialog):
         self.spin_frames.setToolTip("Multiple de 6 : seules les images de [0, T/6) sont résolues par FEMM, "
                                     "les autres s'en déduisent par symétrie (3 encoches, A+ → C− → B+)")
         geometry = fm.StatorGeometry()
+        self.base_geometry = geometry
         self.gap = french_spin(.05, 5., 2, "mm", geometry.gap)
         self.slot_depth = french_spin(1., 40., 2, "mm", geometry.slot_depth)
         self.slot_width = french_spin(2.51, 15., 2, "mm", 4. if winding.z == 72 else 6.)
@@ -275,7 +276,8 @@ class FemDialog(QDialog):
             raise ValueError("le modèle FEM est dessiné pour 36 encoches et 4 pôles ou 72 encoches et 8 pôles")
         w = wd.Winding(w.z, w.poles, w.m, self.pitch.value())
         if geometry is None:
-            geometry = fm.StatorGeometry(slot_width=self.slot_width.value(), gap=self.gap.value(),
+            from dataclasses import replace
+            geometry = replace(self.base_geometry, slot_width=self.slot_width.value(), gap=self.gap.value(),
                                          slot_depth=self.slot_depth.value())
         return fm.FemCase(winding=w, geometry=geometry, gap_layers=self.mesh_layers.value(), turns_per_coil=self.spin_nc.value(), current=self.spin_i.value(),
                           n_frames=self.spin_frames.value(), material=self.combo_mat.currentData(),

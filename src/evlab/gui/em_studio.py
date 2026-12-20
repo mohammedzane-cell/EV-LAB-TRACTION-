@@ -16,7 +16,7 @@ from matplotlib.patches import Circle
 from matplotlib.tri import Triangulation
 from PySide6.QtCore import Qt, QThreadPool, QTimer
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFileDialog, QFormLayout,
-                               QHBoxLayout, QLabel, QPushButton, QSpinBox, QTreeWidget,
+                               QHBoxLayout, QLabel, QPushButton, QSpinBox, QSplitter, QTreeWidget,
                                QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from evlab.core import winding as wd
@@ -77,17 +77,35 @@ class Studio(QDialog):
         sidebar.setFixedWidth(306)
         layout.addWidget(scroll_panel(sidebar))
         left = QVBoxLayout(sidebar)
-        left.addWidget(QLabel("<b>MODÈLE   /   Coupe transversale</b>"))
+        self.heading = QLabel()
+        left.addWidget(self.heading)
         self.tree = QTreeWidget()
         self.tree.setHeaderHidden(True)
         self.tree.setMinimumHeight(120)
         left.addWidget(self.tree)
+        self.editor = QWidget()
+        inputs = QVBoxLayout(self.editor)
+        inputs.setContentsMargins(0, 0, 0, 0)
+        left.addWidget(self.editor)
         form = QFormLayout()
-        left.addLayout(form)
+        inputs.addLayout(form)
         self.controls = {}
         w = source.winding
         self.compare_record = None
+        self.inspector = None
+        self.material = QComboBox()
+        for i in range(source.combo_mat.count()):
+            self.material.addItem(source.combo_mat.itemText(i), source.combo_mat.itemData(i))
+        self.material.setCurrentIndex(source.combo_mat.currentIndex())
+        self.material.currentIndexChanged.connect(self.schedule)
+        form.addRow("Fer", self.material)
+        g = source.base_geometry
         for key, title, lo, hi, value, unit in (
+                ("r_outer", "Rayon externe", 40, 300, g.r_outer, "mm"),
+                ("r_bore", "Alésage · r", 20, 250, g.r_bore, "mm"),
+                ("stack", "Longueur active", 10, 500, g.stack, "mm"),
+                ("slot_opening", "Ouverture", .2, 10, g.slot_opening, "mm"),
+                ("lip", "Hauteur du bec", .5, 6, g.lip, "mm"),
                 ("gap", "Entrefer", .05, 5, source.gap.value(), "mm"),
                 ("slot_width", "Largeur", 2.51, 15, source.slot_width.value(), "mm"),
                 ("slot_depth", "Profondeur", 1, 40, source.slot_depth.value(), "mm"),
@@ -95,7 +113,7 @@ class Studio(QDialog):
                 ("layers", "Couches d’air", 1, 20, source.mesh_layers.value(), None)):
             self.parameter(form, key, title, lo, hi, value, unit)
         self.enable_cage = QCheckBox("Cage harmonique · fer linéaire")
-        left.addWidget(self.enable_cage)
+        inputs.addWidget(self.enable_cage)
         self.options = QWidget()
         extra = QFormLayout(self.options)
         extra.setContentsMargins(0, 0, 0, 0)
@@ -104,16 +122,18 @@ class Studio(QDialog):
                      ("ring_ratio", "R anneau / barre", 0, 5, 0, ""), ("start", "Glissement min.", .01, 50, .1, "Hz"),
                      ("stop", "Glissement max.", .1, 500, 64, "Hz")):
             self.parameter(extra, *spec)
-        left.addWidget(self.options)
+        inputs.addWidget(self.options)
         self.options.hide()
         self.enable_cage.toggled.connect(self.options.setVisible)
-        self.action(left, "Mémoriser la coupe A", self.pin)
+        self.enable_cage.toggled.connect(self.material.setDisabled)
+        self.enable_cage.toggled.connect(self.cage_material)
+        self.action(inputs, "Mémoriser la coupe A", self.pin)
         self.prediction = QComboBox()
         self.prediction.addItems(["Si g augmente, B₁…", "B₁ diminue", "B₁ augmente", "B₁ reste constant"])
         self.prediction.currentIndexChanged.connect(self.redraw)
-        left.addWidget(self.prediction)
-        self.apply_button = self.action(left, "Appliquer au calcul statique", self.apply_case)
-        self.solve = self.action(left, "Balayage FEMM + maillage…", self.start)
+        inputs.addWidget(self.prediction)
+        self.apply_button = self.action(inputs, "Appliquer au calcul statique", self.apply_case)
+        self.solve = self.action(inputs, "Balayage FEMM + maillage…", self.start)
         self.action(left, "Ouvrir sweep.json ou field.npz…", self.open_file)
         self.history = QComboBox()
         self.history.setPlaceholderText("Historique des fichiers")
@@ -127,6 +147,9 @@ class Studio(QDialog):
         self.mode = QComboBox()
         self.mode.addItems(["Conception", "Entrefer FEM", "Maillage", "Identification"])
         top.addWidget(self.mode)
+        self.show_3d = QCheckBox("Labo 3D")
+        self.show_3d.toggled.connect(self.redraw)
+        top.addWidget(self.show_3d)
         self.recordings = QComboBox()
         for path in fm.cached_runs():
             self.recordings.addItem(path.name, path)
@@ -145,15 +168,29 @@ class Studio(QDialog):
         self.channel = QComboBox()
         self.channel.addItems(CHANNELS.keys())
         self.part = QComboBox()
-        self.part.addItems(["Module", "Réel", "Imaginaire", "Phase"])
+        self.part.addItems(["Module", "Réel", "Imaginaire", "Phase", "Instantané"])
+        self.angle = QSpinBox()
+        self.angle.setRange(0, 359)
+        self.angle.setSuffix("° él.")
+        self.angle.valueChanged.connect(self.update_angle)
+        self.angle.setToolTip("Re[X exp(jθ)] · angle électrique, rotor bloqué")
+        self.motion = QTimer(self, interval=320)
+        self.motion.timeout.connect(self.advance_phase)
+        self.play = QCheckBox("Cycle él.")
+        self.play.toggled.connect(lambda on: self.motion.start() if on else self.motion.stop())
+        options = QHBoxLayout()
+        main.addLayout(options)
+        options.addWidget(self.angle)
+        options.addWidget(self.play)
         self.line = QCheckBox("Sonde linéaire")
         self.line.setToolTip("Cliquez sur deux éléments pour échantillonner le segment.")
-        top.addWidget(self.line)
+        options.addWidget(self.line)
         self.line.toggled.connect(self.redraw)
         self.vectors = QCheckBox("Vecteurs B")
         self.vectors.setToolTip("Partie réelle des composantes Bx et By, au plus 500 flèches.")
         self.vectors.toggled.connect(self.redraw)
-        top.addWidget(self.vectors)
+        options.addWidget(self.vectors)
+        options.addStretch()
         self.edges = QCheckBox("Triangles")
         for control in (self.channel, self.part, self.edges):
             top.addWidget(control)
@@ -165,7 +202,10 @@ class Studio(QDialog):
         self.toolbar = NavigationToolbar2QT(self.canvas, self)
         self.toolbar.setStyleSheet("QToolBar { background: "+theme.color("plot_bg")+"; color: "+theme.color("text")+"; }")
         main.addWidget(self.toolbar)
-        main.addWidget(self.canvas, 1)
+        self.split = QSplitter()
+        self.split.addWidget(self.canvas)
+        self.split.setChildrenCollapsible(False)
+        main.addWidget(self.split, 1)
         self.status = QLabel()
         self.probe = QLabel()
         for label in (self.status, self.probe):
@@ -202,6 +242,11 @@ class Studio(QDialog):
         layout.addWidget(button)
         return button
 
+    def cage_material(self, enabled):
+        if enabled:
+            self.static_material = self.material.currentIndex()
+        self.material.setCurrentIndex(self.material.findData("linear") if enabled else self.static_material)
+
     def schedule(self):
         self.mode.setCurrentIndex(0)
         self.apply_button.setEnabled(False)
@@ -210,9 +255,9 @@ class Studio(QDialog):
 
     def design(self):
         v = {key: spin.value() for key, spin in self.controls.items()}
-        geometry = fm.StatorGeometry(**{key: v[key] for key in ("gap", "slot_width", "slot_depth")})
+        geometry = fm.StatorGeometry(**{key: v[key] for key in fm.StatorGeometry.__dataclass_fields__})
         case = self.source.case(geometry)
-        case = replace(case, winding=replace(case.winding, y=v["pitch"]), gap_layers=v["layers"])
+        case = replace(case, material=self.material.currentData(), winding=replace(case.winding, y=v["pitch"]), gap_layers=v["layers"])
         rotor = None
         if self.enable_cage.isChecked():
             case = replace(case, material="linear")
@@ -232,6 +277,8 @@ class Studio(QDialog):
 
     def apply_case(self):
         case, _ = self.design()
+        self.source.base_geometry = case.geometry
+        self.source.combo_mat.setCurrentIndex(self.material.currentIndex())
         self.source.gap.setValue(case.geometry.gap)
         self.source.slot_depth.setValue(case.geometry.slot_depth)
         self.source.slot_width.setValue(case.geometry.slot_width)
@@ -252,8 +299,83 @@ class Studio(QDialog):
         except (TypeError, ValueError) as exc:
             self.record = None
             self.figure.clear()
+            if self.inspector:
+                self.inspector.hide()
             self.canvas.draw_idle()
             self.status.setText(str(exc))
+
+    def advance_phase(self):
+        if self.mode.currentIndex() == 1:
+            self.frame.setValue(self.frame.value() % self.frame.maximum()+1)
+        else:
+            self.angle.setValue((self.angle.value()+15) % 360)
+
+    def update_angle(self):
+        if self.mode.currentIndex() != 2 or self.mesh is None or self.ax is None:
+            return
+        self.field = self.mesh.component(self.channel.currentText(), "Instantané", self.angle.value())
+        self.artist.set_array(self.field)
+        if self.arrows is not None:
+            b = (self.mesh.values[::self.stride, 1:3]*np.exp(1j*np.deg2rad(self.angle.value()))).real
+            self.arrows.set_UVC(*b.T)
+        if self.inspector and self.show_3d.isChecked() and not self.inspector.isHidden():
+            self.inspector.refresh()
+        if self.previous_point:
+            if self.line.isChecked() and len(self.marker.get_xdata()) == 2:
+                self.previous_point = (self.marker.get_xdata()[0], self.marker.get_ydata()[0])
+                self.mesh_point(self.marker.get_xdata()[1], self.marker.get_ydata()[1])
+            else:
+                self.previous_point, point = None, self.previous_point
+                self.mesh_point(*point)
+        self.canvas.draw_idle()
+
+    def sync_scene(self, mode):
+        if not self.show_3d.isChecked() or mode == 3 or self.ax is None:
+            if self.inspector:
+                self.inspector.hide()
+            return
+        try:
+            from evlab.gui.em_inspector import Inspector, mesh_model
+            if self.inspector is None:
+                self.inspector = Inspector()
+                self.split.addWidget(self.inspector)
+                self.split.setSizes([460, 540])
+                self.inspector.component.connect(self.from_scene)
+                self.inspector.sample.connect(self.sample)
+                self.inspector.point.connect(self.mesh_point)
+            self.inspector.show()
+            if mode == 0:
+                self.inspector.present(*self.current)
+            elif mode == 1:
+                self.inspector.present(self.record.case, None, mode,
+                                       self.record.frames[self.frame.value()-1], self.ring)
+                self.sample(0.)
+            else:
+                self.inspector.present(*mesh_model(self.mesh), mode, self.mesh, self.artist, self.edges.isChecked())
+        except (ValueError, TypeError, KeyError, AttributeError, RuntimeError, ImportError) as exc:
+            if self.inspector:
+                self.inspector.hide()
+            self.status.setText(self.status.text()+f"\n3D indisponible · {exc}")
+
+    def from_scene(self, key):
+        if self.mode.currentIndex() != 0 or not self.ax:
+            return
+        group, _, number = key.partition("_")
+        if group in ("bar", "top", "bottom"):
+            item = self.tree.topLevelItem(int(group == "bar")).child(int(number))
+            self.select(item, group)
+        elif key:
+            case, rotor = self.current
+            g = case.geometry
+            self.highlight.set_data([], [])
+            if key in ("rotor", "sheets_rotor", "stator", "sheets_stator"):
+                rotor_selected = key.endswith("rotor")
+                r = g.r_rotor if rotor_selected else g.r_outer
+                self.highlight.set_data([0 if rotor_selected else -(g.r_outer+g.r_bore+g.lip+g.slot_depth)/2], [0])
+                self.probe.setText(f"{'Rotor' if rotor_selected else 'Stator'} · {case.material} · Ø {2*r:g} mm · L {g.stack:g} mm")
+            else:
+                self.probe.setText(f"{key} · mécanique illustrative hors du domaine FEMM 2D")
+            self.canvas.draw_idle()
 
     def redraw(self):
         self.timer.stop()
@@ -262,6 +384,15 @@ class Studio(QDialog):
         self.previous_point = None
         self.probe.clear()
         mode = self.mode.currentIndex()
+        self.editor.setVisible(mode == 0)
+        self.heading.setText(("<b>MODÈLE   /   Coupe transversale</b>", "<b>HARMONIQUES   /   Bᵣ</b>",
+                              "<b>DOMAINES   /   Maillage</b>", "<b>IDENTIFICATION</b>")[mode])
+        instant = mode == 2 and self.part.currentText() == "Instantané"
+        self.angle.setVisible(instant)
+        self.play.setVisible(instant or mode == 1)
+        if not (instant or mode == 1):
+            self.play.setChecked(False)
+        self.show_3d.setVisible(mode != 3)
         self.vectors.setVisible(mode == 2)
         self.line.setVisible(mode == 2)
         self.scale.setVisible(mode in (1, 2))
@@ -287,9 +418,11 @@ class Studio(QDialog):
             else:
                 self.draw_fit()
         except (ValueError, TypeError, OSError, KeyError, RuntimeError) as exc:
+            self.play.setChecked(False)
             self.figure.clear()
             self.ax = None
             self.status.setText(str(exc))
+        self.sync_scene(mode)
         for ax in self.figure.axes:
             ax.set_facecolor(theme.color("plot_bg"))
             ax.tick_params(colors=theme.color("text"), labelsize=8)
@@ -335,11 +468,17 @@ class Studio(QDialog):
                     text += " · Modifiez seulement l’entrefer pour isoler son effet."
             self.probe.setText(text)
 
-    def select(self, item):
+    def select(self, item, layer="top"):
         selection = item.data(0, Qt.ItemDataRole.UserRole)
         if not selection:
             return
+        self.tree.setCurrentItem(item)
         title, index = selection
+        key = f"bar_{index}" if title == "Rotor" else f"{layer}_{index}"
+        if self.inspector and self.show_3d.isChecked():
+            if self.inspector.cut.value() > index and title == "Stator":
+                self.inspector.cut.setValue(0)
+            self.inspector.bridge.highlight(key)
         case, rotor = self.current
         g = case.geometry
         if title == "Rotor":
@@ -347,9 +486,9 @@ class Studio(QDialog):
             detail = f"Al · Ø {2*rotor.bar_radius:g} mm · pont {rotor.bridge:g} mm"
         else:
             xy = np.array(list(fm.slot_sections(case))[index])
-            x, y = xy[[3, 6]].mean(axis=0)
+            x, y = xy[[2, 3, 6, 7] if layer == "top" else [3, 4, 5, 6]].mean(axis=0)
             upper, lower = wd.slot_table(case.winding)[index].labels()
-            detail = f"Cu · haut {upper} · bas {lower} · {g.slot_width:g} × {g.slot_depth:g} mm"
+            detail = ("Haute" if layer == "top" else "Basse") + f" · Cu · haut {upper} · bas {lower} · {g.slot_width:g} × {g.slot_depth:g} mm"
         self.highlight.set_data([x], [y])
         self.probe.setText(f"{item.text(0)}   ·   {detail}    |    ({x:.2f}, {y:.2f}) mm")
         self.canvas.draw_idle()
@@ -364,7 +503,10 @@ class Studio(QDialog):
         case = result.case
         p = case.winding.pole_pairs
         spectrum = result.spectrum()[k]
-        self.ax, self.graph = self.figure.subplots(1, 2, gridspec_kw={"width_ratios": [1.15, 1]})
+        if self.show_3d.isChecked():
+            self.ax, self.graph = self.figure.subplots(2, 1, gridspec_kw={"height_ratios": [1.6, 1]})
+        else:
+            self.ax, self.graph = self.figure.subplots(1, 2, gridspec_kw={"width_ratios": [1.15, 1]})
         winding_section(self.ax, case, None)
         radius = case.geometry.r_mid_gap
         self.ring = self.ax.scatter(radius*np.cos(f.theta), radius*np.sin(f.theta), c=f.b_r,
@@ -384,7 +526,7 @@ class Studio(QDialog):
         _, reference = fm.analytic_fields(result)
         self.graph.plot(np.degrees(f.theta), reference[k], color=theme.color("orange"), lw=1.4)
         self.graph.set(xlabel="Angle mécanique (°)", ylabel="Bᵣ (T)", xlim=(0, 360))
-        self.graph.set_title("FEMM   /   Fondamental de Carter en orange")
+        self.graph.set_title("FEMM  /  Carter" if self.show_3d.isChecked() else "FEMM   /   Fondamental de Carter en orange")
         self.graph.grid(alpha=.18)
         self.marker, = self.ax.plot([], [], "o", mec="#ffce53", mfc="none", ms=12, mew=2, zorder=5)
         self.cursor = self.graph.axvline(0, color=theme.color("muted"))
@@ -408,6 +550,8 @@ class Studio(QDialog):
         i = int(np.argmin(abs(np.angle(np.exp(1j*(f.theta-angle))))))
         theta = f.theta[i]
         r = self.record.case.geometry.r_mid_gap
+        if self.inspector and self.show_3d.isChecked():
+            self.inspector.bridge.mark(r*np.cos(theta), r*np.sin(theta), self.record.case.geometry.stack/2+.25)
         self.marker.set_data([r*np.cos(theta)], [r*np.sin(theta)])
         self.cursor.set_xdata([np.degrees(theta)]*2)
         self.probe.setText(f"θ {np.degrees(theta):.3f}°    ·    r {r:.3f} mm    ·    Bᵣ {f.b_r[i]:+.6g} T")
@@ -427,26 +571,34 @@ class Studio(QDialog):
         name = self.channel.currentText()
         part = self.part.currentText()
         unit = "°" if part == "Phase" else CHANNELS[name][1]
-        self.field = m.component(name, part)
+        self.field = m.component(name, part, self.angle.value())
         artist = self.ax.tripcolor(self.tri, facecolors=self.field, shading="flat",
                                    edgecolors="#354958" if self.edges.isChecked() else "none", linewidth=.2,
                                    cmap="twilight" if part == "Phase" else "viridis")
+        self.artist = artist
         if self.scale.value():
             limit = self.scale.value()
             artist.set_clim(0 if part == "Module" else -limit, limit)
         elif part == "Phase":
             artist.set_clim(-180, 180)
+        elif part == "Instantané":
+            limit = max(np.max(m.component(name, "Module")), 1e-15)
+            artist.set_clim(-limit, limit)
+        self.arrows = None
         if self.vectors.isChecked():
-            stride = max(1, math.ceil(len(m.elements)/500))
+            self.stride = stride = max(1, math.ceil(len(m.elements)/500))
             centres = m.nodes[m.elements[::stride]].mean(axis=1)
-            b = m.values[::stride, 1:3].real
+            theta = np.deg2rad(self.angle.value()) if part == "Instantané" else 0.
+            b = (m.values[::stride, 1:3]*np.exp(1j*theta)).real
             if np.any(b):
-                self.ax.quiver(*centres.T, *b.T, color="#f7f6ed", angles="xy", pivot="mid")
+                self.arrows = self.ax.quiver(*centres.T, *b.T, color="#f7f6ed", angles="xy", pivot="mid")
         self.figure.colorbar(artist, ax=self.ax, label=f"{part} · {name} ({unit})")
         self.ax.set(xlabel="x (mm)", ylabel="y (mm)")
         for group in np.unique(m.groups):
             QTreeWidgetItem(self.tree, [f"{REGIONS[group]} · {np.count_nonzero(m.groups == group)} éléments"])
-        self.status.setText(f"FEMM · {m.metadata['Hz']:g} Hz · {len(m.elements)} triangles · valeurs au centroïde, sans lissage")
+        origin = m.metadata.get("model_sha256", "")
+        source = f"Modèle déclaré {origin[:12]}" if origin else "Source non vérifiée"
+        self.status.setText(f"{source} · {m.metadata['Hz']:g} Hz · {len(m.elements)} triangles · valeurs au centroïde, sans lissage")
         self.marker, = self.ax.plot([], [], "o-", color="#ffce53", ms=3)
 
     def draw_fit(self):
@@ -467,6 +619,34 @@ class Studio(QDialog):
                             f"   ·   résidu {fit['relative_residual']:.3%}   ·   condition {fit['jacobian_condition']:.3g}"
                             "\nÉtude harmonique linéaire à rotor bloqué · aucune modification du moteur actif.")
 
+    def mesh_point(self, x, y):
+        index = int(self.finder(x, y))
+        if index < 0:
+            return
+        unit = "°" if self.part.currentText() == "Phase" else CHANNELS[self.channel.currentText()][1]
+        reading = f"{self.field[index]:.6g} {unit}" if np.isfinite(self.field[index]) else "phase indéfinie"
+        self.probe.setText(f"Élément {index+1} · {REGIONS[self.mesh.groups[index]]} · {reading}")
+        if self.previous_point and self.line.isChecked():
+            start = self.previous_point
+            points = np.linspace(start, (x, y), 401)
+            indices = self.finder(*points.T)
+            # Preserve jumps at interfaces. Invalid samples are gaps in the trace.
+            profile = np.where(indices >= 0, self.field[indices], np.nan)
+            self.profile_line.set_data(np.linspace(0, math.dist(start, (x, y)), len(points)), profile)
+            self.profile_line.set_drawstyle("steps-mid")
+            self.profile.set_ylabel(f"{self.channel.currentText()} ({unit})")
+            self.profile.relim()
+            self.profile.autoscale_view()
+            self.marker.set_data([start[0], x], [start[1], y])
+        else:
+            self.marker.set_data([x], [y])
+        if self.inspector and self.show_3d.isChecked():
+            if not self.inspector.isHidden() and self.inspector.field_mode.currentIndex() != 2:
+                self.inspector.bridge.mark(x, y, self.inspector.half+.2)
+        self.previous_point = x, y
+        self.probe.setText(self.probe.text()+f" · x {x:.3f}  y {y:.3f} mm")
+        self.canvas.draw_idle()
+
     def inspect(self, event):
         if event.button != 1 or self.toolbar.mode or event.inaxes is None:
             return
@@ -479,25 +659,8 @@ class Studio(QDialog):
         if event.inaxes is not self.ax:
             return
         if mode == 2:
-            index = int(self.finder(x, y))
-            if index < 0:
-                return
-            unit = "°" if self.part.currentText() == "Phase" else CHANNELS[self.channel.currentText()][1]
-            self.probe.setText(f"Élément {index+1} · {REGIONS[self.mesh.groups[index]]} · {self.field[index]:.6g} {unit}")
-            if self.previous_point and self.line.isChecked():
-                start = self.previous_point
-                points = np.linspace(start, (x, y), 401)
-                indices = self.finder(*points.T)
-                # Preserve jumps at interfaces. Invalid samples are gaps in the trace.
-                profile = np.where(indices >= 0, self.field[indices], np.nan)
-                self.profile_line.set_data(np.linspace(0, math.dist(start, (x, y)), len(points)), profile)
-                self.profile_line.set_drawstyle("steps-mid")
-                self.profile.set_ylabel(f"{self.channel.currentText()} ({unit})")
-                self.profile.relim()
-                self.profile.autoscale_view()
-                self.marker.set_data([start[0], x], [start[1], y])
-            else:
-                self.marker.set_data([x], [y])
+            self.mesh_point(x, y)
+            return
         elif mode == 0:
             case, rotor = self.current
             g, w = case.geometry, case.winding
@@ -505,7 +668,8 @@ class Studio(QDialog):
             i = round(math.atan2(y, x)*w.z/(2*np.pi)) % w.z
             u, v = fm._rot(x, y, -2*np.pi*i/w.z)
             if g.r_bore+g.lip <= u <= g.r_bore+g.lip+g.slot_depth and abs(v) <= g.slot_width/2:
-                self.select(self.tree.topLevelItem(0).child(i))
+                layer = "top" if u < g.r_bore+g.lip+g.slot_depth/2 else "bottom"
+                self.select(self.tree.topLevelItem(0).child(i), layer)
             elif rotor and min(dist := np.linalg.norm(rotor.centres(g)-[x, y], axis=1)) <= rotor.bar_radius:
                 self.select(self.tree.topLevelItem(1).child(int(dist.argmin())))
             else:
@@ -514,6 +678,8 @@ class Studio(QDialog):
                     region = "Extérieur"
                 elif r >= g.r_rotor and (r < g.r_bore or (u < g.r_bore+g.lip and abs(v) < g.slot_opening/2)):
                     region = "Air"
+                if self.inspector:
+                    self.inspector.bridge.highlight(region.lower())
                 self.probe.setText(region)
                 self.highlight.set_data([x], [y])
         else:
@@ -566,6 +732,7 @@ class Studio(QDialog):
         if self.worker is not None:
             self.status.setText("Calcul FEMM en cours. Attendez la fermeture du solveur.")
             return
+        self.play.setChecked(False)
         super().reject()
 
     def start(self):

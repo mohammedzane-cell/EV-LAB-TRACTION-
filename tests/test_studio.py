@@ -102,3 +102,74 @@ def test_mesh_line_preserves_jump_and_fit_view(qtbot, tmp_path):
         dict(slip_Hz=f, real_H=z.real, imag_H=z.imag) for f, z in zip(freq, response)]}))
     studio.load(path)
     assert "0.75 Ω" in studio.status.text()
+
+
+@pytest.mark.parametrize("z,width", [(36, 6.), (72, 4.)])
+def test_active_stack_uses_solver_profiles_and_perforated_rotor(z, width):
+    from evlab.gui.em_geometry import machine
+    from evlab.io.cage import Cage
+
+    g = fm.StatorGeometry(slot_width=width, stack=187., gap=.75)
+    case = fm.FemCase(fm.wd.Winding(z, z//9, 3, 7), g, material="linear")
+    cage = Cage(bars=44)
+    parts = {p.key: p for p in machine(case, cage)}
+    for i, (xy, side) in enumerate(zip(fm.slot_sections(case), fm.wd.slot_table(case.winding))):
+        for key, corners in (("top", [2, 3, 6, 7]), ("bottom", [3, 4, 5, 6])):
+            part = parts[f"{key}_{i}"]
+            assert part.material == "phase_"+getattr(side, key)[0]
+            np.testing.assert_allclose(part.mesh.positions[:4, :2]*1000, np.asarray(xy)[corners])
+            assert part.mesh.volume()*1e9 == pytest.approx(width*g.slot_depth*g.stack/2)
+    for i, centre in enumerate(cage.centres(g)):
+        low, high = parts[f"bar_{i}"].mesh.bounds()
+        np.testing.assert_allclose((high+low)[:2]*500, centre, atol=1e-10)
+        assert (high-low)[2]*1000 == pytest.approx(g.stack)
+    rotor = parts["rotor"].mesh.volume()+sum(parts[f"bar_{i}"].mesh.volume() for i in range(cage.bars))
+    assert rotor*1e9 == pytest.approx(np.pi*g.r_rotor**2*g.stack, rel=.00006)
+    cut = {p.key: p for p in machine(case, cage, z//4)}
+    assert "top_0" not in cut and "bar_0" in cut
+    assert cut["stator"].mesh.volume() == pytest.approx(.75*parts["stator"].mesh.volume())
+
+
+def test_field_extrusion_ownership_phase_and_missing_metadata():
+    from evlab.gui.em_geometry import field_surface
+    from evlab.gui.em_inspector import mesh_model
+
+    m = FieldMesh(np.array([[0.,0], [1,0], [1,1], [0,1]]),
+                  np.array([[0,1,2], [0,2,3]]), np.array([1,4]),
+                  np.array([[3+4j]*7, [0j]*7]), {"schema": 1, "Hz": 2.})
+    assert m.component("Bx", "Instantané", 90) == pytest.approx([-4, 0])
+    assert np.isnan(m.component("Bx", "Phase")[1])
+    v, ids, wire = field_surface(m, 75., True)
+    assert v.shape == (12, 3, 3)  # shared diagonal must not become an extruded wall
+    assert ids.tolist()[:4] == [0, 1, 0, 1]
+    assert set(v[:, :, 2].ravel()) == {-75., 75.}
+    np.testing.assert_equal(v[:2, :, :2], m.nodes[m.elements])
+    np.testing.assert_equal(wire[:, ::2, :2], m.nodes[m.elements])
+    with pytest.raises(ValueError, match="Géométrie"):
+        mesh_model(m)
+
+
+def test_linked_inspection_and_static_apply(qtbot):
+    from evlab.gui.fem_view import FemDialog
+    from types import SimpleNamespace
+
+    source = FemDialog(None, fm.wd.Winding(36, 4, 3, 7))
+    qtbot.addWidget(source)
+    studio = source.open_studio()
+    studio.controls["stack"].setValue(135)
+    studio.show_3d.setChecked(True)
+    panel = studio.inspector
+    assert panel.data[:2] == studio.design()
+    if not panel.available:
+        assert "indisponible" in panel.note.text()
+    studio.inspect(SimpleNamespace(inaxes=studio.ax, xdata=80., ydata=0., button=1))
+    assert "Basse" in studio.probe.text()
+    panel.component.emit("top_2")
+    assert "Encoche 3" in studio.probe.text()
+    studio.controls["slot_width"].setValue(15)
+    studio.redraw()
+    assert panel.isHidden()
+    studio.controls["slot_width"].setValue(6)
+    studio.redraw()
+    studio.apply_case()
+    assert source.case().geometry.stack == 135
