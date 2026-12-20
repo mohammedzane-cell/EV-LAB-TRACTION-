@@ -1,9 +1,96 @@
 # EV-LAB Traction
 ## Consolidated engineering and qualification report
 
-The release candidate follows one identified induction motor from its equivalent circuit to the road. The dashboard exposes the motor curve. The vehicle workspace offers both cycle sizing and achievable-speed simulation. The current milestone connects electromagnetic design, recorded field inspection and Lab 3D while retaining the traction workflows.
+The release candidate follows one identified induction motor from its equivalent circuit to the road. The dashboard exposes the motor curve. The vehicle workspace offers both cycle sizing and achievable-speed simulation. The current milestone adds dynamic rotor field orientation, controlled torque and speed, an encoder-based observer and linked Lab 3D replay.
 
 ![Session dashboard with a completed vehicle experiment](../images/visual_dashboard.png)
+
+### Dynamic induction motor and rotor field orientation
+
+**Release scope.** The existing [visual-excellence branch](https://github.com/mohammedzane-cell/EV-LAB-TRACTION-/tree/feature/ev-lab-visual-excellence) advanced from 8dd9083, including the requested d045347 reference. Commit 89e6f61 introduced the plant and controller. Commit 604162f added separate energy checks, benchmarks and sampled protection. [0542f7a](https://github.com/mohammedzane-cell/EV-LAB-TRACTION-/commit/0542f7a71df452b166dbbf90b7aa6a971c58253e) integrated the interface, switching inspector, analytical animation and CSV export. All use existing dependencies and procedural assets.
+
+**First investigation.** Open Studio FOC from Rendement or Labo 3D. The initial run applies and removes a 12 N·m load. Select PI vitesse. At 0.8 s the speed falls, the regulator calls for more q current and torque rises. Click a trace or drag the slider. All four plots, signal values, the optional machine and the held PWM vector follow that sample. Use Début, Lecture and Pause to replay. The time multiplier affects display only. Editing controls leaves the last result and its export intact until a new run succeeds.
+
+![Load pulse on the shared TD5 motor, with the speed PI selected](../images/foc_load.png)
+
+**Model boundary and provenance.** The Studio snapshots the session motor, available drive current setting and inverter controls. Studies do not overwrite identification, traction maps or FEMM results. The nominal TD5 Ex 1 inputs are course data. The star phase values are 230 V RMS, 50 Hz, two pole pairs, zero stator resistance, 2 Ω referred rotor resistance, 46 Ω magnetising and 4 Ω leakage reactance. A different identified motor changes these inputs. All controls in the Studio are local to that experiment.
+
+- Divide the two reactances by rated electrical angular frequency. Assign fraction a of total leakage to the stator and the rest to the referred rotor. Then $L_s=L_m+aL_\ell$, $L_r=L_m+(1-a)L_\ell$, $k=L_m/L_r$ and $L_\sigma=L_s-k^2L_r$. Default a = 0 preserves the TP3 Γ series placement with the iron shunt open. A nonzero split changes the approximation. The terminals layout with nonzero stator resistance is also approximate. Neither the split nor the inertia and viscous friction follow uniquely from the Γ data.
+- TD5 gives $L_m=146.42$ mH, $L_\sigma=11.71$ mH and $T_r=L_r/R'_2=79.58$ ms. The default inertia, friction, 600 V ideal bus and 20 A RMS limit are assumptions. Rated peak flux uses $\sqrt{2}V_{ph}/\omega_n$. The model neglects core loss, saturation, harmonics of winding distribution in the plant, skin effect, spatial saliency and encoder imperfections.
+- Winding resistance follows the existing copper law only with a known temperature reference. Referred rotor resistance assumes 20 °C and a copper-law proxy. The existing demonstration winding and frame capacitances and thermal resistances receive stator and rotor copper losses respectively. The frame temperature is a proxy for the rotor. Use the hotter node for a linear current reduction from 110 to 155 °C by default. Reaching cutoff stops the calculation. TD5 has no stator Joule heating. This thermal response needs calibration.
+
+**Plant and frames.** Balanced peak vectors use $x_\alpha+jx_\beta=2(x_a+x_b e^{j2\pi/3}+x_c e^{-j2\pi/3})/3$. The inverse takes the real projections on those three axes. Park rotation multiplies by $e^{-j\hat\theta}$, with the inverse using the opposite sign. The plant integrates stationary flux linkages. Its currents, encoder speed and the estimated rotor frame yield the synchronous d and q channels. Mechanical angle and encoder speed use radians and rad/s. Electrical speed contains the pole-pair factor p.
+
+$$
+i_s=(\psi_s-k\psi_r)/L_\sigma,\qquad i_r=\psi_r/L_r-ki_s
+$$
+$$
+\dot\psi_s=v_s-R_s i_s,\qquad \dot\psi_r=-R'_2i_r+jp\Omega\psi_r
+$$
+$$
+T_e=\tfrac32 p k\,\operatorname{Im}(\psi_r^* i_s),\quad
+J\dot\Omega=T_e-T_L-B\Omega,\quad \dot\theta_m=\Omega
+$$
+
+A positive signed load subtracts torque. The plant uses implicit midpoint substeps under a held stationary voltage. A complex two-equation solve at the trial midpoint speed is coupled to a scalar mechanical iteration. Nonconvergence raises a diagnostic. Temperatures integrate explicitly with midpoint losses. Resistances update at the controller rate. The trace starts at rest, with unenergised windings. Simulation duration rounds to the nearest control period.
+
+**Energy and regeneration.** The averaged lossless bridge uses $P_{dc}=\tfrac32\operatorname{Re}(v_s i_s^*)$. Magnetic energy is $\tfrac34(L_\sigma |i_s|^2+|\psi_r|^2/L_r)$ and kinetic energy is $J\Omega^2/2$. Integrate midpoint electrical input less both copper losses and electromagnetic work to check magnetic energy. Compare electromagnetic work less viscous and external load work with kinetic energy. Positive and negative input energy are accumulated separately at the substeps. The plotted power is sampled at command boundaries. Its discrete sum need not equal midpoint integration. Negative DC power returns to a reversible ideal source. No battery acceptance, DC capacitor, switching ripple or device loss is inferred.
+
+![Braking during reversal. The signed power is negative before mechanical speed crosses zero.](../images/foc_brake.png)
+
+**Observer and control law.** The observer uses measured stator current and simulated encoder speed at consecutive controller boundaries, averaged over the sample. Its midpoint update solves
+$\dot{\hat\psi}_r=(L_m i_s-\hat\psi_r)/\hat T_r+jp\Omega\hat\psi_r$.
+The estimated resistance is the user ratio times the nominal or temperature-corrected value. The rotating axis follows the estimated angle. Below 3% rated flux, hold the last axis and suppress torque and slip. True flux and torque are logged for evaluation only. In orientation, $\omega_{sl}=L_m i_q/(\hat T_r|\hat\psi_r|)$ and $\omega_e=p\Omega+\omega_{sl}$.
+
+- The d reference ramps over 40% of the preflux interval. The q reference follows the limited torque request divided by $1.5pk|\hat\psi_r|$. In torque mode this is flux-based torque regulation through the q-current loop, without a torque sensor. Zero slew selects a step. Speed mode uses an acceleration-limited reference, viscous and inertial feedforward and a PI with conditional integration at the torque limit. The acceleration setting limits the reference slope.
+- Independent current PIs use $R_s i+k(L_m i_d-|\hat\psi_r|)/\hat T_r+j\omega_e(L_\sigma i+k|\hat\psi_r|)$ feedforward. Back-calculation adds 0.25 times the saturated minus requested voltage each sample. The stationary command advances by half a sample of electrical angle for the hold.
+- Initial tuning uses $\omega_i=2\pi\min(250,f_c/40)$ and $\omega_n=\min(2\pi\,8,\omega_i/20)$ in rad/s. Current gains are $K_p=L_\sigma\omega_i$, $K_i=(R_s+k^2R'_2)\omega_i$. Speed gains are $K_p=\max(0,1.9J\omega_n-B)$ and $K_i=J\omega_n^2$. These are starting gains based on the transient RL pole and a damped mechanical loop. The speed PI runs at the same sample rate with lower bandwidth. Manual gains can destabilise the drive.
+- The peak voltage circle is $V_{dc}/2$ for SPWM or $V_{dc}/\sqrt3$ for SVPWM. The direct axis has priority in a 95% current command circle. A measured sample beyond the full thermal limit ends the trace at that sample. Gross divergence aborts the run. Field weakening reduces the nominal request toward $0.83V_{max}/|\omega_e|$ with additional flux decay feedback. At elevated speed a motoring q-current search reserves 4% voltage using estimated slip. Regeneration retains vector saturation. These engineering margins cannot guarantee physical flux or intersample current under parameter error. MLI reconstructs one ideal switching period using the selected held command and the existing inverter routine.
+
+**Observer experiment.** Set the rotor proxy to 120 °C and compare enabled and disabled resistance correction. At 0.4 s the uncorrected estimate lags the simulated rotor angle. The flux exceeds its nominal target even while speed ultimately tracks. The controller cannot use the simulated true flux to conceal this error.
+
+![Thermal reduction and deliberate rotor resistance mismatch, with linked electrical angles and 3D currents](../images/foc_observer.png)
+
+**Display and data.** The 3D mode reuses the Studio mesh for four or eight poles, with the matching winding when available or the representative 36/4 or 72/8 winding. It uses illustrative dimensions and bar counts. The yellow marker and cage rotate with mechanical angle. The inner band shows the signed rotor-flux fundamental referred to the phase-A spatial axis. The outer band uses the winding MMF phasors times actual phase currents. Slot sides use their winding signs and phase currents. Cyan indicates positive and copper negative. Intensities are normalised to nominal flux or the configured peak current and clipped for display only. These are analytical projections, independent of FEMM. Fast playback can alias, so use slow replay and the cursor. Other pole counts retain the numerical plots. Software-only graphics retain the 2D workspace.
+
+CSV begins with a comment containing JSON settings, gains, units and metrics, then named columns and sampled data. Read with a CSV reader that skips the first line. The hardware-independent solver runs on a cancellable worker. The UI bounds runs to 150,000 controller intervals and 600,000 integration steps.
+
+
+**Pre-test acceptance targets.** Use the shared TD5 Ex 1 course machine, 600 V SVPWM, 20 A RMS limit, 10 kHz control, two midpoint steps per command, 20 °C starts, J = 0.08 kg m² and B = 0.012 N m s/rad. Establish flux for 0.25 s, ramp at 400 rad/s² to 1000 rpm, then observe to 1.6 s. Require 10–90% rise within 0.18–0.26 s (ideal ramp 0.209 s), overshoot below 5%, 2% settling by 0.65 s absolute, final speed error below 1%, flux vector RMS error below 1% of nominal and settled current error below 0.5 A peak-vector RMS. A 12 N m disturbance from 0.8 to 1.1 s should stay within 10% speed deviation and recover within 2% by 1.3 s. These are teaching targets for the specified ramp and bandwidths, not manufacturer specifications.
+
+Require no voltage or current command outside its circle, actual nominal current below the 20 A RMS-equivalent ceiling, signed energy closure within 0.1% of gross electrical exchange and less than 1 rpm peak trajectory change on halving the integration step at fixed control period. Compare torque at 4% slip with the compatible steady Γ circuit within 0.1%. Verify negative DC energy flow on braking and tracking within 2% after reversal. No hardware qualification is implied.
+
+**Numerical results.** The [installed-wheel benchmark](qualification/foc-benchmark.json) met the stated targets. Rise time and settling time measure the first command after preflux, before any load or reversal event. Settling requires at least 20 ms of observations inside the band. Final error averages the last 50 ms of that first interval. Rise and overshoot use the final requested level, including the ramp. Missing crossings are left undefined.
+
+| Check | Observed on TD5 |
+|---|---|
+| Nominal speed ramp | Rise 209.6 ms, settling 256.5 ms after preflux or 0.5065 s absolute, overshoot 0.216%, end error below 0.001 rpm |
+| Current and voltage | Peak 15.408 A versus 28.284 A limit, 239.745 V versus 346.410 V peak. Current vector RMS tracking error 0.256 A overall and 0.0000142 A after 0.65 s |
+| Current-model flux | Nominal RMS vector error 0.475 mWb, approximately 0.046% of nominal. Hot rotor with correction 0.402 mWb, without correction 128.034 mWb |
+| Mechanical disturbance | Peak deviation 10.808 rpm. Error below 0.002 rpm from 1.3 s to the end |
+| Torque step | 8 N·m requested, 7.984 N·m final. Rise 1.1 ms, overshoot 6.91%, settling 11.7 ms. Shaft speed is free in this mode |
+| Braking and reversal | Braking returned 351.73 J to the ideal bus. Separate reversal reached −999.9998 rpm |
+| Field weakening | 2400 rpm reached. Peak 333.814 V and 22.621 A. SPWM and SVPWM tests also exercise a 1900 rpm step, vector saturation and PWM reconstruction |
+| Energy | Nominal gross draw 695.428 J and return 0.992 J. Maximum magnetic and mechanical balance residuals below 6 × 10⁻¹² and 4.1 × 10⁻⁷ J respectively |
+| Integration refinement | 50 to 25 µs plant step at 100 µs control period changed speed by at most 0.000672 rpm. Observer RMS error rose to 0.594 mWb because the measured-current interpolation remains at the controller rate |
+| Fixed speed | At +4% slip the dynamic torque was 20.0880 versus 20.0778 N·m. At −4% it was −20.0676 versus −20.0778 N·m. Both relative differences were 0.051% |
+
+The fixed-speed bench uses one second of 50 Hz excitation, 50 µs midpoint steps and a sinusoidal stator integration constant to avoid a DC offset with zero stator resistance. The initial rotor flux is zero. Since the ideal stator places the applied voltage directly on the magnetising branch, removing the iron shunt does not change the TD5 torque. No equivalence of total current or loss is claimed. A nominal 16,001-sample simulation took 0.460 s on this Linux host, and the refined run took 0.627 s. These single measurements exclude rendering and file output. They do not establish real-time performance.
+
+**Qualification status.** **846 passed, nine skipped, zero failures** in 1,008.81 s. The single full pytest run covered all 840 cases from 8dd9083 and 15 additional cases. Six skips require pyfemm and three require the official WLTC class 1 or class 3 inputs. [Run log](qualification/foc-suite.txt) · [JUnit results](qualification/foc-suite.xml).
+
+- Implemented and validated in software for the cases above — dynamic plant, encoder-based observer, cascaded PI loops, thermal current command reduction, sampled overcurrent trip, five operating scenarios and linked numerical export.
+- Implemented and partially validated — manual tuning for arbitrary session motors, optional temperature correction, voltage reserve heuristic, analytical spatial display and switching inspection. Gain margins, protection response and motor-specific temperatures need independent validation.
+- Outside this model — sensorless control, closed battery and DC-link dynamics, switching transients, direct torque sensing, transient FEM, and coupling to the road-load solver. The existing drive-cycle and FEMM workflows remain available independently.
+- Externally blocked — native Windows and Intel qualification, live FEMM and physical drive measurements. The controller is a simulation experiment and has no hardware command path.
+
+The Linux wheel passed [12 startup checks](qualification/foc-smoke.txt), [nine FOC graphics and interaction checks](qualification/foc-render.json) and [nine existing Studio checks](qualification/foc-studio.json). The three screenshots above are captures of that installation. The wheel SHA-256 was `bcf7fb65741dce28138e5f96643c37c9ca689fc2bb8bdc75b6c6a8a9ecebea69`. Reproduce with the pinned environment and installed package. On headless Linux use the Xvfb graphics prefix in the next section.
+
+```text
+python tools/foc_benchmark.py
+python tools/foc_render_check.py --out foc-frames
+python -m pytest tests/test_foc.py tests/test_gui_foc.py
+```
 
 ### Unified 3D electromagnetic inspection
 
@@ -128,7 +215,7 @@ The existing branch advanced from 7e46f4a through 00a4ada (requirements and fiel
 | FEM-to-traction replacement | Blocked pending independent parameter validation |
 | Desktop, visualization, Academy and exports | Partially implemented, software checks passed on Linux |
 | Windows installation and Intel rendering | Procedures implemented, awaiting external qualification |
-| Single-layer winding, transient FEM, dynamic dq and FOC, converter and cell balancing | Not implemented |
+| Single-layer winding, transient FEM, converter and cell balancing | Not implemented |
 
 ### Requirements traceability at 7e46f4a
 
@@ -144,7 +231,8 @@ The virtual laboratory, next-generation, signature and visual reports and the cu
 | Pack feedback and regeneration | Implemented | Current limits, SOC, heat and braking checks |
 | Cell balancing and CC-CV | Missing | Require cell-resolved charge and energy accounting |
 | V/f, ideal PWM and inverter losses | Implemented | Analytical switching and map tests |
-| Dynamic dq, FOC, hysteresis and DC converter | Missing | Require dynamic benchmarks |
+| Dynamic dq and FOC | Missing at 7e46f4a | Implemented in the current milestone above |
+| Hysteresis and DC converter | Missing | Require dynamic benchmarks |
 | Dashboard, Academy, Living Vehicle and exports | Partial | Session, navigation, playback and export tests |
 | Native Windows, Intel and live solver | Externally blocked | Execute on the target environment |
 
@@ -153,6 +241,7 @@ The virtual laboratory, next-generation, signature and visual reports and the cu
 | Workflow | Delivered model and status |
 |---|---|
 | Identification and machine | Γ equivalent circuit, fitted test parameters, torque, slip and losses. Analytical and software validation. Machine-specific accuracy depends on input test data. |
+| Dynamic control | Rotor-oriented induction motor, current-model flux estimate, cascaded PI, speed and torque modes. Software benchmarks above. |
 | Envelope and inverter | V/f and field weakening, current and voltage constraints, losses and efficiency maps. SPWM and SVPWM expose individual switch states and the duration-weighted Clarke vector. Ideal single-period switching and averaged semiconductor losses have separate interpretations. |
 | Vehicle and pack | Prescribed speed integrates wheel work and pack demand. Forward mode solves achievable speed with force, SOC, power, DC voltage and friction braking constraints. Software and energy-balance checks. The forward controller uses ideal driver tracking and a quasi-static map. |
 | Thermal | Two-node motor heating uses interval losses, duration and cooling parameters. The optional forward pack model uses a lumped temperature and limits current in both directions. Its illustrative parameters require calibration. Optional forward motor feedback is partially validated below. |
@@ -256,6 +345,7 @@ New recordings store a SHA-256 digest of the radial-field CSV alongside the case
 5. **Final consolidation** added the Excel and PDF forward exporters, optional pack thermal feedback and field integrity checks. All run on the existing Python and Qt stack.
 6. **Engineering Intelligence** added motor thermal feedback, harmonic cage studies, slot geometry, mesh export and the electromagnetic designer.
 7. **Unified Studio** linked that designer to the Lab 3D renderer and added sectional picking, paired probes, electrical phase and 2D-derived extrusion.
+8. **Dynamic RFOC** added flux and mechanical dynamics, an encoder-based observer, sampled current and speed control, interactive tuning, signed energy diagnostics, held-vector PWM inspection and linked analytical 3D replay.
 
 ![Vehicle cutaway showing traction components](../images/lab3d/visual_cutaway.png)
 

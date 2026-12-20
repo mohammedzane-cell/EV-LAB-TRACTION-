@@ -5,6 +5,16 @@
 Mini-projet ME3 — ENP Alger, Machines électriques. Laboratoire virtuel d'une chaîne
 de traction de véhicule électrique à moteur asynchrone.
 
+## Dynamic induction motor and field-oriented control
+
+Open **3 · Rendement → Studio FOC** or **9 · Labo 3D → Studio FOC**. The first run applies a 12 N·m load pulse to the shared TD5 machine at a target of 1000 rpm. Select a control block to change the linked traces, click a plot to move the cursor, then inspect a held voltage command with **MLI**. Choose **Inversion** to follow negative DC power during braking. The **CSV** export includes experiment settings and sampled channels.
+
+![Dynamic braking during reversal, with the analytical rotor and signed winding currents](docs/images/foc_brake.png)
+
+The controller uses encoder speed and a current-model rotor flux estimate. Adjust the observer resistance ratio or disable temperature correction with a hot rotor to compare the estimate with the simulated flux. Automatic PI tuning, inertia, friction and the Γ leakage allocation are editable. The ideal averaged bridge assumes a reversible DC source. PWM inspection covers one switching period. The 3D colour bands represent analytical spatial fundamentals. Live FEMM, hardware and experimental validation remain separate.
+
+[Equations, assumptions and numerical results](docs/reports/EV_LAB_FINAL_ENGINEERING_REPORT.md#dynamic-induction-motor-and-rotor-field-orientation) · [Benchmark script](tools/foc_benchmark.py)
+
 ## Electromagnetic Studio · linked 2D and 3D
 
 Open **9 · Labo 3D → Machine FEM / 2D + 3D**. Choose **Section** and click a conductor or cage bar. The same part is selected on the FEM drawing. Try **Isométrie**, drag **Coupe** to remove stator pitches, then separate the assembly with **Éclaté**. The mechanical detail outside the active stack is illustrative.

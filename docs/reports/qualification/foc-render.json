@@ -1,0 +1,14 @@
+{
+  "platform": "xcb",
+  "checks": {
+    "same_machine": true,
+    "separate_clock": true,
+    "reversal": true,
+    "regeneration": true,
+    "mechanical_angle": true,
+    "moving_overlay": true,
+    "held_vector": true,
+    "hot_observer": true,
+    "cursor": true
+  }
+}
