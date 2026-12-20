@@ -5,13 +5,17 @@
 Mini-projet ME3 — ENP Alger, Machines électriques. Laboratoire virtuel d'une chaîne
 de traction de véhicule électrique à moteur asynchrone.
 
-## Electromagnetic Studio
+## Electromagnetic Studio · linked 2D and 3D
 
-Open **6 · Bobinage → Ouvrir l’animation FEM → Studio électromagnétique**. Select a slot to inspect both phase assignments. Pin the section, vary the gap, and compare the two designs. The **Entrefer FEM** mode replays numerical air-gap samples from the bundled recordings offline.
+Open **9 · Labo 3D → Machine FEM / 2D + 3D**. Choose **Section** and click a conductor or cage bar. The same part is selected on the FEM drawing. Try **Isométrie**, drag **Coupe** to remove stator pitches, then separate the assembly with **Éclaté**. The mechanical detail outside the active stack is illustrative.
 
-![Electromagnetic Studio with 72 stator slots](docs/images/studio_72.png)
+![Linked inspection of a 72-slot, eight-pole machine](docs/images/studio_cut.png)
 
-For experimental harmonic studies, enable the cage on Windows with FEMM and pyfemm. Set the bar dimensions and frequency range, then launch the sweep. Open the resulting **field.npz** for centroid probes or **sweep.json** for parameter identification. Live validation is pending. The [consolidated report](docs/reports/EV_LAB_FINAL_ENGINEERING_REPORT.md) includes qualification evidence and measurement conventions.
+To change the winding first, open **6 · Bobinage → Ouvrir l’animation FEM → Studio électromagnétique** and enable **Labo 3D**. Select a slot to inspect both phase assignments. Pin the section, vary the gap, and compare the two designs. The **Entrefer FEM** mode replays numerical air-gap samples from the bundled recordings offline.
+
+![Recorded mid-gap samples on the 36-slot machine](docs/images/studio_gap.png)
+
+For experimental harmonic studies, enable the cage on Windows with FEMM and pyfemm. Set the bar dimensions and frequency range, then launch the sweep. Open the resulting **field.npz** for centroid probes or **sweep.json** for parameter identification. With matching mesh metadata, switch between the front plane, 2D-derived extrusion and source geometry. **Instantané** varies electrical phase with the rotor locked. The supplied archives support only the mid-gap samples in 3D. Live validation is pending. The [consolidated report](docs/reports/EV_LAB_FINAL_ENGINEERING_REPORT.md) includes qualification evidence and measurement conventions.
 
 ## Scientific qualification
 
@@ -210,7 +214,7 @@ QtWebEngine and the other Qt web modules (about 200 MB).
 | Battery: current root, SOC, limits, energy balance (tab 4) | **verified** against `solve_ivp` (2e-4) and the per-step balance | `tests/test_battery.py` |
 | 3D playback (tab 9): angles, link powers, SOC, temperatures | **verified**: wheel angle = distance / r, link powers close the vehicle's own energy balance, GUI = core | `tests/test_scene3d.py`, `tests/test_gui_lab3d.py`; rendering and picking: `tests/test_gui_lab3d_render.py` (Xvfb) |
 | Battery cell and pack (168s1p NMC, 10 Ah, 3 mΩ), inverter components (1200 V / 50 A IGBT orders of magnitude) | **démo** | A34, A35, A36 |
-| 3D geometry (dimensions, bar count, layout) | **illustrative** | A37; Z, 2p, y, slot table, wheel radius, G come from the models |
+| 3D traction playback geometry (dimensions, bar count, layout) | **illustrative** | A37; Z, 2p, y, slot table, wheel radius, G come from the models |
 | Bench and load-point files `data/*_demo.csv` (TD5 Ex 1 + R1 = 0,5 Ω, p_mec = 60 W, 2,5 % noise) | **démo** | `docs/data_notes.md` |
 | Driving cycle `data/cycle_demo.csv` (synthetic urban, not WLTC) | **démo** | A25; official WLTC files not yet provided |
 | Vehicle (600 kg quadricycle, C_xS, C_rr, r) | **démo** | A22 |
@@ -461,8 +465,7 @@ montre », the core function that computes it, an **Exemple** and the course ref
 
 ## Tab 9 · Labo 3D (`core/scene3d.py`, `gui/scene3d_bridge.py`, `gui/tab_lab3d.py`, `gui/qml/lab3d.qml`)
 
-Two interactive 3D scenes in Qt Quick 3D (part of PySide6: no new dependency), built when the tab is first
-shown:
+The electromagnetic inspector above shares the Qt Quick 3D renderer with two traction playback scenes. Opening the inspector pauses playback. The descriptions below apply to the playback scenes.
 
 - **Moteur asynchrone**: carter with fins, end shields, terminal box, stator laminations (Z teeth), the three
   phase windings (coil sides in two layers and end turns, coloured A/B/C as in tab 6), the air gap (drawn
@@ -481,8 +484,7 @@ move along the DC, AC, shaft and wheel links in the direction of the power (cyan
 regeneration), the SOC column follows the battery, and the panel lists t, v, n, T and the power of every
 link. Colour mode « Températures (2 nœuds) » paints the winding with the winding-node temperature and the
 laminations and housing with the iron/frame-node temperature of tab 5: one value per node, never a field;
-the rotor has no node. No electromagnetic field is drawn in 3D (the rotating field is tab 6's 2-D animation;
-FEMM stays 2-D).
+the rotor has no node. Numerical field overlays belong to the separate FEM inspection mode. FEMM remains planar.
 
 Mouse: drag to orbit, wheel to zoom, right button to pan; presets 3/4, Face, Côté, Dessus. On a platform
 without a 3D API (Qt's « offscreen », remote sessions with software rendering) the tab says so and keeps its

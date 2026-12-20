@@ -1,0 +1,36 @@
+........................................................................ [  8%]
+........................................................................ [ 17%]
+..............................ss........................................ [ 25%]
+........................s.............ssss.............................. [ 34%]
+..........................................................s............. [ 42%]
+........................................................................ [ 51%]
+........................................................................ [ 60%]
+........................................................................ [ 68%]
+........................................................................ [ 77%]
+........................................................................ [ 85%]
+..................................................s..................... [ 94%]
+................................................                         [100%]
+=============================== warnings summary ===============================
+tests/test_studio.py::test_mesh_line_preserves_jump_and_fit_view
+tests/test_studio.py::test_mesh_line_preserves_jump_and_fit_view
+tests/test_studio.py::test_mesh_line_preserves_jump_and_fit_view
+tests/test_studio.py::test_mesh_line_preserves_jump_and_fit_view
+tests/test_studio.py::test_mesh_line_preserves_jump_and_fit_view
+tests/test_studio.py::test_mesh_line_preserves_jump_and_fit_view
+tests/test_studio.py::test_mesh_line_preserves_jump_and_fit_view
+tests/test_studio.py::test_mesh_line_preserves_jump_and_fit_view
+  /workspace/evlab-env/lib/python3.12/site-packages/matplotlib/backends/backend_qt.py:726: DeprecationWarning: Enum value 'Qt::ApplicationAttribute.AA_UseHighDpiPixmaps' is marked as deprecated, please check the documentation for more information.
+    use_high_dpi_pixmaps = app.testAttribute(QtCore.Qt.AA_UseHighDpiPixmaps)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+SKIPPED [1] tests/test_cycles.py:63: data/wltc_class3.csv not provided yet
+SKIPPED [1] tests/test_cycles.py:71: data/wltc_class1.csv not provided yet
+SKIPPED [1] tests/test_femm_model.py:52: could not import 'femm': No module named 'femm'
+SKIPPED [1] tests/test_femm_model.py:248: FEMM indisponible : pyfemm n'est pas installé
+SKIPPED [1] tests/test_femm_model.py:258: FEMM indisponible : pyfemm n'est pas installé
+SKIPPED [1] tests/test_femm_model.py:266: FEMM indisponible : pyfemm n'est pas installé
+SKIPPED [1] tests/test_femm_model.py:279: FEMM indisponible : pyfemm n'est pas installé
+SKIPPED [1] tests/test_gui_fem.py:141: FEMM indisponible : pyfemm n'est pas installé
+SKIPPED [1] tests/test_vehicle.py:113: data/wltc_class1.csv not provided yet
+831 passed, 9 skipped, 8 warnings in 1067.65s (0:17:47)

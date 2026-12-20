@@ -1,0 +1,35 @@
+{
+  "platform": "xcb",
+  "checks": {
+    "tree_to_scene": true,
+    "explode": true,
+    "layer": true,
+    "bar": true,
+    "archive_probe": true,
+    "mesh_probe": true,
+    "palette": true,
+    "phase": true,
+    "extruded_wire": true
+  },
+  "eco": {
+    "triangles": 38824,
+    "median_build_ms": 32.772
+  },
+  "normal": {
+    "triangles": 134860,
+    "median_build_ms": 58.327
+  },
+  "recorded_probe": "θ 90.250°    ·    r 64.750 mm    ·    Bᵣ +0.0132873 T",
+  "analytic_palette": [
+    [
+      50,
+      100,
+      142
+    ],
+    [
+      50,
+      99,
+      141
+    ]
+  ]
+}

@@ -1,11 +1,70 @@
 # EV-LAB Traction
 ## Consolidated engineering and qualification report
 
-The release candidate follows one identified induction motor from its equivalent circuit to the road. The dashboard exposes the motor curve. The vehicle workspace offers both cycle sizing and achievable-speed simulation. This milestone adds temperature-limited pack current, forward experiment exports and integrity verification for new FEM field recordings.
+The release candidate follows one identified induction motor from its equivalent circuit to the road. The dashboard exposes the motor curve. The vehicle workspace offers both cycle sizing and achievable-speed simulation. The current milestone connects electromagnetic design, recorded field inspection and Lab 3D while retaining the traction workflows.
 
 ![Session dashboard with a completed vehicle experiment](../images/visual_dashboard.png)
 
-### Electromagnetic Studio
+### Unified 3D electromagnetic inspection
+
+[Development branch](https://github.com/mohammedzane-cell/EV-LAB-TRACTION-/tree/feature/ev-lab-visual-excellence) · [starting point d045347](https://github.com/mohammedzane-cell/EV-LAB-TRACTION-/commit/d045347c8c47b0560ac0e83c37090922ef9f28e5) · [tested implementation 0955d2e](https://github.com/mohammedzane-cell/EV-LAB-TRACTION-/commit/0955d2eefbdc378689640ffb5b04ab2c1ac00594)
+
+**Before.** The designer shared slot vertices with FEMM. The motor in traction playback used typical dimensions, an enlarged gap and its own bar-count rule. There was no link between an element in a recorded solution and the motor display.
+
+![Before, the 72-slot designer at d045347](../images/studio_72.png)
+
+**After.** Open Labo 3D → Machine FEM / 2D + 3D, or open Studio from the winding tab and enable Labo 3D. Edit dimensions, choose a material and enable the cage for the linear harmonic case. Switch to Section, select one layer or a bar, and verify the highlighted region, coordinates and phase signs. Use Isométrie to remove stator pitches or separate the assembly. The inspector pauses traction playback when launched from Lab 3D. The electrical cycle advances recorded frames or locked-rotor phase. It never commands mechanical speed.
+
+![After, 72 slots and eight poles with 44 bars, 75-degree opening and phase colours](../images/studio_cut.png)
+
+![Orthographic section after clicking the first aluminium bar in the 3D view](../images/studio_section.png)
+
+![Full axial separation, with copper colour selected](../images/studio_exploded.png)
+
+**Geometry and design decisions.** Commit 16f83a4 adds the geometry adapter and phasor sampling. Commit 0955d2e connects the existing Qt Quick 3D bridge, QML scene, Studio, probes and qualification tooling. No additional dependency, external asset or licensing change. The traction animation remains available with its original illustrative anatomy and thermal interpretation.
+
+- The source is the FEM case and optional cage. Slot i has mechanical angle 2πi/Z. The top side returns to the bottom of slot (i+y) modulo Z with reversed sign. Keys top_i, bottom_i and bar_i are zero-based. The interface numbers components from one. The winding table supplies both phases and signs.
+- FEMM and the plot use millimetres. The solid builder converts once to metres for the existing scene contract. The bridge converts back to display millimetres. The shaft axis is z with active faces at ±L/2. The planar mesh retains its original x and y. Slot corners and circular bar centres come directly from the solver builder. Rotor radius is bore radius minus gap. Circular faces are polygonal approximations.
+- A repeated triangulated tooth pitch, closed layer prisms and a perforated rotor replace the illustrative machine in this inspection mode. The stator cut removes whole pitches up to half the circumference. The front section hides external mechanics. The sliders are visual inspection aids. They do not edit a solved machine.
+- Shaft stubs, bearings, cooling fins, housing, lamination marks, bar connections and coil returns are illustrative. The central rotor remains iron in the solver. The coil paths show connectivity, without manufacturing clearance checks. Neither the stack display nor the end rings imply an axial solution or computed ring losses.
+
+**Two kinds of field evidence.** The installed wheel supplies the original FEMM 4.2 demonstration archive m19_18A_10sp_y7_12im. Frame one is a directly solved magnetostatic snapshot. A mouse pick near 90° selected θ = 90.250°, r = 64.750 mm, radial flux density +0.0132873 T. The coloured band consists of widened sample glyphs centred at the mid-gap radius. No volume or off-circle values are inferred from this recording.
+
+![Recorded radial samples, linked section, curve and 3D probe](../images/studio_gap.png)
+
+Harmonic field.npz files supply the original triangles and unsmoothed complex centroid samples. The geometry is taken from the embedded settings, independently of editor controls. The inspector checks supported winding, cage, linear material and outer radius. Missing or incompatible geometry leaves 2D analysis available. This compatibility check does not authenticate the model hash. Verify the original model with the qualification command below.
+
+Plan and extrusion share the 2D colour scale, units, range and triangle ownership. In Instantané the displayed value is Re(X exp(jθ)), with X a peak phasor and θ electrical angle. A 180° advance reverses the sign. Undefined phase is marked separately. Plan displays a small depth offset to avoid coplanar rendering artefacts. Extrusion repeats values on the end faces and joins boundary edges over L. It assumes invariance along z. The wire overlay shows the front triangulation. Probes use x and y on the original mesh. No flux trajectories are reconstructed because nodal vector potential is absent.
+
+![Rendering fixture only, analytic disk at 225 electrical degrees. This is not a FEMM solution.](../images/studio_analytic.png)
+
+The analytic test disk has 3,900 triangles with Bx = (x + jy)/100 T at centroids for coordinates in mm. It tests data transfer, colour, phase and probe mapping only. At 45° the projected framebuffer RGB was (50,100,142) against the analytical palette reference (50,99,141). The difference includes finite triangle sampling and pixel quantization. The 225° array passed the sign-reversal check.
+
+**Qualification.** **831 passed, nine skipped, zero failures** in 1,067.65 seconds on Linux. All 840 collected cases ran in one pytest invocation. The baseline recorded 827 passes and nine skips. Four additional cases passed, covering the two winding layouts, element ownership and phase, and linked GUI inspection. Six skips require pyfemm and three require the official WLTC class 1 or 3 inputs. Eight warnings concern a deprecated Qt display flag in Matplotlib. [Pytest results and skip reasons](qualification/uni-pytest.txt) · [JUnit results](qualification/uni-pytest.xml).
+
+| Capability | Status and evidence |
+|---|---|
+| Solver-aligned 36/4 and 72/8 inspection | Implemented and validated in software. Layer corners, phase roles, copper volume, bar centres, stack length, rotor volume closure and section fraction tested. |
+| Component picking, projection and recorded radial probing | Implemented and validated on Linux xcb with Mesa OpenGL. [Nine Studio checks](qualification/uni-render.json) and [ten playback checks](qualification/uni-lab.json) passed. |
+| Harmonic plane, mesh and extrusion | Partially validated with analytical fixtures. Native element export and operating interpretation remain experimental. |
+| Low-detail geometry and graceful fallback | Implemented and tested on Linux. Native Windows and integrated Intel graphics qualification blocked pending hardware. |
+| Live FEMM, external measurements | Blocked here. No fresh native solve or experimental comparison. Flux-line and axial field solutions are outside the available data. |
+
+[Installed wheel smoke checks](qualification/uni-smoke.txt) passed 12/12 from a clean target outside the checkout. Wheel SHA-256 was `f3b71e015bce6897c2e32ff5e1aa24454f4cd61ac27be1034b023de408d5c9bf`. The five new captures above come from this installation.
+
+**Performance.** Five uncached 72/8 builds per setting with 44 bars and a 15-pitch opening gave median Python mesh construction times of 32.772 ms for 38,824 triangles in Éco and 58.327 ms for 134,860 triangles in Normal. These are host observations during regression, excluding the GPU and event loop. The six-entry cache retains reusable solids. Electrical phase updates reuse the topology and update the colour data in a batched overlay. Above 100,000 elements the inspector reduces mechanical detail while retaining all field faces. Large imports and topology construction still run synchronously. Production-mesh latency, memory and target-device frame rate remain unqualified.
+
+**Reproduce.** With dependencies and a display available, run these commands from the checkout. For a wheel check use a separate environment with the wheel installed, with no source path override. On Linux under Xvfb prefix the graphics commands with `xvfb-run -a env QT_QPA_PLATFORM=xcb QSG_RHI_BACKEND=opengl`. On Windows use native Qt graphics. The last command requires FEMM 4.2, pyfemm and a fresh study directory.
+
+```text
+python -m pytest -ra
+python -m evlab --smoke check-output
+python tools/studio_render_check.py --out studio-frames
+python tools/lab3d_render_check.py --out playback-frames
+python tools/qualify_cage.py --solve study3
+```
+
+### Electromagnetic Studio at the previous milestone
 
 The branch advanced from 0576bcf through 78fb8e9 (geometry and field data) to implementation **9a863c6e822b7935c581234ecf0919de03d9421c** (studio, controls and tests). The documentation commit that follows contains this report and release evidence.
 
@@ -19,14 +78,12 @@ The branch advanced from 0576bcf through 78fb8e9 (geometry and field data) to im
 | Native element viewport | Flat triangle values, real B arrows, four phasor views, point and line sampling | Validated with analytical fixtures, external validation pending |
 | Comparative research | Synchronized design sections, shared scale and signed field differences. Existing CLI handles gap refinement | Partially implemented. Fitted-parameter sensitivity remains a separate study |
 | Guided education | Predict the direction of the gap effect and test it against Carter’s approximation | Partially implemented. No new Academy lesson record |
-| Lab 3D | The existing motor anatomy uses its own illustrative dimensions and rotor-bar rules | Individual FEM-to-3D selection and field extrusion not implemented |
+| Lab 3D | The existing motor anatomy uses its own illustrative dimensions and rotor-bar rules | Addressed by the linked inspector above at 0955d2e |
 | Native graphics and solver | Linux Qt and Mesa checks plus Windows procedure | Windows, Intel hardware and live FEMM externally blocked |
 
 ![Earlier FEM dialog with magnitude frame and air-gap plot](../images/06b_fem.png)
 
-![New design view, 72 slots, eight poles and 44 illustrative bar domains](../images/studio_72.png)
-
-**Design workflow.** Open Bobinage, choose either winding, then open the FEM dialog and Studio électromagnétique. The dialog supplies phase peak current, turns and material. The 72-slot default reduces slot width from 6 to 4 mm to maintain tooth clearance. The section and FEMM builder share opening, lip, body and layer split vertices. Circular bar centers come from Cage.centres. Select a winding region or bar on the section or through the tree. Two consecutive clicks measure Euclidean distance in mm. The drawing shows engineering regions. Small arcs and outlines use display approximations. The existing 3D motor remains illustrative.
+**Design workflow.** Open Bobinage, choose either winding, then open the FEM dialog and Studio électromagnétique. The dialog supplies phase peak current, turns and material. The 72-slot default reduces slot width from 6 to 4 mm to maintain tooth clearance. The section and FEMM builder share opening, lip, body and layer split vertices. Circular bar centers come from Cage.centres. Select a winding region or bar on the section or through the tree. Two consecutive clicks measure Euclidean distance in mm. The drawing shows engineering regions. Small arcs and outlines use display approximations. The traction playback motor remains illustrative.
 
 **Investigation.** Pin the initial section A. Predict the direction of the fundamental change as the gap grows. Change only the gap, then compare the Carter estimates with fixed ampere-turns. The analytical estimate uses the actual winding phasors, slot pitch and opening. Zoom either section to compare the tooth clearance. Applying the candidate updates the static FEM case in the dialog. The study pitch is local to FEM, with no automatic change to the traction circuit. A harmonic cage configuration uses linear iron and its own execution path.
 
@@ -101,7 +158,7 @@ The virtual laboratory, next-generation, signature and visual reports and the cu
 | Thermal | Two-node motor heating uses interval losses, duration and cooling parameters. The optional forward pack model uses a lumped temperature and limits current in both directions. Its illustrative parameters require calibration. Optional forward motor feedback is partially validated below. |
 | Windings and FEM | Three-phase integral-slot double-layer winding, pitch factors, slot table, sampled MMF and spatial harmonics. FEMM uses editable stator dimensions, smooth rotor, imposed phase currents, linear iron or M-19 steel. Recorded and analytical radial fields are comparable on the same angular grid. Live solver qualification is externally blocked here. |
 | Research | Parameter sweeps, deterministic optimization and Pareto comparisons operate on engineering calculations. Record assumptions, input ranges and seeds when comparing designs. |
-| Education and 3D | Discovery stations, slip prediction, regeneration experiments, course examples, interactive motor section and cutaway vehicle. Playback uses the shared speed, shaft, power and constraint trajectory. The geometry is illustrative. |
+| Education and 3D | Discovery stations, slip prediction, regeneration experiments, course examples, interactive motor section and cutaway vehicle. Playback uses the shared speed, shaft, power and constraint trajectory. Playback geometry is illustrative. The separate FEM inspector uses the active case. |
 | Reporting | Session PDF and workbook describe the prescribed-cycle study. Forward PDF summarizes the selected constrained run. Forward Excel and CSV contain matching SI interval channels, boundary speeds, SOC, powers, flags and optional pack temperatures. |
 
 ### Model interfaces and scientific interpretation
@@ -197,6 +254,8 @@ New recordings store a SHA-256 digest of the radial-field CSV alongside the case
 3. **Signature Experience** added achieved-speed dynamics, operating-limit inspection, interval CSV and synchronized Living Vehicle playback.
 4. **Visual Excellence** added original vehicle geometry, studio lighting, assembly animation, dashboard motor inspection, visitor discovery and a synchronized PWM instrument.
 5. **Final consolidation** added the Excel and PDF forward exporters, optional pack thermal feedback and field integrity checks. All run on the existing Python and Qt stack.
+6. **Engineering Intelligence** added motor thermal feedback, harmonic cage studies, slot geometry, mesh export and the electromagnetic designer.
+7. **Unified Studio** linked that designer to the Lab 3D renderer and added sectional picking, paired probes, electrical phase and 2D-derived extrusion.
 
 ![Vehicle cutaway showing traction components](../images/lab3d/visual_cutaway.png)
 
