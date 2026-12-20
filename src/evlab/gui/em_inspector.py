@@ -161,6 +161,9 @@ class Inspector(QWidget):
         else:
             self.refresh()
 
+    def parts(self, *key):
+        return machine(*key)
+
     def refresh(self):
         if not self.data or not self.available:
             return
@@ -182,7 +185,7 @@ class Inspector(QWidget):
         detail = self.quality.currentIndex() != 0 and not dense
         key = case, rotor, cut, detail
         if self.key != key:
-            parts = machine(*key)
+            parts = self.parts(*key)
             radius = math.hypot(g.r_outer*1.14, self.half+.32*g.r_outer)
             self.bridge.set_parts("studio", parts, {}, (0., 0., 0.), radius*.0012)
             self.key = key

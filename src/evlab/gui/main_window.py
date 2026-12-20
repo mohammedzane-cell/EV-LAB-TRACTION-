@@ -245,6 +245,8 @@ class MainWindow(QMainWindow):
             veh_tab.forward_inspect_requested.connect(lab.inspect_forward)
             th_tab.thermal_done.connect(lambda r: lab.on_thermal(r, th_tab.cycle[0] if th_tab.cycle else None))
             win_tab.winding_changed.connect(lab.on_winding)
+            lab.foc_button.show()
+            lab.foc_button.clicked.connect(lambda: eff_tab.open_foc(show_motor=True, winding=lab.winding))
             lab.thermal_request = th_tab.compute
             if win_tab.winding is not None:
                 lab.on_winding(win_tab.winding)

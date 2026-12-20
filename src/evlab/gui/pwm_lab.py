@@ -20,6 +20,7 @@ class PwmLab(QDialog):
     def __init__(self, params, phase_rms, parent=None):
         super().__init__(parent)
         self.params = params
+        self.held = None
         self.setWindowTitle("Laboratoire MLI · Onduleur triphasé")
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         self.resize(960, 670)
@@ -76,6 +77,21 @@ class PwmLab(QDialog):
         self.modulation.currentIndexChanged.connect(self.refresh)
         self.refresh()
 
+    def follow(self, result, index):
+        """Inspect the exact voltage command, without rounding to editor precision."""
+        from math import atan2, degrees, hypot, sqrt
+        d = result.data
+        x, y = d["v_alpha_V"][index], d["v_beta_V"][index]
+        self.held = result, index
+        for widget in (self.modulation, self.bus, self.frequency, self.voltage, self.angle):
+            widget.setEnabled(False)
+        for widget, value in ((self.voltage, hypot(x, y)/sqrt(2)), (self.angle, degrees(atan2(y, x)))):
+            widget.blockSignals(True)
+            widget.setValue(value)
+            widget.blockSignals(False)
+        self.setWindowTitle(f"FOC   /   MLI idéale à {1000*d['t_s'][index]:.2f} ms")
+        self.refresh()
+
     def refresh(self):
         params = replace(self.params, v_dc=self.bus.value(), f_sw=self.frequency.value() * 1000,
                          modulation=self.modulation.currentData())
@@ -85,11 +101,12 @@ class PwmLab(QDialog):
         self.wave = None
         self.step.setEnabled(False)
         self.readout.clear()
-        if self.voltage.value() > inverter.max_phase_voltage(params):
+        if self.held is None and self.voltage.value() > inverter.max_phase_voltage(params):
             self.summary.setText(f"Référence hors plage linéaire. Maximum à ce bus et dans ce mode : "
                                  f"{fr(inverter.max_phase_voltage(params))} V efficaces par phase.")
             return
-        wave = inverter.switching_period(params, self.voltage.value(), radians(self.angle.value()))
+        wave = (self.held[0].pwm(self.held[1]) if self.held else
+                inverter.switching_period(params, self.voltage.value(), radians(self.angle.value())))
         self.wave = wave
         self.step.setEnabled(True)
         self.step.setRange(0, len(wave.upper_gates) - 1)

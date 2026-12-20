@@ -158,6 +158,9 @@ class EfficiencyTab(QWidget):
         self.btn_pwm = QPushButton("Explorer la commutation MLI")
         self.btn_pwm.clicked.connect(self._open_pwm)
         lv.addWidget(self.btn_pwm)
+        self.btn_foc = QPushButton("Studio FOC · moteur dynamique")
+        self.btn_foc.clicked.connect(self.open_foc)
+        lv.addWidget(self.btn_foc)
         lv.addStretch(1)
         root.addWidget(scroll_panel(left))
 
@@ -180,6 +183,16 @@ class EfficiencyTab(QWidget):
         root.addWidget(map_card, 1)
 
         self.on_motor_changed(recompute=False)
+
+    def open_foc(self, *, show_motor=False, winding=None):
+        from evlab.gui.foc_studio import FocStudio
+        bridge = replace(inverter.demo_inverter(self.spin_vdc.value(), self.spin_fsw.value()*1000),
+                         modulation=self.combo_modulation.currentData())
+        self.foc = FocStudio(self.session, bridge, self.drive_settings().i_max, self.window(), winding)
+        self.foc.show()
+        self.foc.show_motor.setChecked(show_motor)
+        self.foc.start()
+        return self.foc
 
     def _open_pwm(self) -> None:
         from evlab.gui.pwm_lab import PwmLab
