@@ -1,9 +1,100 @@
-# EV-LAB Traction
+# EV-LAB TRACTION
 ## Consolidated engineering and qualification report
 
-The release candidate follows one identified induction motor from its equivalent circuit to the road. The dashboard exposes the motor curve. The vehicle workspace offers both cycle sizing and achievable-speed simulation. The current milestone adds dynamic rotor field orientation, controlled torque and speed, an encoder-based observer and linked Lab 3D replay.
+### Professional Signature Edition
 
-![Session dashboard with a completed vehicle experiment](../images/visual_dashboard.png)
+**Electric Machines & Electric Mobility Research Studio**
+
+ME3 · École Nationale Polytechnique, Alger
+
+The session dashboard now leads directly to three instruments for drive control, inverter switching and electromagnetic design. A student can step to a load change, examine the same sample in two coordinate frames and inspect its voltage command. A researcher can follow one air-gap sample through a recorded electrical period. The session keeps the source machine distinct from each local experiment.
+
+![Before · 87c674a, original session overview at 1366 × 768](../images/professional_before.png)
+
+![After · installed application at 1366 × 768 with direct routes to the studios](../images/professional_home.png)
+
+**Release boundary.** The [development branch](https://github.com/mohammedzane-cell/EV-LAB-TRACTION-/tree/feature/ev-lab-visual-excellence) advances from [87c674a](https://github.com/mohammedzane-cell/EV-LAB-TRACTION-/commit/87c674a51c49c28da2bebf005b18f26e4cf9b846). The [qualified application](https://github.com/mohammedzane-cell/EV-LAB-TRACTION-/commit/e148d67c0c871c1be92a3524ae4af02d5c4a7aca) is e148d67. The following sections retain earlier results under their own milestones. Current software evidence covers Linux, including Mesa rendering.
+
+### From identification to a controlled load step
+
+**Design review.** The nine numbered workspaces already supported the engineering chain. Reaching FOC, PWM or the FEM designer required knowing which secondary window to open. The new scrollable sidebar groups those investigations by discipline. Ctrl+K finds commands with or without French accents. Ctrl+0 returns to the dashboard, Ctrl+1 through Ctrl+9 preserve the original page order, and F1 keeps the course links. The rail contracts below 1320 logical pixels. F11 releases the screen for inspection.
+
+**Session architecture.** The outer Qt stack holds the dashboard, the original pages and three studios created on first use. Embedded and standalone views use the same instrument classes. The sidebar retains settings, last results and cursor position in memory. Navigation pauses playback. A changed source raises a warning and reloading requires confirmation. Export before reloading or closing. Contextual dialogs still open separate experiments. The vehicle page marks an earlier prescribed run when its inputs differ and protects a gear edit made during computation.
+
+![Light theme · load event with linked speed, torque and current traces](../images/professional_light.png)
+
+**Reproduce the investigation.** Load the demonstration in Identification and choose Identifier. Check the envelope and efficiency map, then use Ctrl+Shift+F. Choose Charge in Événements. Compare the torque demand with q current and actual speed. Select a block to change its four channels or isolate a single plot. Try Inversion and select Retour DC. Event navigation moves to the first qualifying sample, including limits and thermal reduction when present. Negative DC power describes the ideal source in this experiment. Battery acceptance belongs to the vehicle simulation.
+
+**Inspect and export.** Standard pyqtgraph plots support double-click or Ctrl+Enter for individual inspection. Hide named traces temporarily, reset the axes and exit with Escape. Affichage can enlarge axis text. The FOC CSV records the last completed trajectory. Ctrl+Shift+P opens a separate switching experiment. Use MLI within FOC to inspect the held command. Session PDF and Excel, forward-drive exports and the FOC CSV have different scopes.
+
+### Reading current and flux at one instant
+
+![FOC · the estimated frame and the stationary frame share one sample with the analytical machine](../images/professional_vectors.png)
+
+The paired vector instrument calls the existing Clarke transform on the three phase currents. At sample $k$ the plant gives rotor flux magnitude and electrical angle. The observer gives the controller axis $\hat\theta$ including its low-flux hold. Both vectors rotate by the same angle. With $p$ pole pairs,
+
+$$
+\psi_r = |\psi_r| e^{j\theta_r}, \qquad
+i_d + j i_q = i_s e^{-j\hat\theta}, \qquad
+\psi_d + j\psi_q = \psi_r e^{-j\hat\theta}.
+$$
+
+$$
+T_e = \tfrac32 p\,(L_m/L_r)\,(\psi_d i_q-\psi_q i_d).
+$$
+
+A nonzero $\psi_q$ can reveal observer misalignment. The observer axis and mechanical shaft angle are separate quantities. The dashed circle indicates the instantaneous peak current limit. Current in A and flux in Wb have independent scales fixed across the record. Comparing arrow lengths across units has no physical meaning. The numerical readout provides an alternative to colour. No smoothing or new integration occurs during inspection.
+
+**Consistency check.** At indices 0, 3500 and 8200 the rotated currents agree with the stored d and q channels and rotation preserves the modeled flux magnitude. At index 8300 the installed application also reproduced the recorded torque within $10^{-10}$ N·m. This checks reference-frame consistency. The 3D bands represent analytical fundamentals driven by sampled signals. The observer benchmark and thermal assumptions appear in the dynamic model section.
+
+**Scientific boundary.** The Python numerical core and I/O models are unchanged from 87c674a. The FOC plant, switching reconstruction, FEM studies and drive-cycle solver retain separate assumptions and clocks. Selecting a geometry or viewing a field cannot silently replace the identified circuit.
+
+### Following the air-gap probe
+
+![Studio FEMM · recorded circular samples, analytical reference and linked 3D location](../images/professional_gap.png)
+
+**Ctrl+Shift+M** opens the design studio. Choose Entrefer FEM and select Point 120. Change Image while following the marker in the section, curve and optional 3D view. Point is one-based. A click selects the nearest angular sample on the circle. The label identifies recorded or in-session data, frames derived by symmetry and missing solve provenance. The orange Carter curve is analytical. Only the sampled ring carries numerical field values in this view.
+
+Pin A and select B to read the local difference $B_{r,B}-B_{r,A}$ in tesla and the spatial RMS across the circle. The comparison requires matching frame counts, sample counts, pole counts and angular coordinates within $10^{-10}$ rad at the selected frame. It compares equal phase indices on the prescribed electrical grid. If radii differ, each sample lies at its own design’s mid-gap. No adjustment aligns different geometries. A separate archived probe check read +0.0132873 T at 90.250° and radius 64.750 mm.
+
+**Solver recovery.** The asynchronous static FEMM job previously returned two values to a handler expecting three. The job now reports the result, archive location and any save warning together. Tests injected a known recording at the solver boundary, exercised successful and denied cache writes and verified continued access to the result. This tests delivery and recovery. A live solve still needs FEMM and pyfemm.
+
+**Lab 3D.** Keyboard selection identifies a motor or vehicle part. Group isolation preserves individual visibility choices. Orthographic projection helps compare alignment without perspective. The scene uses the existing procedural geometry and quality controls. Non-3D inspection remains available. The mechanical housing, vehicle body and end turns are illustrative. A planar field extrusion cannot resolve axial end effects.
+
+### Release qualification and limits
+
+**Regression ledger.** Each row describes its own execution or comparison. Test identity uses the JUnit class and case name.
+
+| Evidence | Passed | Skipped | Failed |
+|---|---:|---:|---:|
+| Published baseline at 87c674a | 846 | 9 | 0 |
+| One full run at d336774, 749.60 s | 844 | 9 | 6 |
+| Targeted recheck at e148d67, 47.26 s | 15 | 0 | 0 |
+| Latest result per unique case | 850 | 9 | 0 |
+
+Three failures exposed course buttons indexed by the new visual order. The other three concerned the Help menu, platform label and desktop title. Restoring those contracts fixed all six. The recheck covered them and nine related cases. The final row replaces only rechecked outcomes. No second full run was performed. Six skips require pyfemm or FEMM and three require official class 1 or 3 WLTC data. Matplotlib emitted 16 Qt deprecation warnings in the full run and eight in the recheck.
+
+All 855 prior case outcomes match after correction. Four new cases cover linked views, stale inputs, keyboard access, recording probes and result delivery. No historical tests changed. An inventory of the nine original tabs retained all 233 named entries including aliases, with 18 tooltip extensions and four additions. Seven course links and all nine menu commands remain. Affichage gained three actions. This inventory checks exposed properties and does not cover every dialog permutation.
+
+[Full log](qualification/professional-suite.txt) · [Full JUnit](qualification/professional-suite.xml) · [Recheck](qualification/professional-recheck.txt) · [Recheck JUnit](qualification/professional-recheck.xml) · [Comparison and wheel digest](qualification/professional-summary.json)
+
+**Installed package.** Python 3.12.14, PySide6 6.12.0, NumPy 2.4.6 and pyqtgraph 0.14.0 on Linux. The wheel was installed outside the checkout. All 78 Python, QML and stylesheet files matched the source by digest. Dependency checks passed. The [12 startup checks](qualification/professional-smoke.txt) exercised demo data, two archives, an envelope, a cycle, multiprocessing optimization, 201 course calculations, PDF and workbook exports.
+
+**Graphics.** Xvfb with Qt xcb and Mesa OpenGL passed [10 desktop checks](qualification/professional-ui.json), [three checks at 150%](qualification/professional-scaled.json), [nine control checks](qualification/professional-foc.json) and [nine electromagnetic checks](qualification/professional-em.json). Eight standard and five scaled layouts had no reported geometry issues. The captures include 1100 × 650, 1366 × 768 and 1920 × 1080 at standard scale, with the two smaller sizes also exercised at 150%. Visual inspection covered both themes. The original overview used Qt offscreen. The new images come from the installed application.
+
+### Performance and release status
+
+![Lab 3D · battery selected by part name through the transparent vehicle](../images/professional_vehicle.png)
+
+The standard check measured **1.309 s** from window construction through the first event processing after imports. The median of five warm dashboard-to-FOC round trips was **131.44 ms**. Process peak resident memory reached **769,148 KiB** including 3D views and captures. The shorter 150% pass recorded 1.358 s, 149.39 ms and 427,220 KiB respectively. Its smaller workload precludes a scaling comparison. The electromagnetic mesh took a median 37.955 ms for 38,824 triangles in Eco and 66.997 ms for 134,860 triangles in Normal. These are build times. Frame rate and Intel performance remain unmeasured.
+
+- **Implemented and validated in the test environment.** Direct studio access, source warnings, linked vector and event inspection, archive probes, keyboard selection, projection changes, visibility restoration and installed-wheel checks. Earlier scientific qualifications below remain scoped to their stated models and references.
+- **Partially validated.** Layout, navigation, focus and accessibility were sampled on Linux. Native assistive technology and all driver and display combinations remain untested.
+- **Experimental.** Thermal proxies, harmonic cage identification and 2D-derived extrusion retain the limitations documented below.
+- **Incomplete.** The French interface remains primary. Some plotting actions and scientific decimal points follow upstream conventions. Full English localization, persistent studio project files and a global text-size selector are outside this build.
+- **Externally blocked.** Native Windows and Intel GPU checks, live FEMM qualification, missing official cycles and experimental motor or vehicle measurements require external resources.
+
+Run the installation procedure below, then use **python -m evlab --smoke build/smoke** and **python tools/signature_check.py --out build/inspection** on a graphics desktop. Record the driver, scaling and renderer on Windows before distribution. This edition adds original Qt drawings and application captures. It introduces no new dependency, external asset or licensing obligation.
 
 ### Dynamic induction motor and rotor field orientation
 
@@ -77,7 +168,7 @@ Require no voltage or current command outside its circle, actual nominal current
 
 The fixed-speed bench uses one second of 50 Hz excitation, 50 µs midpoint steps and a sinusoidal stator integration constant to avoid a DC offset with zero stator resistance. The initial rotor flux is zero. Since the ideal stator places the applied voltage directly on the magnetising branch, removing the iron shunt does not change the TD5 torque. No equivalence of total current or loss is claimed. A nominal 16,001-sample simulation took 0.460 s on this Linux host, and the refined run took 0.627 s. These single measurements exclude rendering and file output. They do not establish real-time performance.
 
-**Qualification status.** **846 passed, nine skipped, zero failures** in 1,008.81 s. The single full pytest run covered all 840 cases from 8dd9083 and 15 additional cases. Six skips require pyfemm and three require the official WLTC class 1 or class 3 inputs. [Run log](qualification/foc-suite.txt) · [JUnit results](qualification/foc-suite.xml).
+**Qualification at the dynamic FOC milestone.** **846 passed, nine skipped, zero failures** in 1,008.81 s. The single full pytest run covered all 840 cases from 8dd9083 and 15 additional cases. Six skips require pyfemm and three require the official WLTC class 1 or class 3 inputs. [Run log](qualification/foc-suite.txt) · [JUnit results](qualification/foc-suite.xml).
 
 - Implemented and validated in software for the cases above — dynamic plant, encoder-based observer, cascaded PI loops, thermal current command reduction, sampled overcurrent trip, five operating scenarios and linked numerical export.
 - Implemented and partially validated — manual tuning for arbitrary session motors, optional temperature correction, voltage reserve heuristic, analytical spatial display and switching inspection. Gain margins, protection response and motor-specific temperatures need independent validation.
@@ -231,7 +322,7 @@ The virtual laboratory, next-generation, signature and visual reports and the cu
 | Pack feedback and regeneration | Implemented | Current limits, SOC, heat and braking checks |
 | Cell balancing and CC-CV | Missing | Require cell-resolved charge and energy accounting |
 | V/f, ideal PWM and inverter losses | Implemented | Analytical switching and map tests |
-| Dynamic dq and FOC | Missing at 7e46f4a | Implemented in the current milestone above |
+| Dynamic dq and FOC | Missing at 7e46f4a | Implemented in the dynamic FOC milestone above |
 | Hysteresis and DC converter | Missing | Require dynamic benchmarks |
 | Dashboard, Academy, Living Vehicle and exports | Partial | Session, navigation, playback and export tests |
 | Native Windows, Intel and live solver | Externally blocked | Execute on the target environment |
@@ -346,12 +437,13 @@ New recordings store a SHA-256 digest of the radial-field CSV alongside the case
 6. **Engineering Intelligence** added motor thermal feedback, harmonic cage studies, slot geometry, mesh export and the electromagnetic designer.
 7. **Unified Studio** linked that designer to the Lab 3D renderer and added sectional picking, paired probes, electrical phase and 2D-derived extrusion.
 8. **Dynamic RFOC** added flux and mechanical dynamics, an encoder-based observer, sampled current and speed control, interactive tuning, signed energy diagnostics, held-vector PWM inspection and linked analytical 3D replay.
+9. **Professional Signature Edition** added linked vector and field probes and corrected solver completion (4e0991c), integrated the three studios, session warnings, navigation and keyboard inspection (d336774), then restored the desktop and course contracts (e148d67).
 
 ![Vehicle cutaway showing traction components](../images/lab3d/visual_cutaway.png)
 
 ### Performance and reproducibility
 
-Linux, Python 3.12, one OpenBLAS thread. Five timed repetitions of the 60-second benchmark after warmup gave medians of **0.918 ms backward** and **18.644 ms forward** without thermal feedback. Forward peak speed reached 12.8 m/s against a 16 m/s target, with RMS error 4.320 m/s. Process peak RSS including scientific-library imports was **95,560 KiB**. Reproduce with tools/benchmark_forward.py. GUI memory and integrated-GPU frame timing need separate measurement.
+Linux, Python 3.12, one OpenBLAS thread. Five timed repetitions of the 60-second benchmark after warmup gave medians of **0.918 ms backward** and **18.644 ms forward** without thermal feedback. Forward peak speed reached 12.8 m/s against a 16 m/s target, with RMS error 4.320 m/s. Process peak RSS including scientific-library imports was **95,560 KiB**. Reproduce with tools/benchmark_forward.py. The Professional Signature Edition section records GUI memory. Integrated-GPU frame timing remains unmeasured.
 
 ### Installation and Windows acceptance
 
@@ -361,6 +453,8 @@ Use a clean writable checkout and 64-bit Python 3.12. On Windows run the followi
 py -3.12 -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
 .venv\Scripts\python -m pip install --no-deps .
+.venv\Scripts\python -m pip check
+.venv\Scripts\python -m evlab --smoke build/smoke
 .venv\Scripts\python -m evlab
 ```
 

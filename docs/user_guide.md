@@ -1,49 +1,51 @@
-# EV-LAB · Electric Traction Research Studio — Guide d'utilisation
+# EV-LAB TRACTION — Guide d’utilisation
 
-Mini-projet ME3 — ENP Alger, Machines électriques.
+Mini-projet ME3 · Machines électriques · École Nationale Polytechnique, Alger
 
-Ce guide présente l'application onglet par onglet. Les captures d'écran
-(1280 × 800, `docs/images/`) suivent le parcours de démonstration : fichiers démo,
-« Comparer les deux », réglages par défaut.
-Les nombres affichés utilisent la virgule décimale ; toutes les valeurs « démo »
-sont signalées par une pastille ou la mention « (démo) ».
+## 0. Démarrage et session
 
----
+![Vue d’ensemble avec accès aux studios](images/professional_home.png)
 
-## 0. Démarrage
+L’application démarre sur la courbe du moteur TD5 Ex 1. Dans la liste sous la courbe, choisissez le démarrage, le couple maximal ou le synchronisme. **Identifier le moteur** ouvre les essais de la machine. Pour tester une autre machine, chargez la démo puis choisissez **Identifier**. Vérifiez la résistance statorique avant une étude d’échauffement. Elle est nulle dans le cas TD5 initial.
 
-![Capture — fenêtre principale](images/00_fenetre.png)
+- [Installation depuis les sources](../README.md#install) avec Python 3.12. Lancez `python -m evlab` dans l’environnement actif. L’auto-test `python -m evlab --smoke build/smoke` écrit son journal et les exports.
+- Une distribution Windows construite selon la procédure de qualification se lance par `EVLab.exe`. La version de cette édition reste à vérifier sur Windows et sur circuit graphique Intel.
+- Les fichiers de démo et les archives se trouvent dans `data/` ou dans les données installées. Pour travailler avec une copie complète, définissez `EVLAB_DATA`. Les cycles officiels optionnels sont `wltc_class1.csv` et `wltc_class3.csv`.
+- Le bouton de version en bas à droite indique l’environnement Qt, la disponibilité de FEMM et le nombre d’archives détectées. La détection seule ne confirme pas une résolution.
 
-*Fenêtre au démarrage : moteur TD5 Ex 1, aucun essai chargé ; huit onglets, un bouton « ? » sur chacun des sept premiers.*
+**Navigation au clavier**
 
-- **Version Windows** : ouvrir le dossier `EVLab` et lancer `EVLab.exe`. Aucune
-  installation de Python n'est nécessaire. Le dossier `EVLab\data` contient les
-  fichiers démo ; y déposer les fichiers WLTC officiels (`wltc_class1.csv`,
-  `wltc_class3.csv`) quand ils sont disponibles.
-- **Depuis les sources** : `python -m evlab`.
-- **Auto-test** (sans interaction) : `EVLab.exe --smoke dossier` écrit
-  `dossier\smoke.log` (12 vérifications « ok », dont l'onglet 8 et le PDF du cours).
-- **Jeux de test** : `EVLab\data\tests\` contient trois moteurs, trois cycles et quatre
-  fichiers volontairement erronés, tous synthétiques (voir `data/tests/README.md`).
+| Commande | Action |
+|---|---|
+| Ctrl+0 | Revenir à la session, à ses derniers cycles et aux synthèses des essais locaux |
+| Ctrl+1 à Ctrl+9 | Ouvrir les neuf espaces numérotés |
+| Ctrl+K | Chercher un espace, un cours, une expérience ou un export. Utiliser les flèches puis Entrée |
+| Ctrl+Maj+F | Ouvrir le Studio FOC |
+| Ctrl+Maj+P | Ouvrir l’onduleur MLI |
+| Ctrl+Maj+M | Ouvrir le Studio FEMM |
+| F1 | Lire le cours associé à l’espace |
+| F11 | Passer en plein écran ou rétablir la fenêtre |
 
-**Principe : un moteur, une chaîne.** Le moteur identifié dans l'onglet 1 (par
-défaut TD5 Ex 1) est celui de tous les autres onglets. L'en-tête et la barre d'état
-indiquent toujours le moteur utilisé (« Moteur · … » avec la pastille « démo » le cas
-échéant). Les calculs longs tournent en arrière-plan : une barre de progression
-s'affiche, l'interface reste utilisable.
+La barre défile par domaine. Elle se réduit à ses icônes sous 1320 pixels logiques. Le chevron en bas conserve votre choix pendant les redimensionnements. Le moteur affiché en haut est celui de la session. Les trois studios conservent leurs paramètres locaux lors des changements de page. Si la source a changé, **Reprendre la session…** demande confirmation avant de remplacer l’étude. Exportez d’abord les résultats utiles. Les fenêtres ouvertes depuis Rendement, Bobinage et Labo 3D restent des expériences distinctes.
 
-**Navigation (EV-LAB)** : la barre latérale range les huit espaces de travail par domaine
-(Machine · Véhicule · Électromagnétisme · Conception · Ressources) ; **Ctrl+1** à
-**Ctrl+8** y mènent au clavier. Sous 1440 px de largeur de fenêtre, la barre se réduit
-à ses icônes (le bouton en bas la déploie ou la réduit). L'en-tête rappelle le numéro et
-le nom de l'espace, ce qu'on y fait, le moteur de la chaîne, et offre « Cours » et
-« Rapport PDF ».
+**Lire une courbe.** La croix des graphiques standards indique la position du curseur et les points calculés voisins. La molette zoome et le glisser déplace la vue. Un double-clic ou Ctrl+Entrée sur le graphique actif ouvre l’inspection. Décochez les séries nommées à masquer et revenez avec Échap. Le menu **Affichage** permet d’agrandir les axes des graphiques pyqtgraph. Le clic droit donne accès aux exports disponibles.
 
-**Lire un graphique** : la croix suit la souris et la ligne sous le graphique donne la
-position dans les unités des axes, puis l'échantillon calculé le plus proche de chaque
-courbe nommée (aucune interpolation). Molette : zoom ; glisser : déplacer ; bouton
-« A » (coin bas gauche) : vue complète ; clic droit : *View All* et *Export…* (PNG,
-SVG, CSV). Avant un calcul, un graphique vide indique l'action à faire.
+### Observer un asservissement
+
+1. Ouvrez le Studio FOC. La première simulation applique un échelon de charge. Dans **Événements**, choisissez **Charge**. Suivez la vitesse mesurée sur le modèle, la consigne et le couple.
+2. Sélectionnez **PI d / q** puis **Park / Clarke**. La liste **4 courbes** permet aussi d’isoler une courbe ou de choisir **Vecteurs αβ / dq**. Les deux vues utilisent le même instant. Le courant et le flux ont des échelles distinctes. Le cercle en tirets donne la limite de courant.
+3. Déplacez le curseur avec les flèches. Comparez les composantes de courant et le couple signé. L’axe d suit l’estimation du flux. À flux faible, son orientation est maintenue. Le flux représenté en orange provient du modèle moteur.
+4. Choisissez **Inversion**, lancez **Simuler** et cherchez **Retour DC**. La source idéale absorbe la puissance négative. Les limites du pack s’étudient séparément dans le véhicule. **MLI** montre une période pour la commande de tension sélectionnée. **CSV** exporte la dernière trajectoire calculée avec ses réglages.
+
+![Inspection des deux repères et de la machine analytique](images/professional_vectors.png)
+
+### Suivre une sonde dans l’entrefer
+
+Choisissez **Studio FEMM → Entrefer FEM**. Modifiez **Point** puis **Image**. La sonde suit le même indice angulaire. Le texte distingue les images résolues et celles déduites par symétrie. **Comparer…** fixe A pour lire l’écart avec B. Une grille incompatible empêche la soustraction. **Panneau** libère de la place et **Labo 3D** affiche la coupe liée. Les archives fournissent des valeurs sur le cercle médian. La matière dessinée autour reste illustrative.
+
+**Calcul statique** ouvre la fenêtre de calcul intégrée et les cartes disponibles. Pour transférer une modification géométrique, utilisez **Appliquer au calcul statique** dans Conception. Une nouvelle géométrie ne modifie jamais une archive.
+
+Les captures des sections historiques ci-dessous présentent également les dispositions antérieures des espaces numérotés. Les éditeurs français utilisent la virgule décimale. Certaines lectures scientifiques et les fichiers numériques conservent le point.
 
 **Menu Fichier** : *Exporter PDF…* (rapport A4 de 2 à 3 pages, sections 1 à 6,
 encadré des hypothèses, pied de page listant les valeurs démo) et *Exporter
@@ -329,6 +331,10 @@ méthode.
 ---
 
 ## 9. Labo 3D
+
+Dans **Inspection**, choisissez une pièce avec les flèches et Entrée. **Isoler le groupe** affiche son sous-ensemble, puis restitue vos choix de visibilité quand vous décochez la case. **Orthographique** enlève l’effet de perspective. Le panneau de sélection et les données du cycle restent disponibles sans rendu 3D.
+
+![Batterie sélectionnée sous la carrosserie transparente](images/professional_vehicle.png)
 
 ![Capture — onglet 9, moteur en coupe](images/lab3d/09a_moteur_coupe.png)
 

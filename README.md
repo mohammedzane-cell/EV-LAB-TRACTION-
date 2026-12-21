@@ -1,13 +1,32 @@
-# EV-LAB · Electric Traction Research Studio
+# EV-LAB TRACTION
 
-(EV-Traction Lab until the interface redesign; the package is still `evlab`.)
+**Electric Machines & Electric Mobility Research Studio**
 
-Mini-projet ME3 — ENP Alger, Machines électriques. Laboratoire virtuel d'une chaîne
-de traction de véhicule électrique à moteur asynchrone.
+A French-language desktop laboratory for exploring induction machines, motor control and electric mobility. Developed in the context of the ME3 electrical machines project at École Nationale Polytechnique, Alger. The Python package remains `evlab`.
+
+[Installation](#install) · [Guide en français](docs/user_guide.md) · [Engineering report](docs/reports/EV_LAB_FINAL_ENGINEERING_REPORT.md) · [Illustrated PDF](docs/reports/EV_LAB_FINAL_ENGINEERING_REPORT.pdf)
+
+![The session dashboard, motor curve and direct studio access](docs/images/professional_home.png)
+
+## Professional Signature Edition
+
+Press **Ctrl+K** to find a workspace, experiment or export in French. Try `entrefer`, `glissement` or `bilan`. Use **Ctrl+0** for the session, **Ctrl+1…9** for the original workspaces, **F1** for contextual lessons and **F11** for full screen.
+
+| Investigation | Start here | What to inspect |
+|---|---|---|
+| Identify a machine | **01 · Identification** → load the demo and choose **Identifier** | Compare the measured points with the curves, then inspect **02 · Enveloppe** and **03 · Rendement**. |
+| Explain a load step | **Ctrl+Shift+F** → **Événements → Charge** | Compare reference and actual speed, then inspect **Vecteurs αβ / dq** and **Labo 3D** at the same sample. |
+| Inspect switching | **Ctrl+Shift+P** | Compare SPWM and SVPWM at a held voltage. Use **MLI** inside FOC for the actual sampled command. |
+| Investigate the air gap | **Ctrl+Shift+M** → **Entrefer FEM** | Select a sample with **Point**, step through frames and compare with the analytical Carter fundamental. |
+| Test the vehicle | **04 · Véhicule & WLTC** | Compare prescribed demand with **Dynamique directe**, inspect thermal and pack limits and follow an interval into **09 · Labo 3D**. |
+
+The three sidebar studios open once per session. They preserve their local settings while you navigate. A source change offers a confirmed reload. Export a local experiment before replacing it or quitting. The PDF and Excel session reports cover the original engineering chain. FOC has its own sample CSV and the forward drive has separate PDF, Excel and CSV exports.
+
+![The same current and rotor flux in two coordinate systems alongside the analytical motor view](docs/images/professional_vectors.png)
 
 ## Dynamic induction motor and field-oriented control
 
-Open **3 · Rendement → Studio FOC** or **9 · Labo 3D → Studio FOC**. The first run applies a 12 N·m load pulse to the shared TD5 machine at a target of 1000 rpm. Select a control block to change the linked traces, click a plot to move the cursor, then inspect a held voltage command with **MLI**. Choose **Inversion** to follow negative DC power during braking. The **CSV** export includes experiment settings and sampled channels.
+Use **Studio FOC** in the sidebar. The existing **3 · Rendement → Studio FOC** and **9 · Labo 3D → Studio FOC** shortcuts still open standalone experiments. The first run applies a 12 N·m load pulse to the shared TD5 machine at a target of 1000 rpm. Select a control block to change the linked traces, click a plot to move the cursor, then inspect a held voltage command with **MLI**. Choose **Inversion** to follow negative DC power during braking. The **CSV** export includes experiment settings and sampled channels.
 
 ![Dynamic braking during reversal, with the analytical rotor and signed winding currents](docs/images/foc_brake.png)
 
@@ -17,17 +36,21 @@ The controller uses encoder speed and a current-model rotor flux estimate. Adjus
 
 ## Electromagnetic Studio · linked 2D and 3D
 
-Open **9 · Labo 3D → Machine FEM / 2D + 3D**. Choose **Section** and click a conductor or cage bar. The same part is selected on the FEM drawing. Try **Isométrie**, drag **Coupe** to remove stator pitches, then separate the assembly with **Éclaté**. The mechanical detail outside the active stack is illustrative.
+Open **Studio FEMM → Labo 3D** or **9 · Labo 3D → Machine FEM / 2D + 3D**. Choose **Section** and click a conductor or cage bar. The same part is selected on the FEM drawing. Try **Isométrie**, drag **Coupe** to remove stator pitches, then separate the assembly with **Éclaté**. The mechanical detail outside the active stack is illustrative.
 
 ![Linked inspection of a 72-slot, eight-pole machine](docs/images/studio_cut.png)
 
 To change the winding first, open **6 · Bobinage → Ouvrir l’animation FEM → Studio électromagnétique** and enable **Labo 3D**. Select a slot to inspect both phase assignments. Pin the section, vary the gap, and compare the two designs. The **Entrefer FEM** mode replays numerical air-gap samples from the bundled recordings offline.
 
-![Recorded mid-gap samples on the 36-slot machine](docs/images/studio_gap.png)
+![Recorded mid-gap samples on the 36-slot machine](docs/images/professional_gap.png)
 
 For experimental harmonic studies, enable the cage on Windows with FEMM and pyfemm. Set the bar dimensions and frequency range, then launch the sweep. Open the resulting **field.npz** for centroid probes or **sweep.json** for parameter identification. With matching mesh metadata, switch between the front plane, 2D-derived extrusion and source geometry. **Instantané** varies electrical phase with the rotor locked. The supplied archives support only the mid-gap samples in 3D. Live validation is pending. The [consolidated report](docs/reports/EV_LAB_FINAL_ENGINEERING_REPORT.md) includes qualification evidence and measurement conventions.
 
 ## Scientific qualification
+
+The Linux release check recorded **844 passed, 6 failed and 9 skipped** in one full run. After repairing the six desktop regressions, **15 targeted checks passed**. Matching by test ID gives **850 passed and 9 skipped** across both runs. The skipped checks require FEMM or official WLTC class 1 and class 3 inputs. The installed wheel passed all 12 startup checks and the Mesa desktop checks. Native Windows, Intel GPU performance, live FEMM and physical measurements remain unqualified.
+
+[Results by test ID and wheel digest](docs/reports/qualification/professional-summary.json) · [Full log](docs/reports/qualification/professional-suite.txt) · [Recheck](docs/reports/qualification/professional-recheck.txt) · [Before](docs/images/professional_before.png) · [After](docs/images/professional_home.png) · [Lab 3D](docs/images/professional_vehicle.png)
 
 In workspace 4 select **Dynamique directe** and enable **Thermique moteur**. Compare 25 °C and 140 °C starts. Inspect actual speed and the current restriction, then export winding and rotor channels. This option uses illustrative copper heating and cooling with frozen map currents.
 
@@ -55,7 +78,7 @@ In **4 · Véhicule & WLTC**, choose **Dynamique directe · limites** to compare
 
 [Engineering report](docs/reports/EV_LAB_SIGNATURE_EXPERIENCE_REPORT.md) · [PDF](docs/reports/EV_LAB_SIGNATURE_EXPERIENCE_REPORT.pdf)
 
-![Living Vehicle cutaway and measured simulation channels](docs/images/signature_vehicle.png)
+![Living Vehicle cutaway and calculated simulation channels](docs/images/signature_vehicle.png)
 
 ## Next-generation development branch
 
@@ -75,36 +98,30 @@ energy of a driving cycle, the winding temperature, and the design optimisation.
 Tab 6 covers the stator winding (factors, MMF, rotating field, optional FEM). Tab 8 is a
 French course that states and explains every law the app uses, tab by tab, in the notation
 of Pr Boughrara's course, with examples computed by the app itself (« ? » on each tab, F1).
-A PDF report and an Excel workbook export the whole session, and the course exports to
-PDF. Specification: `CLAUDE.md`; user guide (French): `docs/user_guide.md`; interface design system:
-`docs/ui_design_system.md`; 5½-minute
-demo: `docs/demo_script.md`.
+Session PDF and Excel exports cover the main engineering modules. The French course has a dedicated PDF export.
+
+[Project specification](CLAUDE.md) · [French user guide](docs/user_guide.md) · [Design system](docs/ui_design_system.md) · [Demonstration](docs/demo_script.md)
 
 ## Install
 
-From source: Python 3.12 or later (tested on 3.12 and 3.13), versions pinned in
-`requirements.txt`. Python 3.11 is not supported: the pinned PySide6 6.12.0 aborts
-on it (a reference-count error inside PySide6, reproduced without any project code).
+Use 64-bit Python 3.12 with the pinned dependencies. Python 3.11 has a known PySide6 shutdown crash. From a checkout of `feature/ev-lab-visual-excellence`, run these commands in PowerShell on Windows.
 
-```bash
-pip install -r requirements.txt
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install --no-deps .
+.\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe -m evlab --smoke build/smoke
+.\.venv\Scripts\python.exe -m evlab
 ```
 
-```bash
-pip install -e ".[dev]"
-```
-
-Use the editable install (`-e`): the app reads `data/` next to the source tree
-(or the folder named by the `EVLAB_DATA` environment variable). On a headless
-Linux machine Qt also needs (Debian/Ubuntu):
+On Linux, create the environment with `python3.12 -m venv .venv` and use `.venv/bin/python` for the same commands. For development install with `python -m pip install --no-deps -e .` in the activated environment. Wheels include demo files and FEM recordings. Editable installations read the repository’s `data/` directory. Use `EVLAB_DATA` to select another complete, writable dataset. On headless Debian or Ubuntu the Qt runtime also needs the following libraries.
 
 ```bash
 sudo apt-get install libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
 ```
 
-Windows build (no Python needed on the target PC): copy the `dist\EVLab` folder and
-run `EVLab.exe`; see **Build** below. The optional FEM part needs pyfemm and FEMM 4.2;
-without them tab 6 replays the pre-computed FEM runs.
+The Windows build and native FEMM 4.2 integration require separate qualification. See **Build** below and [the Windows procedure](packaging/qualify_windows.ps1). Historical air-gap recordings are available offline without pyfemm.
 
 ## Run
 
@@ -126,11 +143,7 @@ one palette per theme, « Studio graphite » (`dark`, the default) and « Studio
 (`light`), plus the font stacks; `gui/theme.py` applies it to the Qt stylesheet
 `gui/style.qss` and the pyqtgraph plots, and `io/figures.py` uses it for the PDF figures
 (always the light one); every text colour pair is tested for a contrast ≥ 4,5:1.
-*Affichage → Thème clair / sombre* switches it, remembered with QSettings. The shell
-(`gui/main_window.py`) is a sidebar of the eight workspaces (Ctrl+1…8, icon rail below
-1440 px), a one-line workspace header and the pages of `self.tabs` (tab bar hidden);
-icons are drawn by `gui/glyphs.py`; every plot gets a crosshair and a readout of the nearest
-computed sample (`widgets.inspect_plots`).
+*Affichage → Thème clair / sombre* switches it, remembered with QSettings. The scrollable sidebar groups the nine numbered pages and three persistent studios by domain. It switches to the icon rail below 1320 logical pixels. Double-click a standard pyqtgraph plot or focus it and press **Ctrl+Enter** to inspect it. The magnifier restores the original signal visibility on exit. Use **Affichage → Agrandir les axes des courbes** to enlarge the pyqtgraph scales. The version button in the status bar opens the FEMM and runtime information.
 
 Screen sizes: the window works down to 1100 × 650 logical px and opens maximised on a
 screen smaller than 1440 × 900 (1366 × 768, or 1920 × 1080 at 150 %). Left panels
@@ -155,7 +168,7 @@ official files are in `data/`. The offscreen platform has no 3D API: the 3D rend
 (`tests/test_gui_lab3d_render.py`) starts `tools/lab3d_render_check.py` on Xvfb with Mesa OpenGL and
 skips where `xvfb-run` is missing (on a desktop, run the tool directly).
 
-Screenshots: `python tools/capture_screenshots.py` redoes every `docs/images/*.png` by driving the
+On a 3D-capable desktop, `python tools/signature_check.py --out build/inspection` exercises the new navigation, views and shortcuts and saves real captures. The older `python tools/capture_screenshots.py` records the numbered workspaces by driving the
 app along `docs/demo_script.md` (headless, about 1 min) and prints the numbers the script quotes.
 The images are in graphite (the default theme; `--theme light --out docs/images/clair` for the
 light set). Tab 8 is captured in both themes (`08_cours.png`, `08_cours_clair.png`); the tool points
@@ -217,7 +230,7 @@ QtWebEngine and the other Qt web modules (about 200 MB).
 | Vehicle: road-load terms, energy balance (1e-6), constant-speed analytical case, WLTC class thresholds | **validated** | `tests/test_vehicle.py` |
 | Thermal: steady state, time constants = eigenvalues, implicit = RK45, 10 K rule | **validated** | `tests/test_thermal.py` |
 | Optimisation: 1-variable optimum = brute force within 1 %; constraints met; same seed → same result | **validated** | `tests/test_optimise.py` |
-| FEM air-gap fundamental vs analytical MMF (−6,5 % linear, 6 A); T/6 symmetry < 1 % | **validated** where FEMM is installed | `tests/test_femm_model.py`, A32 |
+| FEM air-gap fundamental vs analytical MMF (−6,5 % linear, 6 A); T/6 symmetry < 1 % | Historical comparison · live rerun pending | `tests/test_femm_model.py`, A32 |
 | Course (tab 8): every law named exists in core, every example number = an independent recomputation, every link has a target | **validated** | `tests/test_cours_pages.py`, `tests/test_cours_valeurs.py`, `tests/test_gui_cours.py` |
 | Motor characteristics and sensitivities (tab 2) | **verified** against closed forms | `tests/test_characteristics.py`: TD5 S = −1, 1, 0,6, −1,6; direct differences with R1 ≠ 0 |
 | Inverter average-value losses, linear range, SVPWM (tab 3) | **verified** against a numerical integration (1e-4) and the volt-second balance | `tests/test_inverter.py`, `tests/test_losses_inverter.py` |

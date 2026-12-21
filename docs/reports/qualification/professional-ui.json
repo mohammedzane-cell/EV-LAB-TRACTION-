@@ -1,0 +1,61 @@
+{
+  "platform": "xcb",
+  "layouts": {
+    "signature_home": [
+      1366,
+      768,
+      []
+    ],
+    "minimum_foc": [
+      1100,
+      650,
+      []
+    ],
+    "minimum_pwm": [
+      1100,
+      650,
+      []
+    ],
+    "minimum_gap": [
+      1100,
+      650,
+      []
+    ],
+    "signature_vectors": [
+      1920,
+      1080,
+      []
+    ],
+    "signature_gap": [
+      1920,
+      1080,
+      []
+    ],
+    "signature_vehicle": [
+      1366,
+      768,
+      []
+    ],
+    "signature_light": [
+      1366,
+      768,
+      []
+    ]
+  },
+  "checks": {
+    "first_load": true,
+    "event": true,
+    "vector_identity": true,
+    "probe_retained": true,
+    "isolated": true,
+    "orthographic": true,
+    "active_window": true,
+    "fullscreen": true,
+    "restored": true,
+    "retained": true
+  },
+  "construct_show_process_ms": 1309.15,
+  "pixel_ratio": 1.0,
+  "home_foc_roundtrip_median_ms": 131.44,
+  "peak_rss_kib": 769148
+}

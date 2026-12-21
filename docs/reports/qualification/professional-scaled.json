@@ -1,0 +1,39 @@
+{
+  "platform": "xcb",
+  "layouts": {
+    "signature_home": [
+      1366,
+      768,
+      []
+    ],
+    "minimum_foc": [
+      1100,
+      650,
+      []
+    ],
+    "minimum_pwm": [
+      1100,
+      650,
+      []
+    ],
+    "minimum_gap": [
+      1100,
+      650,
+      []
+    ],
+    "signature_light": [
+      1366,
+      768,
+      []
+    ]
+  },
+  "checks": {
+    "first_load": true,
+    "event": true,
+    "retained": true
+  },
+  "construct_show_process_ms": 1357.72,
+  "pixel_ratio": 1.5,
+  "home_foc_roundtrip_median_ms": 149.39,
+  "peak_rss_kib": 427220
+}

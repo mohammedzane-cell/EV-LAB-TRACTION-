@@ -1,0 +1,61 @@
+{
+  "baseline": "87c674a51c49c28da2bebf005b18f26e4cf9b846",
+  "suite_commit": "d336774bff25821952cc24aa76791893ce47d8b5",
+  "fixed_application": "e148d67c0c871c1be92a3524ae4af02d5c4a7aca",
+  "test_counts": {
+    "prior": {
+      "passed": 846,
+      "skipped": 9
+    },
+    "full_run": {
+      "passed": 844,
+      "skipped": 9,
+      "failure": 6
+    },
+    "targeted_after_fix": {
+      "passed": 15
+    },
+    "by_id_with_recheck": {
+      "passed": 850,
+      "skipped": 9
+    }
+  },
+  "method": "Match JUnit classname and name. Replace outcomes only for the 15 rechecked cases. No second full run.",
+  "failed_then_passed": [
+    "tests.test_gui_cours.test_each_help_button_opens_its_page[3]",
+    "tests.test_gui_cours.test_each_help_button_opens_its_page[4]",
+    "tests.test_gui_cours.test_each_help_button_opens_its_page[5]",
+    "tests.test_gui_cours.test_help_menu_opens_the_course",
+    "tests.test_gui_identification.test_status_bar_shows_platform",
+    "tests.test_smoke.test_main_window_opens_with_nine_tabs"
+  ],
+  "prior_case_outcomes_preserved": 855,
+  "new_cases": [
+    "tests.test_signature.test_embedded_recording_keeps_exact_spatial_probe",
+    "tests.test_signature.test_fem_worker_delivers_result_even_if_cache_is_readonly[False]",
+    "tests.test_signature.test_fem_worker_delivers_result_even_if_cache_is_readonly[True]",
+    "tests.test_signature.test_studio_vectors_events_navigation_and_stale_inputs"
+  ],
+  "inventory": {
+    "legacy_tab_entries": 233,
+    "final_tab_entries": 237,
+    "added": [
+      "4 · Véhicule & WLTC / old_cycle",
+      "9 · Labo 3D / isolate",
+      "9 · Labo 3D / ortho",
+      "9 · Labo 3D / part_picker"
+    ],
+    "removed": [],
+    "existing_entries_with_updated_tooltip_only": 18,
+    "help_buttons_retained": 7,
+    "menu_entries": [
+      9,
+      12
+    ]
+  },
+  "wheel": {
+    "file": "evlab-0.1.0-py3-none-any.whl",
+    "sha256": "56420b40fb711ce8442d01661f4334c33c659e460500c11155e4f41358fe1097",
+    "identical_py_qml_qss_files": 78
+  }
+}

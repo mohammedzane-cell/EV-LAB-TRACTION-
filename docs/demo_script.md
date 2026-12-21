@@ -1,12 +1,12 @@
-# Démonstration en 5 minutes 30 — EV-Traction Lab
+# Démonstration en 5 minutes 30 — EV-LAB TRACTION
 
 Fil conducteur : **un moteur, une chaîne**. Le moteur identifié à l'onglet 1 est
-celui de tous les autres onglets. Les chiffres ci-dessous sont ceux qu'affiche
+la référence de la session. Les studios ouverts depuis le menu latéral conservent une copie de leurs entrées. Les chiffres ci-dessous sont ceux qu'affiche
 l'application en suivant exactement ce parcours (fichiers démo, réglages par
 défaut, graine 0). Ils ont été relevés sur l'application elle-même.
 
 **Avant de commencer** : lancer `EVLab.exe` (ou `python -m evlab`), fenêtre
-maximisée, onglet 1 ouvert. Prévoir environ 20 s de calcul à l'onglet 7
+maximisée, puis Ctrl+1 depuis la vue d’ensemble. Prévoir environ 20 s de calcul à l'onglet 7
 (4 cœurs, démo rapide). Captures de chaque étape : `docs/images/`.
 
 **Ordre impératif : onglet 1 « Identifier » d'abord.** Le moteur de départ
@@ -17,6 +17,13 @@ significatifs. Après l'identification (R1 ≈ 0,40 Ω à 20 °C), la pastille
 disparaît. Les pastilles « démo » listent, au survol, les valeurs démo
 utilisées par l'onglet (champ par champ : I max, boost, marge, f max ; pertes
 onduleur ; C_w, C_s, R_ws, R_sa ; véhicule ; cycle).
+
+### Variante courte pour présenter les studios
+
+1. Sur la vue d’ensemble, montrer la courbe de couple du TD5 et ouvrir le Studio FOC avec **Ctrl+Maj+F**. Choisir **Événements → Charge**. Faire prédire la variation du courant en quadrature, puis déplacer le curseur autour de 0,8 s.
+2. Passer à **Vecteurs αβ / dq**. Expliquer que les deux dessins décrivent le même courant. Ouvrir **MLI** pour inspecter la commande au même instant. La machine animée utilise une représentation analytique.
+3. Chercher **entrefer** avec **Ctrl+K**. Choisir le point 120 et avancer d’une image. Montrer le rayon et la valeur du champ provenant de l’archive. Préciser que cette étude électromagnétique est indépendante de la trajectoire FOC.
+4. Revenir au Studio FOC. Vérifier que le curseur est resté en place et enregistrer le CSV avant de remplacer l’essai.
 
 ---
 

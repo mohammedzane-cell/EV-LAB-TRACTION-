@@ -1,0 +1,13 @@
+ok   9 onglets et scène du Labo 3D — 1 · Identification, 2 · Enveloppe, 3 · Rendement, 4 · Véhicule && WLTC, 5 · Thermique, 6 · Bobinage, 7 · Optimisation, 8 · Cours, 9 · Labo 3D
+ok   dossier data — /workspace/refine/delivery/installed/share/evlab/data
+ok   jeux de test (data/tests) — 13 fichiers CSV
+ok   calculs FEM pré-calculés (onglet 6) — 2 calcul(s)
+ok   fichiers démo (onglet 1)
+ok   enveloppe (onglet 2)
+ok   cycle (onglet 4)
+ok   optimisation, 2 processus — 10 évaluations
+ok   export PDF — /workspace/refine/delivery/smoke/smoke.pdf
+ok   export XLSX — /workspace/refine/delivery/smoke/smoke.xlsx
+ok   cours (onglet 8) — 201 exemples calculés
+ok   export du cours en PDF — /workspace/refine/delivery/smoke/cours.pdf
+12/12 vérifications réussies

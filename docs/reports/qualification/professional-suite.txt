@@ -1,0 +1,87 @@
+........................................................................ [  8%]
+........................................................................ [ 16%]
+..............................ss........................................ [ 25%]
+........................s.............ssss.............................. [ 33%]
+................FFF....F................................................ [ 41%]
+s....F.................................................................. [ 50%]
+........................................................................ [ 58%]
+........................................................................ [ 67%]
+........................................................................ [ 75%]
+........................................................................ [ 83%]
+......F..............................................................s.. [ 92%]
+...................................................................      [100%]
+=================================== FAILURES ===================================
+___________________ test_each_help_button_opens_its_page[3] ____________________
+tests/test_gui_cours.py:44: in test_each_help_button_opens_its_page
+    assert btn.text() == "?" and win.tabs.widget(k).title in btn.toolTip()
+E   assert ('?' == '?'
+E
+E       ? and '4 · Véhicule & WLTC' in "Cours : les lois de l'onglet 6 · Bobinage (F1)")
+E    +  where '4 · Véhicule & WLTC' = <evlab.gui.tab_vehicle.VehicleTab(0x1c3f3dd0) at 0x7f24e852b1c0>.title
+E    +    where <evlab.gui.tab_vehicle.VehicleTab(0x1c3f3dd0) at 0x7f24e852b1c0> = <built-in method widget of WorkspaceStack object at 0x7f24e96efe40>(3)
+E    +      where <built-in method widget of WorkspaceStack object at 0x7f24e96efe40> = <evlab.gui.main_window.WorkspaceStack(0x1f999eb0) at 0x7f24e96efe40>.widget
+E    +        where <evlab.gui.main_window.WorkspaceStack(0x1f999eb0) at 0x7f24e96efe40> = <evlab.gui.main_window.MainWindow(0x1e3e1750) at 0x7f24e85fb4c0>.tabs
+E    +  and   "Cours : les lois de l'onglet 6 · Bobinage (F1)" = <built-in method toolTip of PySide6.QtWidgets.QToolButton object at 0x7f24e5573b80>()
+E    +    where <built-in method toolTip of PySide6.QtWidgets.QToolButton object at 0x7f24e5573b80> = <PySide6.QtWidgets.QToolButton(0x1bc7e830, name="navHelp") at 0x7f24e5573b80>.toolTip
+___________________ test_each_help_button_opens_its_page[4] ____________________
+tests/test_gui_cours.py:44: in test_each_help_button_opens_its_page
+    assert btn.text() == "?" and win.tabs.widget(k).title in btn.toolTip()
+E   assert ('?' == '?'
+E
+E       ? and '5 · Thermique' in "Cours : les lois de l'onglet 4 · Véhicule & WLTC (F1)")
+E    +  where '5 · Thermique' = <evlab.gui.tab_thermal.ThermalTab(0x28be7550) at 0x7f24e54518c0>.title
+E    +    where <evlab.gui.tab_thermal.ThermalTab(0x28be7550) at 0x7f24e54518c0> = <built-in method widget of WorkspaceStack object at 0x7f24e8b48880>(4)
+E    +      where <built-in method widget of WorkspaceStack object at 0x7f24e8b48880> = <evlab.gui.main_window.WorkspaceStack(0x274d54b0) at 0x7f24e8b48880>.widget
+E    +        where <evlab.gui.main_window.WorkspaceStack(0x274d54b0) at 0x7f24e8b48880> = <evlab.gui.main_window.MainWindow(0x1ce04ca0) at 0x7f24e55876c0>.tabs
+E    +  and   "Cours : les lois de l'onglet 4 · Véhicule & WLTC (F1)" = <built-in method toolTip of PySide6.QtWidgets.QToolButton object at 0x7f24e5512c40>()
+E    +    where <built-in method toolTip of PySide6.QtWidgets.QToolButton object at 0x7f24e5512c40> = <PySide6.QtWidgets.QToolButton(0x2a39b310, name="navHelp") at 0x7f24e5512c40>.toolTip
+___________________ test_each_help_button_opens_its_page[5] ____________________
+tests/test_gui_cours.py:44: in test_each_help_button_opens_its_page
+    assert btn.text() == "?" and win.tabs.widget(k).title in btn.toolTip()
+E   assert ('?' == '?'
+E
+E       ? and '6 · Bobinage' in "Cours : les lois de l'onglet 5 · Thermique (F1)")
+E    +  where '6 · Bobinage' = <evlab.gui.tab_winding.WindingTab(0x2d0746b0) at 0x7f24e5117d00>.title
+E    +    where <evlab.gui.tab_winding.WindingTab(0x2d0746b0) at 0x7f24e5117d00> = <built-in method widget of WorkspaceStack object at 0x7f24e53bbc40>(5)
+E    +      where <built-in method widget of WorkspaceStack object at 0x7f24e53bbc40> = <evlab.gui.main_window.WorkspaceStack(0x2b5e0680) at 0x7f24e53bbc40>.widget
+E    +        where <evlab.gui.main_window.WorkspaceStack(0x2b5e0680) at 0x7f24e53bbc40> = <evlab.gui.main_window.MainWindow(0x28932410) at 0x7f24e5384580>.tabs
+E    +  and   "Cours : les lois de l'onglet 5 · Thermique (F1)" = <built-in method toolTip of PySide6.QtWidgets.QToolButton object at 0x7f24e519e940>()
+E    +    where <built-in method toolTip of PySide6.QtWidgets.QToolButton object at 0x7f24e519e940> = <PySide6.QtWidgets.QToolButton(0x2e4ef770, name="navHelp") at 0x7f24e519e940>.toolTip
+_______________________ test_help_menu_opens_the_course ________________________
+tests/test_gui_cours.py:61: in test_help_menu_opens_the_course
+    assert [a.text() for a in aide.actions()] == ["Cours", "Cours de l'onglet affiché"]
+E   assert ['Cours', "Co...LAB TRACTION'] == ['Cours', "Co...glet affiché"]
+E
+E     Left contains one more item: 'À propos d’EV-LAB TRACTION'
+E     Use -v to get more diff
+________________________ test_status_bar_shows_platform ________________________
+tests/test_gui_identification.py:78: in test_status_bar_shows_platform
+    assert "Python 3 · PySide6" in texts
+E   AssertionError: assert 'Python 3 · PySide6' in ['EV-LAB  0.1.0    ·    ENP Alger  /  ME3']
+____________________ test_main_window_opens_with_nine_tabs _____________________
+tests/test_smoke.py:49: in test_main_window_opens_with_nine_tabs
+    assert win.windowTitle() == "EV-LAB · Electric Traction Research Studio — ENP Alger, ME3"
+E   AssertionError: assert 'EV-LAB TRACT...NP Alger, ME3' == 'EV-LAB · Ele...NP Alger, ME3'
+E
+E     - EV-LAB · Electric Traction Research Studio — ENP Alger, ME3
+E     ?                   ^^     ^
+E     + EV-LAB TRACTION · Electric Machines & Electric Mobility Research Studio — ENP Alger, ME3
+E     ?        +++++++++           ^  ++++++++++++ + +++ ^^^^^^
+=============================== warnings summary ===============================
+tests/test_signature.py: 8 warnings
+tests/test_studio.py: 8 warnings
+  /workspace/evlab-env/lib/python3.12/site-packages/matplotlib/backends/backend_qt.py:726: DeprecationWarning: Enum value 'Qt::ApplicationAttribute.AA_UseHighDpiPixmaps' is marked as deprecated, please check the documentation for more information.
+    use_high_dpi_pixmaps = app.testAttribute(QtCore.Qt.AA_UseHighDpiPixmaps)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+SKIPPED [1] tests/test_cycles.py:63: data/wltc_class3.csv not provided yet
+SKIPPED [1] tests/test_cycles.py:71: data/wltc_class1.csv not provided yet
+SKIPPED [1] tests/test_femm_model.py:52: could not import 'femm': No module named 'femm'
+SKIPPED [1] tests/test_femm_model.py:248: FEMM indisponible : pyfemm n'est pas installé
+SKIPPED [1] tests/test_femm_model.py:258: FEMM indisponible : pyfemm n'est pas installé
+SKIPPED [1] tests/test_femm_model.py:266: FEMM indisponible : pyfemm n'est pas installé
+SKIPPED [1] tests/test_femm_model.py:279: FEMM indisponible : pyfemm n'est pas installé
+SKIPPED [1] tests/test_gui_fem.py:141: FEMM indisponible : pyfemm n'est pas installé
+SKIPPED [1] tests/test_vehicle.py:113: data/wltc_class1.csv not provided yet
+6 failed, 844 passed, 9 skipped, 16 warnings in 749.60s (0:12:29)
