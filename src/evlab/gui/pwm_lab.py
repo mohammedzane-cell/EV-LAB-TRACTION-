@@ -11,7 +11,7 @@ from PySide6.QtWidgets import QComboBox, QDialog, QFormLayout, QLabel, QVBoxLayo
 from evlab.core import inverter
 from evlab.gui import theme
 from evlab.gui.format import fr
-from evlab.gui.widgets import french_spin
+from evlab.gui.widgets import french_spin, enable_plot_focus
 
 
 class PwmLab(QDialog):
@@ -75,6 +75,13 @@ class PwmLab(QDialog):
         for field in (self.bus, self.frequency, self.voltage, self.angle):
             field.valueChanged.connect(self.refresh)
         self.modulation.currentIndexChanged.connect(self.refresh)
+        for plot in (self.gates, self.phase, self.vector):
+            enable_plot_focus(plot)
+        self.on_theme_changed()
+
+    def on_theme_changed(self):
+        for plot in (self.gates, self.phase, self.vector):
+            theme.style_plot(plot)
         self.refresh()
 
     def follow(self, result, index):

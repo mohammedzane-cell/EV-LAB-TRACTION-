@@ -421,6 +421,7 @@ def inspect_plots(root: QWidget) -> None:
         pw.scene().sigMouseMoved.connect(moved)
         pw.setToolTip("Molette : zoom · glisser : déplacer · bouton « A » (coin bas gauche) : vue complète · "
                       "clic droit : View All, Export… (PNG, SVG, CSV)")
+        enable_plot_focus(pw)
 
 
 # --- empty states: what to do before a plot has data ------------------------------------------
@@ -481,3 +482,84 @@ def empty_state(pw, text: str) -> QLabel:
 
         setattr(item, meth, wrapped)
     return overlay
+
+
+def enable_plot_focus(plot) -> None:
+    """Magnify the live plot and its legend without copying or resampling curves."""
+    from PySide6.QtCore import QEvent, QObject
+    from PySide6.QtGui import QShortcut
+    from PySide6.QtWidgets import QDialog, QPushButton, QCheckBox
+
+    if hasattr(plot, "magnifier"):
+        return
+
+    class Magnifier(QObject):
+        active = False
+
+        def eventFilter(self, obj, event):
+            if event.type() == QEvent.Type.MouseButtonDblClick and event.button() == Qt.MouseButton.LeftButton:
+                self.open()
+                return True
+            return False
+
+        def open(self):
+            if self.active:
+                return
+            panel = plot.parentWidget() if hasattr(plot, "legend_label") else plot
+            owner = panel.parentWidget()
+            if not owner or not owner.layout():
+                return
+            space = QWidget()
+            layout = owner.layout()
+            if layout.replaceWidget(panel, space) is None:
+                space.deleteLater()
+                return
+            self.active = True
+            window = QDialog(owner.window())
+            window.setWindowTitle("EV-LAB TRACTION    /    Inspection")
+            col = QVBoxLayout(window)
+            bar = QHBoxLayout()
+            col.addLayout(bar)
+            previous = []
+            for curve in plot.getPlotItem().listDataItems():
+                if not curve.name():
+                    continue
+                check = QCheckBox(curve.name())
+                check.setChecked(curve.isVisible())
+                check.toggled.connect(curve.setVisible)
+                previous.append((curve, curve.isVisible()))
+                bar.addWidget(check)
+            bar.addStretch()
+            reset = QPushButton("Recadrer")
+            reset.clicked.connect(lambda: plot.getViewBox().autoRange())
+            close = QPushButton("Retour   Échap")
+            close.clicked.connect(window.accept)
+            bar.addWidget(reset)
+            bar.addWidget(close)
+            maximum = plot.maximumHeight()
+            plot.setMaximumHeight(16777215)
+            col.addWidget(panel, 1)
+            panel.show()
+            window.setWindowState(Qt.WindowState.WindowFullScreen)
+            try:
+                window.exec()
+            finally:
+                for curve, visible in previous:
+                    curve.setVisible(visible)
+                plot.setMaximumHeight(maximum)
+                layout.replaceWidget(space, panel)
+                panel.show()
+                space.deleteLater()
+                window.deleteLater()
+                self.active = False
+
+    plot.magnifier = Magnifier(plot)
+    plot.viewport().installEventFilter(plot.magnifier)
+    shortcut = QShortcut("Ctrl+Return", plot)
+    shortcut.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+    shortcut.activated.connect(plot.magnifier.open)
+    plot.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+    if not plot.accessibleName():
+        item = plot.getPlotItem()
+        plot.setAccessibleName(item.titleLabel.text or _axis_title(item, "left") or "Courbe scientifique")
+    plot.setToolTip(plot.toolTip() + "\nDouble-clic ou Ctrl+Entrée : inspection plein écran.")

@@ -79,15 +79,15 @@ QLabel#wordmark {
 
 QLabel#subtitle {
     color: @muted;
-    font-size: 6.5pt;
+    font-size: 7.5pt;
     font-weight: 600;
 }
 
 QLabel#navGroup {
     color: @muted;
-    font-size: 7.5pt;
+    font-size: 8pt;
     font-weight: 600;
-    padding: 10px 0px 2px 12px;
+    padding: 9px 0px 2px 12px;
 }
 
 QToolButton#navItem {
@@ -96,7 +96,7 @@ QToolButton#navItem {
     border: none;
     border-left: 2px solid transparent;
     border-radius: 0px;
-    padding: 6px 8px 6px 10px;
+    padding: 5px 6px 5px 10px;
     text-align: left;
     font-size: 9.5pt;
 }
@@ -808,3 +808,25 @@ QLabel#emptyState {
     padding: 8px 12px;
     font-size: 9pt;
 }
+
+QWidget#navEntries { background: @surface; }
+QLabel#studioReadout {
+    background: @card;
+    padding: 6px;
+    border-left: 3px solid @primary;
+    font-size: 10pt;
+}
+QPushButton#controlBlock { padding: 1px; font-size: 9pt; }
+QPushButton#controlBlock:checked { background: @accent_soft; border: 1px solid @primary; color: @primary; }
+QPushButton#controlBlock:focus, QToolButton:focus, QSlider:focus, QTreeWidget:focus {
+    border: 1px solid @primary;
+}
+QLabel#traceLegend { background: @card; font-size: 9pt; }
+QPushButton#route {
+    background: @card;
+    padding: 7px 10px;
+    text-align: left;
+    border: 1px solid @border;
+    border-bottom: 2px solid @primary;
+}
+QPushButton#route:hover, QPushButton#route:focus { background: @accent_soft; border-color: @primary; }

@@ -49,9 +49,7 @@ class Inspector(QWidget):
         self.view.setMinimumSize(300, 240)
         self.view.rootContext().setContextProperty("bridge", self.bridge)
         self.bridge.setParent(self.view)
-        self.bridge.set_theme({"background": theme.color("plot_bg"), "accent": theme.color("primary"),
-                               "text": theme.color("text"), "card": theme.color("card"),
-                               "border": theme.color("border"), "ground": theme.color("card")})
+        self.on_theme_changed()
         self.view.setSource(QUrl.fromLocalFile(str(QML_FILE)))
         if self.view.errors():
             raise RuntimeError(self.view.errors()[0].toString())
@@ -113,6 +111,11 @@ class Inspector(QWidget):
         self.note.setProperty("role", "muted")
         layout.addWidget(self.note)
         self.view.setVisible(self.available)
+
+    def on_theme_changed(self):
+        self.bridge.set_theme({"background": theme.color("plot_bg"), "accent": theme.color("primary"),
+                               "text": theme.color("text"), "card": theme.color("card"),
+                               "border": theme.color("border"), "ground": theme.color("card")})
 
     def reframe(self):
         self.preset(self.camera.currentIndex())

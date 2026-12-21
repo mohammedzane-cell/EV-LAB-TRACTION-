@@ -29,7 +29,7 @@ from evlab.palette import (  # re-exported: the GUI and its tests use theme.<nam
 THEME_LABELS = {LIGHT: "Thème clair", DARK: "Thème sombre"}  # « Studio clair », « Studio graphite »
 FONT_POINT_SIZE = 10
 SETTINGS_ORG, SETTINGS_APP, SETTINGS_KEY = "ENP Alger", "EV-Traction Lab", "theme"  # kept: remembered settings survive
-PLOT_FONT_POINT_SIZE = 8.5  # tick labels and axis labels of the pyqtgraph plots
+PLOT_FONT_POINT_SIZE = 9.0  # tick labels and axis labels of the pyqtgraph plots
 QSS = Path(__file__).with_name("style.qss")
 ICONS = Path(__file__).with_name("icons")  # icons/<theme>/: spin and combo arrows, check mark
 
@@ -101,7 +101,7 @@ def _style_plot(pw, pal: dict[str, str]) -> None:
     item = pw.getPlotItem()
     tick_font = QFont()
     tick_font.setFamilies(list(MONO_FAMILIES))
-    tick_font.setPointSizeF(PLOT_FONT_POINT_SIZE)
+    tick_font.setPointSizeF(PLOT_FONT_POINT_SIZE + (pw.property("tickExtra") or 0))
     label_font = QFont(tick_font)
     label_font.setFamilies(list(FONT_FAMILIES))
     for name in ("left", "bottom", "right", "top"):
@@ -158,8 +158,11 @@ def apply(app, name: str = DEFAULT_THEME) -> None:
     font = QFont()
     font.setFamilies(list(FONT_FAMILIES))
     font.setPointSize(FONT_POINT_SIZE)  # tabular figures only in readouts (widgets.ReadoutLabel): app-wide they
-    app.setFont(font)                   # widen every spin box and squeeze the labels of the 300 px panels
-    app.setStyleSheet(stylesheet(name))
+    if app.font() != font:
+        app.setFont(font)
+    css = stylesheet(name)
+    if app.styleSheet() != css:
+        app.setStyleSheet(css)
     pg.setConfigOptions(antialias=True, background=pal["plot_bg"], foreground=pal["plot_fg"])
     for w in app.allWidgets():
         if isinstance(w, pg.PlotWidget):

@@ -14,7 +14,7 @@ from matplotlib.collections import PolyCollection
 from matplotlib.figure import Figure
 from matplotlib.patches import Circle
 from matplotlib.tri import Triangulation
-from PySide6.QtCore import Qt, QThreadPool, QTimer
+from PySide6.QtCore import Qt, QThreadPool, QTimer, Signal
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFileDialog, QFormLayout,
                                QHBoxLayout, QLabel, QPushButton, QSpinBox, QSplitter, QTreeWidget,
                                QTreeWidgetItem, QVBoxLayout, QWidget)
@@ -64,6 +64,8 @@ def carter_reference(case):
 
 
 class Studio(QDialog):
+    static_requested = Signal()
+
     def __init__(self, source):
         super().__init__(source)
         self.source = source
@@ -75,7 +77,8 @@ class Studio(QDialog):
         layout = QHBoxLayout(self)
         sidebar = QWidget()
         sidebar.setFixedWidth(306)
-        layout.addWidget(scroll_panel(sidebar))
+        self.parameters = scroll_panel(sidebar)
+        layout.addWidget(self.parameters)
         left = QVBoxLayout(sidebar)
         self.heading = QLabel()
         left.addWidget(self.heading)
@@ -144,27 +147,28 @@ class Studio(QDialog):
         layout.addLayout(main, 1)
         top = QHBoxLayout()
         main.addLayout(top)
+        self.action(top, "Panneau", lambda: self.parameters.setVisible(self.parameters.isHidden()))
         self.mode = QComboBox()
+        self.mode.setAccessibleName("Étude électromagnétique")
         self.mode.addItems(["Conception", "Entrefer FEM", "Maillage", "Identification"])
         top.addWidget(self.mode)
         self.show_3d = QCheckBox("Labo 3D")
-        self.show_3d.toggled.connect(self.redraw)
+        self.show_3d.toggled.connect(self.toggle_inspector)
         top.addWidget(self.show_3d)
+        self.static_button = self.action(top, "Calcul statique", self.show_static)
+        self.static_button.setToolTip("Ouvrir les réglages du solveur et les cartes d’induction enregistrées")
         self.recordings = QComboBox()
+        self.recordings.setAccessibleName("Archives FEMM")
         for path in fm.cached_runs():
             self.recordings.addItem(path.name, path)
-        self.recordings.setMaximumWidth(195)
-        top.addWidget(self.recordings)
+        self.recordings.setMaximumWidth(172)
         self.recordings.activated.connect(self.open_record)
         self.frame = QSpinBox()
         self.frame.setPrefix("Image ")
-        top.addWidget(self.frame)
-        self.baseline = self.action(top, "Comparer…", self.compare)
         self.scale = french_spin(0., 1e6, 4, "", 0.)
         self.scale.setSpecialValueText("Échelle auto")
         self.scale.setToolTip("Limite absolue de la gamme de couleurs, dans les unités affichées")
         self.scale.editingFinished.connect(self.redraw)
-        top.addWidget(self.scale)
         self.channel = QComboBox()
         self.channel.addItems(CHANNELS.keys())
         self.part = QComboBox()
@@ -180,6 +184,15 @@ class Studio(QDialog):
         self.play.toggled.connect(lambda on: self.motion.start() if on else self.motion.stop())
         options = QHBoxLayout()
         main.addLayout(options)
+        self.probe_index = QSpinBox()
+        self.probe_index.setPrefix("Point ")
+        self.probe_index.setAccessibleName("Indice de l’échantillon circulaire")
+        self.probe_index.setMinimum(1)
+        self.probe_index.setWrapping(True)
+        self.probe_index.valueChanged.connect(self.move_probe)
+        for control in (self.recordings, self.frame, self.probe_index):
+            options.addWidget(control)
+        self.baseline = self.action(options, "Comparer…", self.compare)
         options.addWidget(self.angle)
         options.addWidget(self.play)
         self.line = QCheckBox("Sonde linéaire")
@@ -190,13 +203,14 @@ class Studio(QDialog):
         self.vectors.setToolTip("Partie réelle des composantes Bx et By, au plus 500 flèches.")
         self.vectors.toggled.connect(self.redraw)
         options.addWidget(self.vectors)
+        top.addWidget(self.scale)
         options.addStretch()
         self.edges = QCheckBox("Triangles")
         for control in (self.channel, self.part, self.edges):
             top.addWidget(control)
         top.addStretch()
         self.action(top, "PNG…", self.export)
-        self.action(top, "Plein écran", lambda: self.showNormal() if self.isFullScreen() else self.showFullScreen())
+        self.fullscreen = self.action(top, "Plein écran", self.toggle_fullscreen)
         self.figure = Figure(layout="constrained", dpi=100)
         self.canvas = FigureCanvasQTAgg(self.figure)
         self.toolbar = NavigationToolbar2QT(self.canvas, self)
@@ -208,6 +222,7 @@ class Studio(QDialog):
         main.addWidget(self.split, 1)
         self.status = QLabel()
         self.probe = QLabel()
+        self.probe.setObjectName("studioReadout")
         for label in (self.status, self.probe):
             label.setWordWrap(True)
             label.setTextFormat(Qt.TextFormat.PlainText)
@@ -223,8 +238,41 @@ class Studio(QDialog):
         self.part.currentIndexChanged.connect(self.redraw)
         self.edges.toggled.connect(self.redraw)
         self.canvas.mpl_connect("button_press_event", self.inspect)
-        self.tree.itemClicked.connect(self.select)
+        self.tree.itemClicked.connect(lambda item, column: self.select(item))
+        self.tree.itemActivated.connect(lambda item, column: self.select(item))
+        self.tree.setAccessibleName("Composants et ordres harmoniques")
         self.redraw()
+
+    def toggle_inspector(self, enabled):
+        if enabled and self.width() < 1220:
+            self.parameters.hide()
+        elif not enabled:
+            self.parameters.show()
+        self.redraw()
+
+    def show_static(self):
+        self.play.setChecked(False)
+        if self.isWindow():
+            self.reject()
+        else:
+            self.static_requested.emit()
+
+    def move_probe(self, index):
+        if self.record and self.ax and self.mode.currentIndex() == 1:
+            self.sample(self.record.frames[self.frame.value()-1].theta[index-1])
+
+    def on_theme_changed(self):
+        self.toolbar.setStyleSheet("QToolBar { background: "+theme.color("plot_bg")+"; color: "+theme.color("text")+"; }")
+        if self.inspector:
+            self.inspector.on_theme_changed()
+        self.redraw()
+
+    def toggle_fullscreen(self):
+        view = self.window()
+        if view is self:
+            self.showNormal() if self.isFullScreen() else self.showFullScreen()
+        else:
+            view.toggle_focus()
 
     def parameter(self, form, key, title, lo, hi, value, unit):
         if unit is None:
@@ -233,6 +281,7 @@ class Studio(QDialog):
             spin.setValue(value)
         else:
             spin = french_spin(lo, hi, 2, unit, value)
+        spin.setAccessibleName(title)
         form.addRow(title, spin)
         self.controls[key] = spin
 
@@ -284,7 +333,17 @@ class Studio(QDialog):
         self.source.slot_width.setValue(case.geometry.slot_width)
         self.source.mesh_layers.setValue(case.gap_layers)
         self.source.pitch.setValue(case.winding.y)
-        self.accept()
+        if self.isWindow():
+            self.accept()
+        else:
+            self.static_requested.emit()
+
+    def set_source_result(self, result):
+        if result.frames:
+            self.record = result
+            self.recordings.setCurrentIndex(-1)
+            self.recordings.setPlaceholderText("Résultat courant")
+            self.mode.setCurrentIndex(1)
 
     def compare(self):
         self.compare_record = None if self.compare_record else self.record
@@ -349,7 +408,7 @@ class Studio(QDialog):
             elif mode == 1:
                 self.inspector.present(self.record.case, None, mode,
                                        self.record.frames[self.frame.value()-1], self.ring)
-                self.sample(0.)
+                self.move_probe(self.probe_index.value())
             else:
                 self.inspector.present(*mesh_model(self.mesh), mode, self.mesh, self.artist, self.edges.isChecked())
         except (ValueError, TypeError, KeyError, AttributeError, RuntimeError, ImportError) as exc:
@@ -385,6 +444,9 @@ class Studio(QDialog):
         self.probe.clear()
         mode = self.mode.currentIndex()
         self.editor.setVisible(mode == 0)
+        self.static_button.setVisible(mode in (0, 1))
+        self.static_button.setEnabled(not self.worker)
+        self.fullscreen.setVisible(self.isWindow())
         self.heading.setText(("<b>MODÈLE   /   Coupe transversale</b>", "<b>HARMONIQUES   /   Bᵣ</b>",
                               "<b>DOMAINES   /   Maillage</b>", "<b>IDENTIFICATION</b>")[mode])
         instant = mode == 2 and self.part.currentText() == "Instantané"
@@ -396,7 +458,7 @@ class Studio(QDialog):
         self.vectors.setVisible(mode == 2)
         self.line.setVisible(mode == 2)
         self.scale.setVisible(mode in (1, 2))
-        for widget in (self.recordings, self.frame, self.baseline):
+        for widget in (self.recordings, self.frame, self.baseline, self.probe_index):
             widget.setVisible(mode == 1)
         for widget in (self.channel, self.part, self.edges):
             widget.setVisible(mode == 2)
@@ -409,7 +471,12 @@ class Studio(QDialog):
                 self.draw_design()
             elif mode == 1:
                 if self.record is None:
-                    self.record = self.source.result or fm.load_cache(self.recordings.currentData())
+                    if self.source.result and self.source.result.frames:
+                        self.record = self.source.result
+                    elif self.recordings.currentData() is not None:
+                        self.record = fm.load_cache(self.recordings.currentData())
+                    else:
+                        raise ValueError("Aucune archive disponible. Ouvrez Calcul statique pour lancer FEMM.")
                     self.recordings.setCurrentIndex(-1)
                     self.recordings.setPlaceholderText("Résultat courant")
                 self.draw_record()
@@ -498,6 +565,9 @@ class Studio(QDialog):
         self.frame.blockSignals(True)
         self.frame.setRange(1, len(result.frames))
         self.frame.blockSignals(False)
+        self.probe_index.blockSignals(True)
+        self.probe_index.setRange(1, len(result.frames[0].theta))
+        self.probe_index.blockSignals(False)
         k = self.frame.value()-1
         f = result.frames[k]
         case = result.case
@@ -517,6 +587,8 @@ class Studio(QDialog):
             if (other.case.n_frames, other.case.n_gap, other.case.winding.poles) != (
                     case.n_frames, case.n_gap, case.winding.poles):
                 raise ValueError("Comparaison impossible · grilles ou nombres de pôles différents. Libérez A.")
+            if k >= len(other.frames) or not np.allclose(other.frames[k].theta, f.theta, rtol=0, atol=1e-10):
+                raise ValueError("Grille angulaire différente ou image absente. Libérez A.")
             maximum = max(maximum, max(float(np.max(abs(frame.b_r))) for frame in other.frames))
         maximum = self.scale.value() or maximum
         self.ring.set_clim(-maximum, maximum)
@@ -526,15 +598,17 @@ class Studio(QDialog):
         _, reference = fm.analytic_fields(result)
         self.graph.plot(np.degrees(f.theta), reference[k], color=theme.color("orange"), lw=1.4)
         self.graph.set(xlabel="Angle mécanique (°)", ylabel="Bᵣ (T)", xlim=(0, 360))
-        self.graph.set_title("FEMM  /  Carter" if self.show_3d.isChecked() else "FEMM   /   Fondamental de Carter en orange")
+        self.graph.set_title("Bᵣ  /  Carter en orange", fontsize=10)
         self.graph.grid(alpha=.18)
         self.marker, = self.ax.plot([], [], "o", mec="#ffce53", mfc="none", ms=12, mew=2, zorder=5)
         self.cursor = self.graph.axvline(0, color=theme.color("muted"))
         for j in np.argsort(-spectrum)[:12]:
             QTreeWidgetItem(self.tree, [f"Ordre {j}    ·    {spectrum[j]:.5g} T"])
-        self.status.setText(f"Archive · Z {case.winding.z} · {case.winding.poles} pôles · {case.material} · {case.current:g} A crête · {len(f.theta)} points · "
+        origin = ("Archive FEMM" if result.cached else "FEMM · calcul en session") if result.solved else "Source sans indices de résolution"
+        method = ("résolu" if k in result.solved else "symétrie") if result.solved else "origine à vérifier"
+        self.status.setText(f"{origin} · Z {case.winding.z} · {case.winding.poles} pôles · {case.material} · {case.current:g} A crête · {len(f.theta)} points · "
                             f"ordre {p} : {spectrum[p]:.5g} T · " +
-                            ("résolu" if k in result.solved else "symétrie") +
+                            method +
                             "\nSonde circulaire · cliquez sur la coupe ou la courbe. Seul le cercle porte des valeurs de champ.")
         if other:
             first = other.frames[k]
@@ -543,18 +617,25 @@ class Studio(QDialog):
             self.graph.plot(np.degrees(f.theta), delta, color="#88ab8b", lw=.8)
             self.status.setText(self.status.text()+f"\nA violet {other.case.current:g} A · écart B−A vert · "
                                 f"RMS spatial {np.sqrt(np.mean(delta**2)):.5g} T à phase électrique égale")
-        self.sample(0)
+        self.sample(f.theta[self.probe_index.value()-1])
 
     def sample(self, angle):
         f = self.record.frames[self.frame.value()-1]
         i = int(np.argmin(abs(np.angle(np.exp(1j*(f.theta-angle))))))
+        self.probe_index.blockSignals(True)
+        self.probe_index.setValue(i+1)
+        self.probe_index.blockSignals(False)
         theta = f.theta[i]
         r = self.record.case.geometry.r_mid_gap
         if self.inspector and self.show_3d.isChecked():
             self.inspector.bridge.mark(r*np.cos(theta), r*np.sin(theta), self.record.case.geometry.stack/2+.25)
         self.marker.set_data([r*np.cos(theta)], [r*np.sin(theta)])
         self.cursor.set_xdata([np.degrees(theta)]*2)
-        self.probe.setText(f"θ {np.degrees(theta):.3f}°    ·    r {r:.3f} mm    ·    Bᵣ {f.b_r[i]:+.6g} T")
+        text = f"θ {np.degrees(theta):.3f}°   ·   r {r:.3f} mm   ·   Bᵣ {f.b_r[i]:+.6g} T"
+        if self.compare_record:
+            delta = f.b_r[i] - self.compare_record.frames[self.frame.value()-1].b_r[i]
+            text += f"   ·   Δ(B−A) {delta:+.6g} T"
+        self.probe.setText(text)
         self.canvas.draw_idle()
 
     def draw_mesh(self):
@@ -755,6 +836,7 @@ class Studio(QDialog):
                 return directory
             finally:
                 pythoncom.CoUninitialize()
+        self.static_button.setEnabled(False)
         self.worker = CoreWorker(run)
         self.apply_button.setEnabled(False)
         self.solve.setEnabled(False)

@@ -53,9 +53,31 @@ def current_text(peak: float) -> str:
     return f"{fr(peak)} A crête ({fr(fm.rms_from_peak(peak))} A eff)"
 
 
+class FieldImage(QLabel):
+    """Fit the entire source PNG including its colour bar after every layout change."""
+    source = None
+
+    def display(self, path):
+        self.source = QPixmap(str(path)) if path else None
+        if self.source is None or self.source.isNull():
+            self.setText("Carte spatiale indisponible pour cette image.")
+        else:
+            self.fit()
+
+    def fit(self):
+        if self.source is not None and not self.source.isNull():
+            self.setPixmap(self.source.scaled(self.size(), Qt.AspectRatioMode.KeepAspectRatio,
+                                               Qt.TransformationMode.SmoothTransformation))
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.fit()
+
+
 class FemDialog(QDialog):
     """Run the FEM model over one electrical period (or replay a saved run) and animate it."""
 
+    studio_requested = Signal()
     fem_done = Signal(object)  # io.femm_model.FemResult
     fem_failed = Signal(str)
 
@@ -188,7 +210,7 @@ class FemDialog(QDialog):
         root.addWidget(scroll_panel(left))
 
         right = QVBoxLayout()
-        self.image = QLabel("Aucune image : lancer le calcul FEMM.")
+        self.image = FieldImage("Aucune image : lancer le calcul FEMM.")
         self.image.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.image.setMinimumSize(320, 260)
         # the frame is scaled to the label, never the other way round: no overlap on a short screen
@@ -263,6 +285,9 @@ class FemDialog(QDialog):
     # --- run ------------------------------------------------------------------------
 
     def open_studio(self):
+        if not self.isWindow():
+            self.studio_requested.emit()
+            return
         from evlab.gui.em_studio import Studio
         self.btn_play.setChecked(False)
         self.studio = Studio(self)
@@ -299,9 +324,9 @@ class FemDialog(QDialog):
             if len(res.frames) == case.n_frames:  # complete run: kept in data/fem_cache
                 try:
                     saved = fm.save_cache(res)
-                except OSError:
-                    saved, warning = None, None
-            return res, saved
+                except (OSError, ValueError) as exc:
+                    warning = str(exc)
+            return res, saved, warning
 
         worker = CoreWorker(job)
         worker.signals.progress.connect(self._on_progress)
@@ -311,6 +336,7 @@ class FemDialog(QDialog):
         self.progress.setRange(0, len(fm.solved_indices(case)))
         self.progress.setValue(0)
         self.studio_button.setEnabled(False)
+        self.btn_cache.setEnabled(False)
         self.btn_run.setEnabled(False)
         self.btn_cancel.setEnabled(True)
         self.lbl_status.setText("Calcul FEMM en cours (construction du modèle, puis une résolution par image "
@@ -327,6 +353,8 @@ class FemDialog(QDialog):
         self.progress.setValue(k)
 
     def _on_finished(self, payload) -> None:
+        self._worker = None
+        self.btn_cache.setEnabled(self.combo_cache.count() > 0)
         result, saved, warning = payload
         self.show_result(result)
         if saved is not None:
@@ -338,6 +366,8 @@ class FemDialog(QDialog):
             theme.set_role(self.lbl_status, "error")
 
     def _on_failed(self, message: str) -> None:
+        self._worker = None
+        self.btn_cache.setEnabled(self.combo_cache.count() > 0)
         self.studio_button.setEnabled(True)
         self.btn_run.setEnabled(self.available)
         self.btn_cancel.setEnabled(False)
@@ -395,11 +425,7 @@ class FemDialog(QDialog):
 
     def _draw(self) -> None:
         f = self.result.frames[self.frame]
-        if f.png is not None:
-            self.image.setPixmap(QPixmap(str(f.png)).scaled(
-                self.image.size(), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
-        else:
-            self.image.setText("Carte spatiale indisponible pour cette image.")
+        self.image.display(f.png)
         deg = np.degrees(f.theta)
         self.curve_fem.setData(deg, f.b_r)
         self.curve_an.setData(deg, self.curves_an[self.frame])

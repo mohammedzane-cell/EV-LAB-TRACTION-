@@ -5,8 +5,9 @@ from dataclasses import replace
 from threading import Event
 from time import perf_counter
 
+import numpy as np
 import pyqtgraph as pg
-from PySide6.QtCore import Qt, QThreadPool, QTimer
+from PySide6.QtCore import Qt, QThreadPool, QTimer, Signal
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import (QSizePolicy, QButtonGroup, QCheckBox, QComboBox, QDialog, QFileDialog,
                                QFormLayout, QGridLayout, QGroupBox, QHBoxLayout, QLabel,
@@ -14,6 +15,7 @@ from PySide6.QtWidgets import (QSizePolicy, QButtonGroup, QCheckBox, QComboBox, 
 
 from evlab.core import foc, induction
 from evlab.gui import theme
+from evlab.gui.foc_vectors import VectorScope
 from evlab.gui.widgets import french_spin, scroll_panel
 from evlab.gui.workers import CoreWorker
 from evlab.io.foc_export import export_trace
@@ -49,7 +51,11 @@ PAGES = (
     ("Observateur", "Le modèle courant utilise iαβ et la vitesse codeur. Modifier R′₂ estimée pour étudier le déphasage.",
      (FLUX, ANGLE, ERROR, SLIP)),
 )
-COLORS = ("primary", "orange", "blue")
+
+def trace_colors():
+    return ("primary", "note", "info") if theme.current() == theme.LIGHT else ("primary", "orange", "light_blue")
+
+
 SCENARIOS = ("Vitesse", "Échelon de charge", "Freinage régénératif", "Inversion", "Couple")
 
 
@@ -79,8 +85,8 @@ class ControlPath(QWidget):
             item.setToolTip(note)
             item.setCheckable(True)
             item.setAutoDefault(False)
-            item.setStyleSheet("QPushButton { padding: 1px; } QPushButton:checked {border: 1px solid "
-                               +theme.color("primary")+";color:"+theme.color("primary")+";}")
+            item.setObjectName("controlBlock")
+            item.setAccessibleName(title)
             self.group.addButton(item, index)
         self.group.button(0).setChecked(True)
 
@@ -133,6 +139,7 @@ class ControlPath(QWidget):
                   ("Observateur", f"{d['estimate_Wb'][j]:.3f} Wb"))
         for k, (name, value) in enumerate(values):
             self.group.button(k).setText(name+"\n"+value)
+            self.group.button(k).setAccessibleName(f"{name} {value}")
 
 
 class TracePanel(QWidget):
@@ -145,27 +152,29 @@ class TracePanel(QWidget):
         self.legend.setMargin(4)
         self.legend.setWordWrap(True)
         self.legend.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-        self.legend.setStyleSheet("background:"+theme.color("card")+";font-size:12px;")
+        self.legend.setObjectName("traceLegend")
         self.plot = pg.PlotWidget()
         self.plot.setMinimumSize(100, 78)
         self.plot.showGrid(x=True, y=True, alpha=.17)
         self.plot.setLabel("bottom", "t", units="s")
         self.plot.getAxis("left").setWidth(57)
         self.plot.setMouseEnabled(x=True, y=False)
-        self.plot.setMenuEnabled(False)
+        self.plot.setMenuEnabled(True)
+        self.plot.setToolTip("Clic : curseur commun · molette : zoom · clic droit : exporter la courbe")
         theme.style_plot(self.plot)
         layout.addWidget(self.legend)
         layout.addWidget(self.plot, 1)
         self.cursor = pg.InfiniteLine(angle=90, pen=theme.pen("text", 1))
         self.plot.addItem(self.cursor, ignoreBounds=True)
         self.curves = [self.plot.plot(pen=theme.pen(color, 1.6, dash=(k == 1)))
-                       for k, color in enumerate(COLORS)]
+                       for k, color in enumerate(trace_colors())]
         for curve in self.curves:
             curve.setDownsampling(auto=True, method="peak")
             curve.setClipToView(True)
 
     def draw(self, spec, data):
         self.spec = spec
+        self.plot.setAccessibleName(spec[0])
         for curve in self.curves:
             curve.clear()
         for (name, _), curve in zip(spec[1:], self.curves):
@@ -178,12 +187,14 @@ class TracePanel(QWidget):
     def seek(self, data, index):
         title, *channels = self.spec
         values = " &nbsp; ".join(f'<span style="color:{theme.color(color)}">{text} {data[key][index]:.4g}</span>'
-                          for (key, text), color in zip(channels, COLORS))
+                          for (key, text), color in zip(channels, trace_colors()))
         self.legend.setText(f"<b>{title}</b> &nbsp; {values}")
         self.cursor.setValue(data["t_s"][index])
 
 
 class FocStudio(QDialog):
+    completed = Signal(object)
+
     def __init__(self, session, bridge, current, parent=None, winding=None):
         super().__init__(parent)
         self.setWindowTitle("EV-LAB   /   Commande vectorielle · RFOC")
@@ -198,14 +209,24 @@ class FocStudio(QDialog):
         self.timer = QTimer(self, interval=40)
         self.timer.timeout.connect(self.tick)
         layout = QHBoxLayout(self)
-        layout.addWidget(scroll_panel(self.editor(current)))
+        self.parameters = scroll_panel(self.editor(current))
+        layout.addWidget(self.parameters)
         main = QVBoxLayout()
         layout.addLayout(main, 1)
         head = QHBoxLayout()
         main.addLayout(head)
-        title = QLabel("RFOC   /   CODEUR")
-        title.setStyleSheet(f"color:{theme.color('primary')};font-size:17px;font-weight:700")
-        head.addWidget(title)
+        self.edit = button(head, "Réglages", lambda: self.parameters.setVisible(self.parameters.isHidden()))
+        self.scope = QComboBox()
+        self.scope.setAccessibleName("Vue scientifique ou courbe isolée")
+        self.scope.addItems(["4 courbes", "Vecteurs αβ / dq"])
+        self.scope.currentIndexChanged.connect(self.isolate)
+        head.addWidget(self.scope)
+        self.events = QComboBox()
+        self.events.setAccessibleName("Atteindre le premier échantillon d’un événement")
+        self.events.setToolTip("Premier échantillon de chaque événement détecté dans cet essai")
+        self.events.addItem("Événements")
+        self.events.activated.connect(self.jump_event)
+        head.addWidget(self.events)
         head.addStretch()
         self.show_motor = QCheckBox("Labo 3D")
         self.show_motor.toggled.connect(self.toggle_motor)
@@ -214,21 +235,23 @@ class FocStudio(QDialog):
         self.csv = button(head, "CSV…", self.export)
         self.start_button = button(head, "Simuler", self.start)
         self.start_button.setProperty("role", "primary")
+        self.scope.setToolTip("Comparer les vecteurs ou isoler une courbe. Cliquez sur un bloc pour revoir les quatre courbes.")
         self.path = ControlPath()
         main.addWidget(self.path)
         self.flow = self.path.group
         self.flow.idClicked.connect(self.draw)
         self.feedback = label()
+        self.feedback.setTextFormat(Qt.TextFormat.PlainText)
         main.addWidget(self.feedback)
         self.readings = QLabel()
         self.readings.setWordWrap(True)
-        self.readings.setStyleSheet(f"background:{theme.color('card')};padding:9px;"
-                                    f"border-left:3px solid {theme.color('primary')};font-size:14px;")
+        self.readings.setObjectName("studioReadout")
         main.addWidget(self.readings)
         self.split = QSplitter()
         self.split.setChildrenCollapsible(False)
         main.addWidget(self.split, 1)
-        charts = QWidget()
+        charts = self.charts = QWidget()
+        self.vectors = VectorScope()
         self.split.addWidget(charts)
         grid = QGridLayout(charts)
         grid.setContentsMargins(0, 0, 0, 0)
@@ -238,6 +261,8 @@ class FocStudio(QDialog):
             if k:
                 panel.plot.setXLink(self.panels[0].plot)
             panel.plot.scene().sigMouseClicked.connect(lambda event, view=panel.plot: self.click(event, view))
+        grid.addWidget(self.vectors, 0, 0, 2, 2)
+        self.vectors.hide()
         self.bar = QSlider(Qt.Orientation.Horizontal)
         self.bar.setAccessibleName("Temps simulé")
         self.bar.valueChanged.connect(self.seek)
@@ -247,6 +272,7 @@ class FocStudio(QDialog):
         self.run = button(controls, "Lecture", self.play)
         self.reset = button(controls, "Début", self.rewind)
         self.rate = QComboBox()
+        self.rate.setAccessibleName("Vitesse de lecture")
         for rate in (.01, .05, .25, 1.):
             self.rate.addItem(f"× {rate:g}", rate)
         self.rate.setCurrentIndex(1)
@@ -303,6 +329,7 @@ class FocStudio(QDialog):
 
         form = group("01   /   Essai")
         self.scenario = QComboBox()
+        self.scenario.setAccessibleName("Scénario de commande")
         self.scenario.addItems(SCENARIOS)
         self.scenario.setCurrentIndex(1)
         self.scenario.currentIndexChanged.connect(self.conditions)
@@ -382,7 +409,7 @@ class FocStudio(QDialog):
         try:
             cfg = self.settings()
         except ValueError as exc:
-            self.status.setText(str(exc))
+            self.status.setText(str(exc)+(" · courbes du dernier calcul" if self.result else ""))
             self.start_button.setEnabled(False)
             return
         self.start_button.setEnabled(True)
@@ -401,7 +428,7 @@ class FocStudio(QDialog):
 
     def enabled_trace(self, enabled):
         for ctl in (self.run, self.reset, self.bar, self.csv, self.pwm_button):
-            ctl.setEnabled(enabled)
+            ctl.setEnabled(enabled and (ctl is not self.csv or not getattr(self, "writing", False)))
 
     def start(self):
         if self.worker:
@@ -450,6 +477,18 @@ class FocStudio(QDialog):
         if max(d["rotor_Wb"]) > 1.01*result.settings.machine.nominal_flux:
             warnings.append("flux supérieur au nominal")
         self.result = result
+        self.events.clear()
+        self.events.addItem("Événements")
+        for title, active in (("Couple autorisé", (d["t_s"] >= result.settings.preflux) & d["oriented"].astype(bool)),
+                              ("Charge", d["load_Nm"] != 0), ("Limite U", d["voltage_limit"]),
+                              ("Limite I", d["current_limit"]), ("Limite C", d["torque_limit"]),
+                              ("Défluxage", d["weakening"]), ("Retour DC", d["dc_W"] < 0),
+                              ("Inversion", d["rpm"] < 0), ("Thermique", d["derating"]),
+                              ("Surintensité", d["overcurrent"])):
+            if np.any(active):
+                self.events.addItem(title, int(np.argmax(active)))
+        self.vectors.bind(result)
+        self.completed.emit(result)
         self.idle()
         theme.set_role(self.status, "error" if d["overcurrent"].any() else "muted")
         self.status.setText(("Limites rencontrées · "+" · ".join(warnings)) if warnings else
@@ -474,16 +513,53 @@ class FocStudio(QDialog):
                              f"    ·    crête {number('peak_A')} A    ·    prélevé {number('drawn_J')} J    ·    restitué {number('returned_J')} J"
                              f"    ·    résidu {number('residual_J')} J")
 
-    def draw(self):
+    def jump_event(self, index):
+        if self.result and index > 0:
+            self.pause()
+            self.fit()
+            self.bar.setValue(self.events.itemData(index))
+            self.events.setCurrentIndex(0)
+
+    def isolate(self):
+        index = self.scope.currentIndex()
+        for k, panel in enumerate(self.panels):
+            panel.setVisible(index == 0 or k == index-2)
+        self.vectors.setVisible(index == 1)
+        if self.result:
+            self.seek(self.bar.value())
+        if index != 1:
+            self.feedback.setText(self.note)
+
+    def on_theme_changed(self):
+        for panel in self.panels:
+            panel.cursor.setPen(theme.pen("text", 1))
+            for k, (curve, role) in enumerate(zip(panel.curves, trace_colors())):
+                curve.setPen(theme.pen(role, 1.6, dash=k == 1))
+        if self.motor_view:
+            self.motor_view.on_theme_changed()
+        if self.pwm_view:
+            self.pwm_view.on_theme_changed()
+        if self.result:
+            self.seek(self.bar.value())
+
+    def draw(self, block=None):
         _, note, plots = PAGES[self.flow.checkedId()]
         torque = self.result and self.result.settings.mode == "torque"
         if torque and self.flow.checkedId() == 0:
             note = "Couple direct · la vitesse évolue librement. Le flux estimé fixe la conversion entre C* et iq*."
+        self.note = note
         self.feedback.setText(note)
+        keep = self.scope.currentIndex()
+        self.scope.blockSignals(True)
+        while self.scope.count() > 2:
+            self.scope.removeItem(2)
+        self.scope.addItems([spec[0] for spec in plots])
+        self.scope.setCurrentIndex(keep if block is None else 0)
+        self.scope.blockSignals(False)
         if self.result:
             for panel, spec in zip(self.panels, plots):
                 panel.draw(spec[:2] if torque and spec == SPEED else spec, self.result.data)
-            self.seek(self.bar.value())
+        self.isolate()
 
     def click(self, event, view):
         if self.result and event.button() == Qt.MouseButton.LeftButton:
@@ -513,9 +589,12 @@ class FocStudio(QDialog):
         self.readings.setText(f"<b>{' · '.join(flags)}</b>　　Ce {d['torque_Nm'][j]:+.2f} N·m　　"
                               f"ψ̂r {d['estimate_Wb'][j]:.4f} Wb　　fgl {d['slip_Hz'][j]:+.2f} Hz　　"
                               f"Pdc {d['dc_W'][j]/1000:+.3f} kW　　τr {d['tau_s'][j]*1000:.2f} ms")
+        if self.scope.currentIndex() == 1:
+            self.vectors.seek(self.result, j)
+            self.feedback.setText(self.vectors.explanation())
         if self.motor_view and self.show_motor.isChecked():
             self.motor_view.display(self.result, j)
-        if self.pwm_view:
+        if self.pwm_view and self.pwm_view.isVisible():
             self.pwm_view.follow(self.result, j)
 
     def rewind(self):
@@ -567,6 +646,8 @@ class FocStudio(QDialog):
                 return
         if self.motor_view:
             self.motor_view.setVisible(enabled)
+            if enabled and self.width() < 1240:
+                self.parameters.hide()
             if enabled and self.result:
                 self.motor_view.display(self.result, self.bar.value())
 
@@ -577,13 +658,20 @@ class FocStudio(QDialog):
             def write(progress):
                 export_trace(path, result)
                 return path
+            self.writing = True
+            self.csv.setEnabled(False)
             self.writer = CoreWorker(write)
             self.writer.signals.finished.connect(self.exported)
-            self.writer.signals.failed.connect(self.status.setText)
+            self.writer.signals.failed.connect(self.finish_export)
             QThreadPool.globalInstance().start(self.writer)
 
     def exported(self, path):
-        self.status.setText(f"Export terminé · {path}")
+        self.finish_export(f"Export terminé · {path}")
+
+    def finish_export(self, message):
+        self.writing = False
+        self.csv.setEnabled(self.worker is None)
+        self.status.setText(message)
 
     def reject(self):
         self.pause()
