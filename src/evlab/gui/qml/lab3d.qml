@@ -10,6 +10,11 @@ Item {
     objectName: "lab3dRoot"
 
     property bool orthographic: false
+    property string isolatedGroup: ""
+    function shown(group, key) {
+        if (isolatedGroup !== "") return group === isolatedGroup
+        return bridge.visibleGroups[group] !== false && (group !== "body" || root.skinVisible(key))
+    }
     property bool inspection: bridge.scene === "studio"
 
     function project(x, y, z) { return view.mapFrom3DScene(Qt.vector3d(x, y, z)) }
@@ -79,7 +84,7 @@ Item {
                 // Keep end shields in view as the assembly opens, preserving manual orbit and zoom.
                 fieldOfView: root.inspection ? Math.min(115, (32 + 53 * bridge.explode) * Math.max(1, view.height / Math.max(1,view.width)))
                                              : 32 + (bridge.scene === "motor" ? 46 : 10) * bridge.explode
-                clipNear: 5
+                clipNear: bridge.scene === "powertrain" ? 30 : 5
                 clipFar: 80000
                 // head light: follows the camera
                 DirectionalLight { brightness: 0.55; ambientColor: Qt.rgba(0.22, 0.23, 0.25, 1.0) }
@@ -108,8 +113,8 @@ Item {
         Model {
             visible: bridge.scene === "powertrain" && bridge.quality !== "low"
             source: "#Cylinder"
-            y: -30
-            scale: Qt.vector3d(43, .58, 43)
+            y: -35
+            scale: Qt.vector3d(43, .42, 43)
             materials: PrincipledMaterial { baseColor: "#398295"; lighting: PrincipledMaterial.NoLighting }
         }
         Model {
@@ -128,7 +133,7 @@ Item {
                 property string partKey: modelData.key
                 objectName: "holder_" + partKey
                 property bool isBody: modelData.group === "body"
-                visible: bridge.visibleGroups[modelData.group] !== false && (!isBody || root.skinVisible(partKey))
+                visible: root.shown(modelData.group, partKey)
                 position: Qt.vector3d(modelData.origin[0] + modelData.explode[0] * bridge.explode,
                                       modelData.origin[1] + modelData.explode[1] * bridge.explode,
                                       modelData.origin[2] + modelData.explode[2] * bridge.explode)
@@ -184,7 +189,7 @@ Item {
             materials: PrincipledMaterial { lighting: PrincipledMaterial.NoLighting; baseColor: "#ffce53" }
         }
         Repeater3D {  // power-flow markers (powertrain scene, during playback)
-            model: bridge.bodyMode === "solid" && bridge.explode === 0 ? [] : bridge.particles
+            model: root.isolatedGroup !== "" || (bridge.bodyMode === "solid" && bridge.explode === 0) ? [] : bridge.particles
             delegate: Model {
                 required property var modelData
                 source: "#Sphere"
@@ -223,8 +228,7 @@ Item {
             id: tag
             required property var modelData
             property bool shown: ((bridge.labelsVisible && modelData.main) || bridge.selected === modelData.key)
-                                 && bridge.visibleGroups[modelData.group] !== false
-                                 && (modelData.group !== "body" || root.skinVisible(modelData.key))
+                                 && root.shown(modelData.group, modelData.key)
                                  && (bridge.scene !== "powertrain" || bridge.bodyMode !== "solid"
                                      || modelData.group === "body" || bridge.selected === modelData.key)
             property vector3d at: {

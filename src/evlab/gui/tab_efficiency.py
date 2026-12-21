@@ -169,6 +169,7 @@ class EfficiencyTab(QWidget):
         self.chip_demo.setVisible(False)
         head.addWidget(self.chip_demo)
         self.figure = Figure(figsize=(8, 6), layout="constrained")
+        self.figure.set_facecolor(theme.color("plot_bg"))
         self.canvas = FigureCanvasQTAgg(self.figure)
         self.canvas.setToolTip("Cliquez dans la carte : bilan de puissance au point de la grille le plus proche")
         self.canvas.mpl_connect("button_press_event", self._on_click)
@@ -184,23 +185,30 @@ class EfficiencyTab(QWidget):
 
         self.on_motor_changed(recompute=False)
 
-    def open_foc(self, *, show_motor=False, winding=None):
-        from evlab.gui.foc_studio import FocStudio
+    def foc_source(self, winding=None):
         bridge = replace(inverter.demo_inverter(self.spin_vdc.value(), self.spin_fsw.value()*1000),
                          modulation=self.combo_modulation.currentData())
-        self.foc = FocStudio(self.session, bridge, self.drive_settings().i_max, self.window(), winding)
+        return self.session.motor, bridge, self.drive_settings().i_max, winding
+
+    def open_foc(self, *, show_motor=False, winding=None):
+        from evlab.gui.foc_studio import FocStudio
+        _, bridge, limit, winding = self.foc_source(winding)
+        self.foc = FocStudio(self.session, bridge, limit, self.window(), winding)
         self.foc.show()
         self.foc.show_motor.setChecked(show_motor)
         self.foc.start()
         return self.foc
 
-    def _open_pwm(self) -> None:
-        from evlab.gui.pwm_lab import PwmLab
-
+    def pwm_source(self):
         params = self.settings().inverter_params or inverter.demo_inverter()
         volts = self.session.motor.v_phase
         if self._selected_ok() and self.emap.valid[self.selected]:
             volts = float(self.emap.v[self.selected])
+        return self.session.motor, params, volts
+
+    def _open_pwm(self) -> None:
+        from evlab.gui.pwm_lab import PwmLab
+        _, params, volts = self.pwm_source()
         PwmLab(params, volts, self).show()
 
     def _build_point_panel(self) -> QWidget:

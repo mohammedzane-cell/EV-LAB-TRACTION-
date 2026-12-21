@@ -141,6 +141,20 @@ class Lab3DTab(QWidget):
         self.telemetry.setMargin(8)
         self.telemetry.setVisible(False)
         self.stage.addWidget(self.telemetry)
+        selection = QHBoxLayout()
+        self.stage.addLayout(selection)
+        selection.addWidget(QLabel("Inspection"))
+        self.part_picker = QComboBox()
+        self.part_picker.setAccessibleName("Sélectionner une pièce en 3D")
+        self.part_picker.activated.connect(lambda i: self.select(self.part_picker.itemData(i)))
+        selection.addWidget(self.part_picker, 1)
+        self.isolate = QCheckBox("Isoler le groupe")
+        self.isolate.setToolTip("Masquer les autres groupes sans modifier les cases de visibilité.")
+        self.isolate.toggled.connect(self._isolate)
+        selection.addWidget(self.isolate)
+        self.ortho = QCheckBox("Orthographique")
+        self.ortho.toggled.connect(self._projection)
+        selection.addWidget(self.ortho)
         self.placeholder = QLabel("Scène 3D : elle s'affiche à l'ouverture de l'onglet.")
         self.placeholder.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.stage.addWidget(self.placeholder, 1)
@@ -347,6 +361,7 @@ class Lab3DTab(QWidget):
         errors = [e.toString() for e in self.view.errors()]
         if errors:
             raise RuntimeError("lab3d.qml: " + "; ".join(errors))
+        self._projection()
         self.stage.replaceWidget(self.placeholder, self.view)
         self.placeholder.hide()
         api = self.view.quickWindow().rendererInterface().graphicsApi()
@@ -355,6 +370,8 @@ class Lab3DTab(QWidget):
             self.lbl_render.setText("Rendu 3D indisponible sur cette plateforme graphique (rendu logiciel, sans "
                                     "API 3D) : les commandes, la sélection et les valeurs restent actives.")
             self.lbl_render.setVisible(True)
+            self.view.hide()
+            self.stage.addStretch(1)
         return self.render_ok
 
     def showEvent(self, event) -> None:  # noqa: N802 (Qt API)
@@ -402,6 +419,10 @@ class Lab3DTab(QWidget):
             centre, radius = (0.0, 0.35, 0.0), 1.45
         self.parts = {p.key: p for p in parts}
         labels = {k: NAMES[k] for k in self.parts}
+        self.part_picker.clear()
+        self.part_picker.addItem("Toutes les pièces", "")
+        for key, name in labels.items():
+            self.part_picker.addItem(name, key)
         self.bridge.set_parts(scene, parts, labels, centre, radius, main=set(LABELLED[scene]))
         self.chk_cut.setEnabled(scene == "motor")
         self.combo_body.setVisible(scene == "powertrain")
@@ -732,11 +753,26 @@ class Lab3DTab(QWidget):
 
     # --- selection ---------------------------------------------------------------------------
 
+    def _projection(self):
+        if self.view and self.view.rootObject():
+            self.view.rootObject().setProperty("orthographic", self.ortho.isChecked())
+
+    def _isolate(self):
+        if self.view and self.view.rootObject():
+            part = self.parts.get(self.bridge.selected)
+            group = part.group if part and self.isolate.isChecked() else ""
+            self.view.rootObject().setProperty("isolatedGroup", group)
+
     def select(self, key: str) -> None:
         """Select a part as a click would."""
         self.bridge.pick(key)
 
     def _show_selection(self, key: str, announce: bool = True) -> None:
+        self.part_picker.setCurrentIndex(max(0, self.part_picker.findData(key)))
+        self.isolate.setEnabled(key in self.parts)
+        if key not in self.parts:
+            self.isolate.setChecked(False)
+        self._isolate()
         if not key or key not in self.parts:
             self.lbl_selected.setText("Aucune pièce sélectionnée. Cliquez une pièce dans la scène.")
             return

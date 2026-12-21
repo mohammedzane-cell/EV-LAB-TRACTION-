@@ -1,9 +1,4 @@
-"""EV-LAB main window: sidebar navigation, workspace header, eight workspaces sharing one Session.
-
-Seven engineering workspaces (one motor, one chain) and the course. The workspaces stay pages of a
-QTabWidget (self.tabs, its tab bar hidden): every connection between them is unchanged; the
-sidebar and the header only navigate and show context. Presentation only.
-"""
+"""EV-LAB shell. The nine course indices stay stable alongside lazy, persistent studios."""
 
 from __future__ import annotations
 
@@ -11,7 +6,7 @@ import datetime as dt
 from pathlib import Path
 
 from PySide6.QtCore import QSize, Qt, QThreadPool, Signal
-from PySide6.QtGui import QAction, QActionGroup, QFont, QKeySequence
+from PySide6.QtGui import QAction, QActionGroup, QFont, QIcon, QKeySequence
 from PySide6.QtWidgets import (
     QApplication,
     QButtonGroup,
@@ -22,6 +17,8 @@ from PySide6.QtWidgets import (
     QLabel,
     QMainWindow,
     QProgressBar,
+    QScrollArea,
+    QMessageBox,
     QSizePolicy,
     QStackedWidget,
     QTabWidget,
@@ -30,7 +27,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from evlab import __version__
 from evlab.core.session import Session
+from evlab.gui.studios import StudioPage, STUDIOS, choose_destination
 from evlab.gui import glyphs, theme
 from evlab.gui.dashboard import Dashboard
 from evlab.gui.tab_cours import CoursTab
@@ -46,9 +45,9 @@ from evlab.gui.widgets import ElidedLabel, chip, empty_state, external_legends, 
 from evlab.gui.workers import CoreWorker, collect_garbage_in_gui_thread
 from evlab.io import cours
 
-PRODUCT = "EV-LAB"
-PRODUCT_SUBTITLE = "ELECTRIC TRACTION RESEARCH STUDIO"
-WINDOW_TITLE = "EV-LAB · Electric Traction Research Studio — ENP Alger, ME3"
+PRODUCT = "EV-LAB TRACTION"
+PRODUCT_SUBTITLE = "Electric Machines & Electric Mobility Research Studio"
+WINDOW_TITLE = f"{PRODUCT} · {PRODUCT_SUBTITLE} — ENP Alger, ME3"
 MIN_SIZE = (1100, 650)  # logical px: every tab stays usable down to this size (left panels scroll)
 DEFAULT_SIZE = (1280, 800)
 SMALL_SCREEN = (1440, 900)  # available screen below this: open maximised (e.g. 1366×768, 1920×1080 at 150 %)
@@ -70,8 +69,14 @@ LAB3D_INDEX = 8  # « 9 · Labo 3D »
 
 
 # sidebar: one entry per workspace, grouped by engineering domain; the caption is the header's subtitle
-NAV_GROUPS = (("Machine", (0, 1, 2)), ("Véhicule", (3, 4)), ("Électromagnétisme", (5,)), ("Conception", (6,)),
-              ("Laboratoire 3D", (8,)), ("Ressources", (7,)))
+NAV_GROUPS = (
+    ("Machines électriques", (0, 1, 2)),
+    ("Conversion et commande", ("pwm", "foc")),
+    ("Électromagnétisme", (5, "fem")),
+    ("Mobilité électrique", (3, 4)),
+    ("Conception et essais", (6, 8)),
+    ("Académie", (7,)),
+)
 CAPTIONS = (
     "Schéma équivalent en Γ identifié à partir des essais DC, à vide, rotor bloqué et en charge",
     "Enveloppe couple–vitesse du moteur identifié, sous loi V/f puis défluxage",
@@ -83,10 +88,10 @@ CAPTIONS = (
     "Les lois de chaque espace de travail, dans la notation du cours, avec les nombres de l'application",
     "Moteur et chaîne de traction en 3D, animés par le cycle simulé : vitesses, puissances, SOC, températures",
 )
-SIDEBAR_WIDTH = 224  # px, expanded
+SIDEBAR_WIDTH = 244  # px, expanded
 SIDEBAR_COMPACT = 60  # px, icons only
 MOTOR_CONTEXT_WIDTH = 300  # px: the motor label of the header is elided beyond (full text in its tooltip)
-AUTO_COMPACT_BELOW = 1440  # window width (px) under which the sidebar starts compact (laptops keep their workspace width)
+AUTO_COMPACT_BELOW = 1320  # window width (px) under which the sidebar starts compact (laptops keep their workspace width)
 # hint shown over a workspace's plots while they are empty: the next action (empty state)
 EMPTY_HINTS = {
     0: "Chargez les essais (ou « Charger la démo »), puis « Identifier ».",
@@ -144,6 +149,10 @@ class MainWindow(QMainWindow):
         collect_garbage_in_gui_thread()  # never in a worker thread: PySide would crash finalising Qt objects there
         self.session = session if session is not None else Session()
         self.setWindowTitle(WINDOW_TITLE)
+        self.setWindowIcon(QIcon(glyphs.logo(theme.color("primary"), theme.color("text"), 64)))
+        self.studios: dict[str, StudioPage] = {}
+        self.studio_buttons = {}
+        self._focused = False
         self.setMinimumSize(*MIN_SIZE)
         self.resize(*DEFAULT_SIZE)
 
@@ -154,7 +163,7 @@ class MainWindow(QMainWindow):
         self.busy_bar.setTextVisible(False)
         self.busy_bar.setVisible(False)
         self.statusBar().addPermanentWidget(self.busy_bar)
-        self.statusBar().addPermanentWidget(QLabel("Python 3 · PySide6"))
+        self.statusBar().addPermanentWidget(QLabel(f"EV-LAB  {__version__}    ·    ENP Alger  /  ME3"))
 
         self.tabs = WorkspaceStack()
         self.tabs.setDocumentMode(True)
@@ -190,6 +199,8 @@ class MainWindow(QMainWindow):
         pl.setContentsMargins(10, 6, 10, 2)
         self.dashboard = Dashboard()
         self.dashboard.open_workspace.connect(self.show_workspace)
+        inspect_plots(self.dashboard)
+        self.dashboard.open_studio.connect(self.show_studio)
         self.pages = QStackedWidget()
         self.pages.addWidget(self.tabs)
         self.pages.addWidget(self.dashboard)
@@ -222,6 +233,8 @@ class MainWindow(QMainWindow):
         # tabs 2, 3 → tab 4: the vehicle uses the envelope and the loss map; its cycle goes back to tab 3
         veh_tab = self.tabs.widget(3)
         veh_tab.simulation_done.connect(self._record_cycle)
+        veh_tab.forward_done.connect(self.dashboard.record_forward)
+        veh_tab.forward_invalidated.connect(self.dashboard.invalidate_forward)
         veh_tab.simulation_failed.connect(self.dashboard.status.setText)
         veh_tab.busy.connect(self.dashboard.set_busy)
         if hasattr(veh_tab, "on_envelope"):
@@ -245,6 +258,9 @@ class MainWindow(QMainWindow):
             veh_tab.forward_inspect_requested.connect(lab.inspect_forward)
             th_tab.thermal_done.connect(lambda r: lab.on_thermal(r, th_tab.cycle[0] if th_tab.cycle else None))
             win_tab.winding_changed.connect(lab.on_winding)
+            win_tab.winding_changed.connect(self.update_sources)
+            env_tab.envelope_done.connect(self.update_sources)
+            eff_tab.map_done.connect(self.update_sources)
             lab.foc_button.show()
             lab.foc_button.clicked.connect(lambda: eff_tab.open_foc(show_motor=True, winding=lab.winding))
             lab.thermal_request = th_tab.compute
@@ -286,7 +302,7 @@ class MainWindow(QMainWindow):
         wf = self.wordmark.font()
         wf.setLetterSpacing(QFont.SpacingType.PercentageSpacing, 97)
         self.wordmark.setFont(wf)
-        self.subtitle = QLabel(PRODUCT_SUBTITLE.replace(" RESEARCH", "\nRESEARCH"))
+        self.subtitle = QLabel("MACHINES ÉLECTRIQUES\nET MOBILITÉ")
         self.subtitle.setObjectName("subtitle")
         f = self.subtitle.font()
         f.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 1.2)
@@ -310,6 +326,26 @@ class MainWindow(QMainWindow):
         self.btn_home.clicked.connect(self.show_dashboard)
         self.nav_group.addButton(self.btn_home)
         lay.addWidget(self.btn_home)
+        self.search_button = QToolButton()
+        self.search_button.setObjectName("navItem")
+        self.search_button.setText("Rechercher     Ctrl+K")
+        self.search_button.setAccessibleName("Rechercher un espace ou une expérience")
+        self.search_button.setToolTip("Rechercher un espace ou une expérience (Ctrl+K)")
+        self.search_button.clicked.connect(self.search)
+        self.search_button.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.search_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        lay.addWidget(self.search_button)
+        self.navigation = QScrollArea()
+        self.navigation.setWidgetResizable(True)
+        self.navigation.setFrameShape(QFrame.Shape.NoFrame)
+        self.navigation.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        entries = QWidget()
+        entries.setObjectName("navEntries")
+        self.navigation.setWidget(entries)
+        lay.addWidget(self.navigation, 1)
+        nav = QVBoxLayout(entries)
+        nav.setContentsMargins(0, 0, 0, 0)
+        nav.setSpacing(0)
         self.nav_buttons: list[QToolButton] = [None] * self.tabs.count()  # type: ignore[list-item]
         self.nav_group_labels: list[QLabel] = []
         for group, indices in NAV_GROUPS:
@@ -318,12 +354,33 @@ class MainWindow(QMainWindow):
             gf = gl.font()
             gf.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 1.0)
             gl.setFont(gf)
-            lay.addWidget(gl)
+            nav.addWidget(gl)
             self.nav_group_labels.append(gl)
             for k in indices:
-                lay.addLayout(self._nav_row(k))
-        lay.addStretch(1)
-        self.chain_note = QLabel("Un moteur, une chaîne : le moteur identifié en 01 alimente 02 à 07 et la 3D (09).")
+                if isinstance(k, int):
+                    nav.addLayout(self._nav_row(k))
+                    continue
+                title, note, shortcut = STUDIOS[k]
+                button = QToolButton()
+                button.setObjectName("navItem")
+                button.setCheckable(True)
+                button.setText(title)
+                button.setAccessibleName(title)
+                button.setToolTip(f"{note} ({shortcut})")
+                button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+                button.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+                button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+                button.setIconSize(QSize(18, 18))
+                self.studio_buttons[k] = button
+                self.nav_group.addButton(button)
+                button.clicked.connect(lambda _=False, key=k: self.show_studio(key))
+                nav.addWidget(button)
+                action = QAction(title, self)
+                action.setShortcut(shortcut)
+                action.triggered.connect(button.click)
+                self.addAction(action)
+        nav.addStretch(1)
+        self.chain_note = QLabel("01 → 02 → 03 → 04 → 05\nLes studios gardent une copie locale.")
         self.chain_note.setObjectName("chainNote")
         self.chain_note.setWordWrap(True)
         lay.addWidget(self.chain_note)
@@ -331,6 +388,7 @@ class MainWindow(QMainWindow):
         foot.setContentsMargins(10, 8, 10, 0)
         self.btn_collapse = QToolButton()
         self.btn_collapse.setObjectName("collapse")
+        self.btn_collapse.setAccessibleName("Réduire ou déployer la navigation")
         self.btn_collapse.setToolTip("Réduire / déployer la barre latérale")
         self.btn_collapse.setIconSize(QSize(16, 16))
         self.btn_collapse.clicked.connect(lambda: self.set_sidebar_compact(not self.sidebar_compact(), user=True))
@@ -349,6 +407,7 @@ class MainWindow(QMainWindow):
         btn.setObjectName("navItem")
         btn.setCheckable(True)
         btn.setText(f"{num}   {tab_label(name)}")  # « & » escaped: Qt would read it as a shortcut marker
+        btn.setAccessibleName(name)
         btn.setToolTip(f"{tab.title} — {CAPTIONS[k]} (Ctrl+{k + 1})")
         btn.setFocusPolicy(Qt.FocusPolicy.TabFocus)  # keyboard focus ring, but a click does not leave one
         btn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
@@ -410,20 +469,30 @@ class MainWindow(QMainWindow):
         self.btn_ws_report = QToolButton()
         self.btn_ws_report.setObjectName("headerAction")
         self.btn_ws_report.setText("Rapport PDF")
-        self.btn_ws_report.setToolTip("Rapport PDF de toute la session (Fichier → Exporter PDF…, Ctrl+P)")
+        self.btn_ws_report.setToolTip("Rapport de session 01 à 07 · études locales exclues (Ctrl+P)")
         self.btn_ws_report.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         for b in (self.btn_ws_course, self.btn_ws_report):
             b.setIconSize(QSize(16, 16))
             lay.addWidget(b, 0, Qt.AlignmentFlag.AlignVCenter)
+        self.focus_button = QToolButton()
+        self.focus_button.setObjectName("headerAction")
+        self.focus_button.setToolTip("Plein écran / restaurer (F11)")
+        self.focus_button.setAccessibleName("Plein écran ou restaurer")
+        self.focus_button.clicked.connect(self.toggle_focus)
+        lay.addWidget(self.focus_button)
         return head
 
     def _style_shell(self) -> None:
         """Icons of the shell in the colours of the current theme."""
         pal = theme.palette()
         self.logo.setPixmap(glyphs.logo(pal["primary"], pal["text"], 30))
-        self.wordmark.setText(f"EV<span style='color:{pal['primary']}'>-</span>LAB")
+        self.wordmark.setText(f"EV<span style='color:{pal['primary']}'>-</span>LAB <span style='color:{pal['primary']};font-size:9pt'>TRACTION</span>")
         for k, btn in enumerate(self.nav_buttons):
             btn.setIcon(glyphs.icon(glyphs.WORKSPACE_GLYPHS[k], pal["muted"], 18, active=pal["primary"]))
+        for name, button in self.studio_buttons.items():
+            button.setIcon(glyphs.icon(name, pal["muted"], 18, active=pal["primary"]))
+        self.search_button.setIcon(glyphs.icon("search", pal["muted"], 18))
+        self.focus_button.setIcon(glyphs.icon("focus", pal["primary"] if self._focused else pal["text"], 16))
         self.btn_home.setIcon(glyphs.icon("overview", pal["muted"], 18, active=pal["primary"]))
         self.btn_ws_course.setIcon(glyphs.icon("help", pal["text"], 16))
         self.btn_ws_report.setIcon(glyphs.icon("report", pal["text"], 16))
@@ -437,6 +506,8 @@ class MainWindow(QMainWindow):
         tab = self.tabs.widget(k)
         num, name = workspace_label(tab.title)
         self.nav_buttons[k].setChecked(True)
+        self.navigation.ensureWidgetVisible(self.nav_buttons[k], 0, 12)
+        self.statusBar().showMessage(self.motor_text if hasattr(self, "motor_text") else "")
         self.ws_index.setText(num)
         self.ws_title.setText(name)
         self.ws_caption.setText(CAPTIONS[k])
@@ -449,6 +520,117 @@ class MainWindow(QMainWindow):
         else:
             self.tabs.setCurrentIndex(index)
         self._focus_page()
+
+    def update_sources(self):
+        for key, page in self.studios.items():
+            page.check_source(self.studio_source(key))
+
+    def studio_source(self, key):
+        efficiency = self.tabs.widget(2)
+        winding = self.tabs.widget(5).winding
+        if key == "foc":
+            return efficiency.foc_source(winding)
+        if key == "pwm":
+            return efficiency.pwm_source()
+        return self.session.motor, winding
+
+    def show_studio(self, key):
+        source = self.studio_source(key)
+        fresh = key not in self.studios
+        if fresh:
+            if key == "fem" and source[1] is None:
+                self.show_workspace(5)
+                self.statusBar().showMessage("Bobinage invalide. Corrigez le nombre d’encoches, les pôles ou le pas.")
+                return
+            page = StudioPage(key, self.session, source)
+            self.studios[key] = page
+            self.pages.addWidget(page)
+            if self.large_ticks.isChecked():
+                self.plot_fonts()
+            page.reset_requested.connect(lambda: self.reload_studio(key))
+            page.completed.connect(self.dashboard.record_foc)
+        page = self.studios[key]
+        page.check_source(source)
+        self.pages.setCurrentWidget(page)
+        button = self.studio_buttons[key]
+        button.setChecked(True)
+        self.navigation.ensureWidgetVisible(button, 0, 12)
+        title, note, _ = STUDIOS[key]
+        self.ws_index.setText("LAB")
+        self.ws_title.setText(title)
+        self.ws_caption.setText(note)
+        self.btn_ws_course.show()
+        self.statusBar().showMessage("Étude locale · le rapport de session couvre les espaces 01 à 07.")
+        if fresh and key == "foc":
+            page.instrument.start()
+        return page.instrument
+
+    def reload_studio(self, key):
+        page = self.studios[key]
+        if page.busy():
+            self.statusBar().showMessage("Calcul ou export en cours. Attendez sa fin avant de reprendre la session.")
+            return
+        if key == "fem" and self.studio_source(key)[1] is None:
+            self.statusBar().showMessage("Corrigez le bobinage avant de reprendre la session.")
+            return
+        if QMessageBox.question(self, "Reprendre la session",
+                "Remplacer les réglages et les résultats locaux du studio par un nouvel essai ? "
+                "Les données non exportées seront perdues.", defaultButton=QMessageBox.StandardButton.No
+                ) == QMessageBox.StandardButton.Yes:
+            del self.studios[key]
+            self.pages.removeWidget(page)
+            page.deleteLater()
+            self.show_studio(key)
+
+    def toggle_focus(self):
+        self._focused = not self._focused
+        if self._focused:
+            self._maximised = self.isMaximized()
+            self.showFullScreen()
+        elif self._maximised:
+            self.showMaximized()
+        else:
+            self.showNormal()
+        self.sidebar.setVisible(not self._focused)
+        self.statusBar().setVisible(not self._focused)
+        self._style_shell()
+
+    def search(self):
+        entries = [("Vue d’ensemble", "Session et historique · Ctrl+0", self.show_dashboard)]
+        for _, keys in NAV_GROUPS:
+            for key in keys:
+                if isinstance(key, int):
+                    entries.append((self.tabs.widget(key).title, f"{CAPTIONS[key]} · Ctrl+{key+1}",
+                                    lambda k=key: self.show_workspace(k)))
+                else:
+                    title, note, shortcut = STUDIOS[key]
+                    entries.append((title, f"{note} · {shortcut}", lambda k=key: self.show_studio(k)))
+        entries.extend([
+            ("Batterie et bilan du pack", "SOC · énergie · cycle imposé", self.open_battery),
+            ("Entrefer FEM", "Sonde circulaire et spectre des résultats disponibles", self.open_recording),
+            ("Parcours découverte", "Mobilité · histoire · défis", self.course.open_discovery),
+            ("Expérimenter le glissement", "Académie · machine asynchrone", self.course.open_slip_lab),
+            ("Rapport PDF", "Exporter la session · Ctrl+P", self.act_pdf.trigger),
+            ("Classeur Excel", "Exporter la session · Ctrl+E", self.act_excel.trigger),
+        ])
+        choose_destination(self, entries)
+
+    def open_battery(self):
+        self.show_workspace(3)
+        vehicle = self.tabs.widget(3)
+        if vehicle.mode.isEnabled():
+            vehicle.mode.setCurrentIndex(0)
+        if vehicle.mode.currentIndex() == 0:
+            vehicle.cycle_tabs.setCurrentWidget(vehicle.balance_table)
+            vehicle.spin_soc0.setFocus()
+        else:
+            self.statusBar().showMessage("Essai direct en cours. Ouvrez le bilan après le calcul.")
+
+    def open_recording(self):
+        instrument = self.show_studio("fem")
+        if instrument:
+            self.studios["fem"].open_design()
+            instrument.mode.setCurrentIndex(1)
 
     def _record_cycle(self, result: tuple) -> None:
         self.dashboard.record_run(result)
@@ -463,6 +645,7 @@ class MainWindow(QMainWindow):
     def show_dashboard(self) -> None:
         """Open the session overview without triggering a simulation."""
         self._refresh_dashboard()
+        self.statusBar().showMessage("Ctrl+K   Accès direct     ·     F11   Plein écran     ·     Double-clic sur une courbe pour l’inspecter")
         self.pages.setCurrentWidget(self.dashboard)
         self.btn_home.setChecked(True)
         self.ws_index.clear()
@@ -488,7 +671,7 @@ class MainWindow(QMainWindow):
             self._compact_user = compact
         self.sidebar.setFixedWidth(SIDEBAR_COMPACT if compact else SIDEBAR_WIDTH)
         style = Qt.ToolButtonStyle.ToolButtonIconOnly if compact else Qt.ToolButtonStyle.ToolButtonTextBesideIcon
-        for btn in [self.btn_home, *self.nav_buttons]:
+        for btn in [self.btn_home, self.search_button, *self.nav_buttons, *self.studio_buttons.values()]:
             btn.setToolButtonStyle(style)
         for w in (self.wordmark, self.subtitle, self.chain_note, *self.nav_group_labels, *self.help_buttons):
             w.setVisible(not compact)
@@ -526,6 +709,8 @@ class MainWindow(QMainWindow):
         self.theme_actions[name].setChecked(True)
         self.dashboard.restyle()
         self._style_shell()
+        for page in self.studios.values():
+            page.instrument.on_theme_changed()
         for k in range(self.tabs.count()):
             tab = self.tabs.widget(k)
             if hasattr(tab, "on_theme_changed"):
@@ -543,6 +728,8 @@ class MainWindow(QMainWindow):
     def course_for_current_tab(self) -> bool:
         """F1: the course page of the tab on screen (tab 8 stays where it is)."""
         k = self.tabs.currentIndex()
+        if isinstance(self.pages.currentWidget(), StudioPage):
+            return self.open_course(cours.TABS[5 if self.pages.currentWidget().key == "fem" else 2])
         if self.pages.currentWidget() is self.dashboard or k == LAB3D_INDEX:
             return self.open_course()
         if k == COURSE_INDEX:
@@ -598,6 +785,15 @@ class MainWindow(QMainWindow):
         menu.addSeparator()
         menu.addAction(act_quit)
         view = self.menuBar().addMenu("Affichage")
+        find = view.addAction("Rechercher un espace…")
+        find.setShortcut("Ctrl+K")
+        find.triggered.connect(self.search)
+        focus = view.addAction("Plein écran / restaurer")
+        focus.setShortcut("F11")
+        focus.triggered.connect(self.toggle_focus)
+        self.large_ticks = view.addAction("Agrandir les axes des courbes")
+        self.large_ticks.setCheckable(True)
+        self.large_ticks.toggled.connect(self.plot_fonts)
         self.act_home = view.addAction("Vue d’ensemble")
         self.act_home.setShortcut(QKeySequence("Ctrl+0"))
         self.act_home.triggered.connect(self.show_dashboard)
@@ -611,6 +807,7 @@ class MainWindow(QMainWindow):
         self.act_course_tab.triggered.connect(self.course_for_current_tab)
         aide.addAction(self.act_course)
         aide.addAction(self.act_course_tab)
+        aide.addAction("À propos d’EV-LAB TRACTION", self.about)
         group = QActionGroup(self)
         group.setExclusive(True)
         self.theme_actions: dict[str, QAction] = {}
@@ -627,6 +824,26 @@ class MainWindow(QMainWindow):
             tab1.btn_pdf.setEnabled(True)
             tab1.btn_pdf.setToolTip("Rapport PDF de toute la session (menu Fichier)")
             tab1.btn_pdf.clicked.connect(self.act_pdf.trigger)
+
+    def plot_fonts(self):
+        import pyqtgraph as pg
+        for plot in self.findChildren(pg.PlotWidget):
+            plot.setProperty("tickExtra", 2 if self.large_ticks.isChecked() else 0)
+            theme.style_plot(plot)
+
+    def about(self):
+        from PySide6 import __version__ as qt_version
+        from evlab.io import femm_model
+        available, reason = femm_model.femm_available()
+        msg = QMessageBox(self)
+        msg.setWindowTitle("À propos")
+        msg.setIconPixmap(glyphs.logo(theme.color("primary"), theme.color("text"), 64))
+        msg.setText(f"<b>{PRODUCT} · {__version__}</b><br>{PRODUCT_SUBTITLE}")
+        msg.setInformativeText("École Nationale Polytechnique, Alger · ME3\nMachines électriques · projet pédagogique"
+            f"\n\nPySide6 {qt_version} · FEMM " + ("détecté, calcul à vérifier" if available else reason)
+            + f"\n{len(femm_model.cached_runs())} enregistrements disponibles hors ligne."
+            "\n\nCtrl+K   Rechercher    ·    F11   Plein écran    ·    F1   Cours")
+        msg.exec()
 
     def _export_dialog(self, kind: str) -> None:
         group, ok = QInputDialog.getText(self, "Rapport", "Groupe / auteurs :", text=self.group)
@@ -727,6 +944,7 @@ class MainWindow(QMainWindow):
     def _on_motor_published(self, _motor) -> None:
         """Tab 1 published a motor: update the status bar and let the other tabs recompute."""
         self.refresh_status(keep_message=True)
+        self.update_sources()
         for i in range(self.tabs.count()):
             tab = self.tabs.widget(i)
             if hasattr(tab, "on_motor_changed"):

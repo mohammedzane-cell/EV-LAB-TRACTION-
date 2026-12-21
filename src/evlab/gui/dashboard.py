@@ -17,7 +17,7 @@ from evlab.core import circuit
 from evlab.core.battery import PackParams
 from evlab.core.session import MotorParams
 from evlab.core.vehicle import Vehicle
-from evlab.gui import theme
+from evlab.gui import glyphs, theme
 from evlab.gui.format import fr
 from evlab.gui.widgets import ElidedLabel, KpiTile, card, muted, section_header
 from evlab.io.paths import data_dir
@@ -49,6 +49,7 @@ class Dashboard(QScrollArea):
     """Read-only overview of the live configuration and the five latest completed cycle summaries."""
 
     open_workspace = Signal(int)
+    open_studio = Signal(str)
     history_limit = 5
 
     def __init__(self) -> None:
@@ -75,6 +76,26 @@ class Dashboard(QScrollArea):
         mast.addWidget(self.course_button)
         layout.addLayout(mast)
 
+        routes = QHBoxLayout()
+        self.routes = {}
+        for key, title, tip in (
+            (1, "Enveloppe", "Limites de couple et puissance du moteur actif"),
+            (2, "Rendement", "Carte et bilan des pertes au point choisi"),
+            ("pwm", "Onduleur MLI", "Examiner les états de commutation d’une période"),
+            ("foc", "Studio FOC", "Lancer un échelon de charge ou reprendre votre essai"),
+            (5, "Bobinage", "Étudier le pas, la FMM et les harmoniques"),
+            ("fem", "Studio FEMM", "Inspecter la coupe et les archives d’entrefer")):
+            if isinstance(key, int):
+                button = self._link(title, key)
+            else:
+                button = QPushButton(title)
+                button.clicked.connect(lambda _=False, k=key: self.open_studio.emit(k))
+            button.setObjectName("route")
+            button.setToolTip(tip)
+            button.setAccessibleName(title)
+            self.routes[key] = button
+            routes.addWidget(button, 1)
+        layout.addLayout(routes)
         equipment = QHBoxLayout()
         equipment.setSpacing(12)
         rig, rl, head = card("Plateforme de traction")
@@ -146,6 +167,12 @@ class Dashboard(QScrollArea):
         self.status.setTextFormat(Qt.TextFormat.PlainText)
         self.status.setWordWrap(True)
         hl.addWidget(self.status)
+        self.foc_summary = ElidedLabel()
+        self.foc_summary.hide()
+        hl.addWidget(self.foc_summary)
+        self.direct = ElidedLabel()
+        self.direct.hide()
+        hl.addWidget(self.direct)
         self.metrics = QWidget()
         row = QHBoxLayout(self.metrics)
         row.setContentsMargins(0, 0, 0, 0)
@@ -178,6 +205,7 @@ class Dashboard(QScrollArea):
     def set_configuration(self, group: str, motor: MotorParams, veh: Vehicle, pack: PackParams) -> None:
         self.session_title.setText(group)
         self.motor = motor
+        self._show_foc()
         demo = " · démo" if motor.is_demo else ""
         self.motor_name.setText(f"{motor.source}{demo} · {fr(motor.v_phase)} V par phase · "
                                 f"{fr(motor.f_rated)} Hz · {motor.pole_pairs} paire(s) de pôles")
@@ -188,6 +216,30 @@ class Dashboard(QScrollArea):
         self.vehicle_name.setText(f"{veh.name} · {fr(veh.mass)} kg")
         self.gear.setText(f"G = {fr(veh.gear_ratio, 4)}")
         self.pack.setText(f"{pack.n_series}S{pack.n_parallel}P · {fr(pack.cell.capacity_ah)} Ah / cellule")
+
+    def record_forward(self, result):
+        self.direct.setText(f"Essai direct · {fr(result.drive.summary.distance_m/1000)} km parcourus · "
+                            f"écart RMS {fr(result.speed_error_rms*3.6)} km/h · "
+                            f"{fr(result.battery.energy_wh('p_terminal'))} Wh aux bornes du pack")
+        self.direct.show()
+        self.status.setText("Dynamique directe terminée · historique des cycles imposés séparé.")
+
+    def invalidate_forward(self):
+        if not self.direct.isHidden():
+            self.direct.hide()
+            self.status.setText("Paramètres modifiés · relancez l’essai direct.")
+
+    def record_foc(self, result):
+        self.foc_motor = result.settings.machine.motor
+        self.foc_text = (f"FOC · {self.foc_motor.source} · {fr(result.data['rpm'][-1], 5)} tr/min en fin d’essai"
+                         f" · {fr(result.data['returned_J'][-1], 5)} J restitués à la source idéale")
+        self._show_foc()
+
+    def _show_foc(self):
+        if hasattr(self, "foc_motor"):
+            prefix = "Moteur antérieur · " if self.foc_motor != self.motor else ""
+            self.foc_summary.setText(prefix + self.foc_text)
+            self.foc_summary.show()
 
     def _update_marker(self) -> None:
         if self.motor is None:
@@ -231,6 +283,9 @@ class Dashboard(QScrollArea):
         self.run_context.setText(context)
 
     def restyle(self) -> None:
+        for key, button in self.routes.items():
+            icon = glyphs.WORKSPACE_GLYPHS[key] if isinstance(key, int) else key
+            button.setIcon(glyphs.icon(icon, theme.color("primary"), 18))
         theme.style_plot(self.plot)
         self.curve.setPen(theme.pen("primary", 2.4))
         self.marker.setSymbolPen(theme.pen("plot_bg", 1.5))

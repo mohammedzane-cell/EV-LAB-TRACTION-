@@ -188,6 +188,10 @@ class VehicleTab(QWidget):
         plot_card, lay, head = card("Cycle : vitesse, puissances et couple moteur")
         self.chip_demo = chip("démo")
         self.chip_demo.setVisible(False)
+        self.old_cycle = chip("Cycle antérieur", "alert")
+        self.old_cycle.setToolTip("Le cycle affiché utilise les paramètres du dernier calcul. Relancez la simulation.")
+        self.old_cycle.hide()
+        head.addWidget(self.old_cycle)
         head.addWidget(self.chip_demo)
         self.plot_speed = pg.PlotWidget(title="Vitesse du véhicule")
         self.plot_power = pg.PlotWidget(title="Puissance batterie et puissance à l'arbre")
@@ -253,6 +257,10 @@ class VehicleTab(QWidget):
                       self.spin_aux, self.spin_grade, self.spin_g, self.spin_cells, self.spin_cap, self.spin_soc0):
             field.valueChanged.connect(self._clear_forward)
         self.chk_regen.toggled.connect(self._clear_forward)
+        for field in (self.spin_mass, self.spin_cxs, self.spin_crr, self.spin_r, self.spin_eta_g,
+                      self.spin_aux, self.spin_grade, self.spin_g):
+            field.valueChanged.connect(self.check_cycle)
+        self.chk_regen.toggled.connect(self.check_cycle)
         self._g_from_user = False
         self._run_battery()  # pack values from core before any simulation
 
@@ -306,6 +314,15 @@ class VehicleTab(QWidget):
         if self.btn_simulate.isEnabled():
             self.simulate()
 
+    def check_cycle(self):
+        if self.result is not None:
+            current = self.vehicle()
+            recorded = self.result[4]
+            # The proposed ratio may have more digits than the three-decimal editor.
+            same_ratio = abs(current.gear_ratio-recorded.gear_ratio) <= .0005
+            same = same_ratio and replace(current, gear_ratio=recorded.gear_ratio) == recorded
+            self.old_cycle.setVisible(not same or self.cycle_source != (self.session.motor, self.user_cycle))
+
     def _clear_forward(self) -> None:
         self._revision += 1
         self.forward.clear("Paramètres modifiés. Lancez un essai pour recalculer les limites.")
@@ -327,6 +344,7 @@ class VehicleTab(QWidget):
 
     def _invalidate(self) -> None:
         self._clear_forward()
+        self.check_cycle()
         self.stale = True
         if self.isVisible():
             self.simulate()
@@ -399,7 +417,7 @@ class VehicleTab(QWidget):
                                                   pack_thermal=PackThermal(initial_c=initial_pack_c) if thermal_enabled else None)
             sizing = vehicle.size_vehicle(motor, e, st, veh, cycle)
             v = replace(veh, gear_ratio=sizing.gear_ratio) if use_proposed else veh
-            return sizing, vehicle.simulate(cycle, v, motor, e, mp, mp.settings), cycle, v, path, mp, e
+            return sizing, vehicle.simulate(cycle, v, motor, e, mp, mp.settings), cycle, v, mp, e, motor, user_cycle, veh.gear_ratio
 
         worker = CoreWorker(job)
         worker.signals.finished.connect(self._forward_ready if direct else self._on_done)
@@ -413,19 +431,21 @@ class VehicleTab(QWidget):
 
     def _on_done(self, out) -> None:
         self.mode.setEnabled(True)
-        sizing, res, cycle, veh, path, mp, env = out
+        sizing, res, cycle, veh, mp, env, motor, user_cycle, previous_ratio = out
+        self.cycle_source = motor, user_cycle
         self.result = (sizing, res, cycle, mp, veh)
         self.stale = False
         self.btn_simulate.setEnabled(True)
         self.busy.emit(False)
-        if veh.gear_ratio != self.spin_g.value():
+        if veh.gear_ratio != self.spin_g.value() and self.spin_g.value() == previous_ratio:
             self.spin_g.blockSignals(True)
             self.spin_g.setValue(veh.gear_ratio)
             self.spin_g.blockSignals(False)
+        self.check_cycle()
         self.lbl_class.setText(f"Classe WLTC {sizing.wltc_class} ({fr(sizing.pmr)} W/kg, "
                                f"P = {fr(sizing.rated_power / 1000)} kW)")
         official = wltc_file(DATA, sizing.wltc_class)
-        note = "" if self.user_cycle or official else \
+        note = "" if user_cycle or official else \
             f" — fichier WLTC classe {sizing.wltc_class} absent de data/, cycle démo utilisé"
         self.lbl_cycle.setText(f"Cycle : {cycle.name}{note}")
         feas = "toute la courbe dans l'enveloppe" if sizing.feasible else \

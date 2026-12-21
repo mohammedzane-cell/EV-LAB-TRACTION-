@@ -40,6 +40,11 @@ GLYPHS: dict[str, str] = {
              '<path d="M6 9h3M6 12h3M15 9h3M15 12h3"/>',
     # 9 · 3D laboratory: an isometric block (scene)
     "lab3d": '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>',
+    "foc": '<circle cx="12" cy="12" r="9"/><path d="M4 12h16M12 20V4M12 12l5-5m-4 0h4v4"/>',
+    "pwm": '<path d="M2 17h2V7h3v10h3V7h6v10h3V7h3"/>',
+    "fem": '<path d="M3 12l5-9h9l5 9-5 9H8zM8 3v18l9-18v18zM3 12h19"/>',
+    "search": '<circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/>',
+    "focus": '<path d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5"/>',
     # shell actions
     "overview": '<rect x="3" y="4" width="11" height="10" rx="1"/><path d="M17 5h4M17 9h4M17 13h4M3 18h18"/>',
     "help": '<circle cx="12" cy="12" r="8.5"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.5v.7"/>'
