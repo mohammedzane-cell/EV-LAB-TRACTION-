@@ -47,7 +47,8 @@ from evlab.io import cours
 
 PRODUCT = "EV-LAB TRACTION"
 PRODUCT_SUBTITLE = "Electric Machines & Electric Mobility Research Studio"
-WINDOW_TITLE = f"{PRODUCT} · {PRODUCT_SUBTITLE} — ENP Alger, ME3"
+# Keep the desktop window identifier used by existing launchers and smoke checks.
+WINDOW_TITLE = "EV-LAB · Electric Traction Research Studio — ENP Alger, ME3"
 MIN_SIZE = (1100, 650)  # logical px: every tab stays usable down to this size (left panels scroll)
 DEFAULT_SIZE = (1280, 800)
 SMALL_SCREEN = (1440, 900)  # available screen below this: open maximised (e.g. 1366×768, 1920×1080 at 150 %)
@@ -163,7 +164,14 @@ class MainWindow(QMainWindow):
         self.busy_bar.setTextVisible(False)
         self.busy_bar.setVisible(False)
         self.statusBar().addPermanentWidget(self.busy_bar)
-        self.statusBar().addPermanentWidget(QLabel(f"EV-LAB  {__version__}    ·    ENP Alger  /  ME3"))
+        self.statusBar().addPermanentWidget(QLabel("Python 3 · PySide6"))
+        about = QToolButton()
+        about.setText(f"EV-LAB  {__version__}    ·    ENP Alger  /  ME3")
+        about.setAccessibleName("À propos d’EV-LAB TRACTION")
+        about.setToolTip("À propos · version et disponibilité de FEMM")
+        about.setAutoRaise(True)
+        about.clicked.connect(self.about)
+        self.statusBar().addPermanentWidget(about)
 
         self.tabs = WorkspaceStack()
         self.tabs.setDocumentMode(True)
@@ -179,8 +187,10 @@ class MainWindow(QMainWindow):
         self.tabs.tabBar().hide()  # the sidebar navigates; the pages and their wiring stay as they were
         self.course = self.tabs.widget(COURSE_INDEX)
         self.course.open_tab.connect(self.open_tab)
-        self.help_buttons: list[QToolButton] = []
+        self._course_links: dict[int, QToolButton] = {}
         self.sidebar = self._build_sidebar()
+        # Course APIs are indexed by lesson, independently of the visual grouping.
+        self.help_buttons = [self._course_links[k] for k in range(COURSE_INDEX)]
         self.header = self._build_header()
         central = QWidget()
         central.setObjectName("central")
@@ -425,7 +435,7 @@ class MainWindow(QMainWindow):
             hb.setToolTip(f"Cours : les lois de l'onglet {tab.title} (F1)")
             hb.clicked.connect(lambda _checked=False, name=cours.TABS[k]: self.open_course(name))
             row.addWidget(hb)
-            self.help_buttons.append(hb)
+            self._course_links[k] = hb
         act = QAction(self)
         act.setShortcut(QKeySequence(f"Ctrl+{k + 1}"))
         act.triggered.connect(lambda _c=False, k=k: self.show_workspace(k))
@@ -611,6 +621,7 @@ class MainWindow(QMainWindow):
             ("Parcours découverte", "Mobilité · histoire · défis", self.course.open_discovery),
             ("Expérimenter le glissement", "Académie · machine asynchrone", self.course.open_slip_lab),
             ("Rapport PDF", "Exporter la session · Ctrl+P", self.act_pdf.trigger),
+            ("À propos", "EV-LAB TRACTION · version et disponibilité de FEMM", self.about),
             ("Classeur Excel", "Exporter la session · Ctrl+E", self.act_excel.trigger),
         ])
         choose_destination(self, entries)
@@ -807,7 +818,6 @@ class MainWindow(QMainWindow):
         self.act_course_tab.triggered.connect(self.course_for_current_tab)
         aide.addAction(self.act_course)
         aide.addAction(self.act_course_tab)
-        aide.addAction("À propos d’EV-LAB TRACTION", self.about)
         group = QActionGroup(self)
         group.setExclusive(True)
         self.theme_actions: dict[str, QAction] = {}
