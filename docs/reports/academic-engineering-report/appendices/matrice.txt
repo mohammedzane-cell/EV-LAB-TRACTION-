@@ -1,0 +1,87 @@
+2|Session|Points de démarrage, synchronisme et maximum|gui/dashboard core/circuit core/session|Conversion asynchrone|Couple à tension et fréquence fixées|gui_dashboard
+2|Session|Configuration active, historique et liens directs|gui/dashboard gui/main_window:show_dashboard|Propagation des entrées|MotorParams et derniers résultats|session
+3|Navigation|Menu par domaine, raccourcis, recherche sans accents|gui/main_window:search gui/studios|Accès contextuel|Filtre de destinations|signature
+3|Navigation|F1 et correspondance des cours|gui/main_window:open_course gui/tab_cours|Correspondance cours et espace|Index de leçon|gui_cours
+4|Machine|Topologies aux bornes et TP3|core/circuit:_solve|Lois des nœuds|Admittance rotorique et magnétisante|circuit
+5|Machine|Démarrage, génératrice, synchronisme|core/circuit:operating_point|Bilan d’entrefer|Puissance transmise divisée par vitesse synchrone|circuit
+6|Caractéristiques|Thévenin et décrochage|core/characteristics core/circuit:breakdown|Extremum du couple|Dérivée en R2/g|characteristics
+6|Caractéristiques|Température cuivre ou aluminium|core/characteristics:rotor_at_temperature gui/tab_envelope|Résistivité|Correction affine|gui_characteristics
+6|Caractéristiques|Sensibilités normalisées et glissement de référence|core/characteristics:sensitivity|Étude locale|Différences centrées|characteristics
+7|Identification|Import de plaque et aperçu CSV|io/loaders:load_bench_tests gui/tab_identification|Étoile équilibrée|Composée divisée par racine de trois|loaders
+7|Identification|Données de synthèse et bruit|io/demo_data gui/tab_identification|Erreur de mesure simulée|Générateur à graine|datasets
+7|Identification|Essai continu et correction thermique|core/identification:r1_from_dc|Deux phases en série|Loi du cuivre|identification
+8|Identification|Essais à vide, pertes mécaniques|core/identification:mechanical_losses|Séparation des pertes|Régression en tension au carré|identification
+8|Identification|Rotor bloqué et correction exacte|core/identification:locked_rotor|Impédance complexe|Retrait de la dérivation|identification
+9|Identification|Ajustement et comparaison des méthodes|core/identification:fit_load_points io/loaders:load_load_points|Résidus I, couple et cosinus|Moindres carrés robustes|identification
+9|Identification|IC, corrélations, édition et application|core/identification:compare_methods gui/tab_identification|Incertitude conditionnelle|Jacobienne, covariance et Student|gui_identification
+10|Enveloppe|Loi V/f et compensation|core/drive:vf_voltage gui/tab_envelope|Flux approximativement constant|Tension affine plafonnée|drive
+10|Enveloppe|Limites de courant, fréquence et marge|core/drive:envelope|Fréquence rotorique admissible|Section dorée et dichotomie|drive
+11|Enveloppe|Pente, zones et alerte de surflux|core/drive:flux_ratio gui/tab_envelope|Rapport E/f|Maximum à vide et en charge|gui_envelope
+12|Rendement|Correction du cuivre, fer et frottement|core/losses:efficiency_map gui/tab_efficiency|Pertes à l’arbre|Inversion du couple stable|losses
+13|Rendement|Point de grille, superposition de cycle, export PNG|gui/tab_efficiency:select_point core/losses|Bilan par poste|Puissance arbre sur puissance continue|gui_efficiency
+14|Onduleur|États haut et bas, étoile flottante|core/inverter:switching_period gui/pwm_lab|Tension de pôle|Soustraction de la composante commune|inverter
+15|Onduleur|SPWM et injection de mode commun|core/inverter:modulation_index gui/pwm_lab|Modulation centrée|Durée de fermeture|visual_instruments
+16|Onduleur|Secteurs, vecteurs et intervalles|core/inverter:svpwm core/inverter:space_vector|Volt-secondes|Durées actives et nulles|inverter
+17|Onduleur|Conduction, recouvrement, commutations|core/inverter:losses core/losses|Courant sinusoïdal|Modèle affine moyen|losses_inverter
+18|FOC|Scénarios et sélection des blocs|gui/foc_studio gui/studios core/foc:Settings|Réponse dynamique|Rampe, couple, freinage et inversion|gui_foc
+19|FOC|Clarke, Park et inverses|core/induction:clarke core/induction:park gui/foc_vectors|Invariance du module|Rotation complexe|foc
+20|FOC|Fuites, flux stator et rotor, inertie|core/induction:Machine|Loi de Faraday et mécanique|Modèle T linéaire|foc
+21|FOC|Estimation rotorique et maintien de direction|core/induction:observe core/foc:Command|Modèle en courant avec codeur|Point milieu|foc
+22|FOC|Boucle vitesse et couple disponible|core/foc:sample|Dynamique du rotor|PI conditionnel et anticipation|foc
+22|FOC|PI en quadrature, saturation et retour|core/foc:sample|Découplage électrique|Limitation vectorielle|foc
+23|FOC|Gains et pas de calcul|core/foc:tuning core/induction:step|Bande passante et intégration|Sous-pas implicites|foc
+24|FOC|Montée, dépassement et perturbation|core/foc:metrics gui/foc_studio:jump_event|Réponse indicielle|Franchissement 10–90 %|gui_foc
+25|FOC|Curseur commun, lecture, caméra et inspection MLI|gui/foc_motor gui/foc_vectors gui/foc_studio|Repère estimé|Même indice de trajectoire|signature
+26|FOC|Énergie au freinage et inversion|core/foc:simulate|Puissance instantanée signée|Sommes positives et négatives|foc
+27|FOC|Défluxage, limites et dérive rotorique|core/foc:sample core/induction:resistances|Flux par volt-seconde|Réserve de tension et réduction thermique|foc
+28|Bobinage|Pas, pôles, couches et affectation|core/winding:slot_table gui/tab_winding|Ceintures de phase|Décalage circulaire signé|winding
+29|Bobinage|Pas raccourci, spectre, f.é.m.|core/winding:winding_factor core/winding:emf|Somme de phases|Facteurs de pas et distribution|winding
+30|Bobinage|Animation de FMM|core/winding:rotating_field gui/tab_winding|Champ tournant|Superposition et FFT|gui_winding
+30|Bobinage|Correction de Carter|core/winding:carter_factor|Ouverture d’encoche|Entrefer effectif|winding
+31|FEMM|Conception, sélection, référence épinglée, transfert|gui/em_studio:design gui/em_geometry io/femm_model|Domaine plan paramétré|Sommets et couches|studio
+32|FEMM|Matériau, frontière et taille de maille|io/femm_model gui/fem_view|Potentiel vecteur|Magnétostatique plane|femm_model
+32|FEMM|Pilotage externe et reprise en cas de cache refusé|gui/fem_view io/femm_model:save_cache|Traçabilité|Travail asynchrone et contrôle de sauvegarde|signature
+33|FEMM|Archives, animation et images de module|io/femm_model:load_cache gui/fem_view|Symétrie du champ|Rotation spatiale sur un sixième de période|gui_fem
+34|FEMM|Sonde, suivi de point et différence entre cas|gui/em_studio:sample gui/em_inspector|Projection radiale|Point angulaire le plus proche|signature
+35|FEMM|Harmoniques du cercle et Carter|io/femm_model:analytic_fields|Fondamentale spatiale|Transformée discrète|femm_model
+36|FEMM|Barres, anneaux, fréquences et ajustement|io/cage:identify io/cage:sweep|Courants induits|Inductance complexe|cage
+36|FEMM|NPZ, phase, composantes, maillage, vecteurs|io/field_mesh:extract gui/em_studio:draw_mesh|Phaseurs plans|Valeur au centroïde sans lissage|studio
+36|FEMM|Inspection liée et extrusion|gui/em_inspector gui/em_geometry|Prolongement de coupe|Sélection par coordonnées|studio
+37|Véhicule|Masse, traînée, pente, transmission et roulement|core/vehicle:road_force gui/tab_vehicle|Loi de Newton|Force et puissance|vehicle
+38|Véhicule|Import du profil, classe et substitution signalée|io/cycles:load_cycle core/vehicle:wltc_class|Puissance massique|Seuils de classe|cycles
+38|Véhicule|Dimensionnement du rapport|core/vehicle:size_vehicle|Réserve de couple|Maximum du minimum sur 301 rapports|vehicle
+38|Véhicule|Vitesse prescrite et récupération|core/vehicle:simulate core/vehicle:LossTable|Travail de la traînée|Bilan par intervalle|vehicle
+39|Pack|Cellules, résistance et limites de charge|core/battery:simulate gui/tab_vehicle|Circuit à résistance série|Racine de faible courant et SOC|battery
+39|Pack|Vérification du bus|core/battery:dc_link_check core/inverter|Tension disponible|Plafond linéaire|battery
+40|Véhicule|Dynamique directe et freinage mixte|core/forward:simulate_forward gui/forward_panel|Force admissible|Racine positive et recherche de fraction|forward
+41|Véhicule|Suivi, températures et limites actives|gui/forward_panel core/forward|Erreur de vitesse|Intégrale quadratique|gui_vehicle
+42|Véhicule|Bilan et export direct|io/forward_export gui/forward_panel|Conservation du travail|Bilan signé, CSV, Excel et PDF|forward
+43|Thermique|Répétition du cycle et températures|core/thermal:cycle_losses gui/tab_thermal|Circuit thermique|Deux nœuds capacitifs|gui_thermal
+43|Thermique|Classe et vie indicative|core/thermal:insulation_life|Vieillissement|Règle des dix kelvins|thermal
+44|Thermique|Équilibre, constantes de temps et refroidissement|core/thermal:fit_cooling_curve core/thermal:steady_state|Dissipation|Valeurs propres et ajustement logarithmique|thermal
+44|Thermique|Solveurs transitoires|core/thermal:simulate|Inertie thermique|Euler implicite et RK45|thermal
+45|Protection|Réduction pack et hystérésis moteur|core/forward:PackThermal core/forward:simulate_forward|Limitation thermique|Solution exponentielle par intervalle|forward
+46|Conception|Variables, contraintes et rebobinage|core/optimise:evaluate core/optimise:rewound|Similitude électromagnétique|Coûts et pénalités|optimise
+46|Conception|Population, graine, travailleurs et interruption|core/optimise:optimise gui/tab_optimisation|Minimisation sous contraintes|Évolution différentielle|optimise
+47|Conception|Balayage, reprise et sauvegarde|core/sweep:run_sweep io/research gui/sweep_view|Sensibilité univariée|Grille inclusive et JSON|sweep
+48|Conception|Pareto, indicateurs et transfert|core/optimise:pareto_front gui/tab_optimisation gui/main_window|Compromis temps et énergie|Contrainte epsilon et dominance|gui_optimisation
+49|3D|Anatomie, sections, assemblage et matériaux|core/scene3d gui/scene3d_bridge gui/tab_lab3d|Géométrie de présentation|Surfaces triangulées|gui_lab3d
+49|3D|Sélection, isolation, projection et qualité|gui/tab_lab3d:select gui/qml/lab3d.qml|Projection et occultation|Groupes de visibilité|signature
+50|3D|Carrosserie, organes et flux|core/scene3d:flow_direction gui/tab_lab3d|Puissance signée|Orientation par liaison|scene3d
+50|3D|Lecture véhicule, SOC et nœuds thermiques|core/scene3d:forward_playback core/scene3d:frame_at|Cinématique intégrée|Distance divisée par rayon|scene3d
+51|Cours|Lois, exemples, valeurs actives et PDF|gui/tab_cours io/cours core/cours_valeurs gui/cours_pdf|Apprentissage contextualisé|Réévaluation par le noyau|cours_valeurs
+51|Cours|Découverte historique, questions et renvois|gui/cours_decouverte|Conversion d’énergie|Choix et correction guidée|gui_cours
+52|Cours|Comparaison A et B, prédiction et export|gui/cours_glissement core/circuit|Signe de puissance|Bilan interne|visual_instruments
+53|Application|PDF et classeur communs|io/snapshot io/report io/excel io/figures|État cohérent|Instantané des résultats|gui_export
+53|Application|CSV et métadonnées FOC|io/foc_export:export_trace|Conventions de signe|Séries échantillonnées|gui_foc
+53|Application|Thème, graphiques, plein écran et focus|gui/theme gui/widgets gui/main_window palette|Accessibilité|Axes et visibilité des tracés|signature
+53|Application|Origine des valeurs de démonstration|io/notes:demo_labels io/snapshot:demo_items|Traçabilité|Liste des hypothèses utilisées|notes
+53|Application|Affichage commun et valeurs non finies|gui/format io/format:fr|Conservation de la précision|Arrondi et virgule décimale|report
+53|Application|Repérage, thèmes et icônes|gui/glyphs:icon gui/theme|Contraste|Rendu vectoriel adapté à l’écran|gui_theme
+53|Application|Reconstitution des résultats requis par un export|io/snapshot:complete gui/main_window:snapshot|Dépendance entre modèles|Calcul de la carte manquante à 80 × 60|gui_export
+53|Application|Tâches de fond et erreurs|gui/workers gui/main_window|Calcul asynchrone|Signaux de progression et résultat|gui_layout
+53|Application|Données embarquées, diagnostics et lancement|io/paths smoke __main__ gui/main_window:about|Reproductibilité|Résolution des ressources|smoke
+54|Validation|Bilan électromécanique|core/induction:step core/foc:simulate|Conservation de l’énergie|Point milieu|foc
+55|Validation|Écart de discrétisation|core/foc:metrics|Convergence|Deux puis quatre sous-pas|foc
+56|Validation|Campagnes et chronométrages|core/losses core/optimise|Performance|Mesure chronométrée|optimise
+57|Validation|Dimensions et rendu|gui/layout_check gui/tab_lab3d|Rendu accéléré|Dimensions logiques et capture|gui_lab3d_render

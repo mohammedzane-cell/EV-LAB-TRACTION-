@@ -1,0 +1,42 @@
+﻿Figure,Légende,Fichier,Origine,Page PDF imprimée,Section
+Couverture,Logo ENP,enp.png,"TP01 fourni, image 6, page 1",,
+Couverture,Composition machines triphasées,frontispice.pdf,schemas.py,,
+1,Du banc à l’usage du véhicule. Les flèches indiquent les transferts de données.,chaine.png,appendices/schemas.py,1,I.1
+2,Session TD5 avant simulation du trajet. Le sélecteur affiche le décrochage.,professional_home.png,docs/images/professional_home.png,2,I.2
+3,Circuit TP3. La réactance de fuite totale est regroupée dans la branche rotorique.,schema.png,appendices/schemas.py,4,II.1
+4,TD5 à 50 Hz et 230 V simples. Le trait vertical marque 1 500 tr/min.,gamma.png,appendices/etude.py,5,II.2
+5,Comparaison des méthodes sur les données du banc de démonstration.,01_identification.png,tools/capture_screenshots.py — clair 1366x850,7,III.1
+6,Séparation des pertes à vide et effet de l’identification sur le couple à 50 Hz.,banc.png,appendices/etude.py,8,III.2
+7,Espace Enveloppe après identification. Les limites dépendent du moteur publié.,02_enveloppe.png,tools/capture_screenshots.py — clair 1366x850,10,III.4
+8,Couple et puissance de conversion sur le maillage de 400 vitesses initiales.,env.png,appendices/etude.py,11,III.5
+9,Carte obtenue après identification. Le choix d’un point donne accès à la décomposition des pertes.,03_rendement.png,tools/capture_screenshots.py — clair 1366x850,12,III.6
+10,Carte TD5 à pertes d’onduleur linéaires. Le cercle repère le meilleur point de la grille.,eta.png,appendices/etude.py,13,III.7
+11,"Bras complémentaires et vecteurs actifs dans le plan fixe. En orange, la consigne à 20°.",pont.png,appendices/schemas.py,14,IV.1
+12,"SPWM puis SVPWM à 180 V efficaces, 20°, 600 V et 10 kHz. Pistes verticalement décalées.",pwm.png,appendices/etude.py,15,IV.2
+13,Inspection d’une période dans l’instrument MLI. La consigne se règle indépendamment du cycle routier.,visual_pwm.png,docs/images/visual_pwm.png,16,IV.3
+14,"Commande en cascade, pont moyen et retour des états estimés. Les commandes circulent de droite à gauche au second niveau.",regulation.png,appendices/schemas.py,18,V.1
+15,"Même état à 830 ms dans le plan fixe puis tournant. Une unité graphique représente 10 A ou 1,5 Wb.",reperes.png,appendices/asservissement.py,19,V.2
+16,"Studio à 830 ms. Les vecteurs, la coupe analytique et les valeurs numériques partagent le même curseur.",professional_vectors.png,docs/images/professional_vectors.png,21,V.4
+17,"Deux rétroactions. En haut, l’action est limitée en couple. En bas, le limiteur agit sur la norme de la tension.",boucles.png,appendices/schemas.py,22,V.5
+18,"Créneau de 12 N·m entre 0,80 et 1,10 s. La première ligne agrandit les deux perturbations.",charge.png,appendices/asservissement.py,24,V.7
+19,"Courants de phase, tensions commandées et consignes de courant lors du passage en charge.",dq.png,appendices/asservissement.py,25,V.8
+20,Inversion de +1 000 à −1 000 tr/min. La puissance du bus redevient positive après le freinage.,inversion.png,appendices/asservissement.py,26,V.9
+21,"Essai à 2 400 tr/min. Le flux rotorique final descend à 0,5654 Wb.",rapide.png,appendices/asservissement.py,27,V.10
+22,"Développement des couches, comparaison des pas et analyse spatiale dans le laboratoire de bobinage.",06_bobinage.png,tools/capture_screenshots.py — clair 1366x850,28,VI.1
+23,"Phase A, 36 encoches et 4 pôles. Bleu pour le pas 9 et orange pour le pas 7.",pas.png,appendices/etude.py,29,VI.2
+24,Inspection liée de la coupe et des conducteurs. Exemple de géométrie distinct des deux archives.,studio_cut.png,docs/images/studio_cut.png,31,VI.4
+25,Carte de module conservée dans le calcul statique et évolution sur le cercle médian.,06b_fem.png,tools/capture_screenshots.py — clair 1366x850,33,VI.6
+26,"Sonde dans l’archive M-19 à 7,07 A. La couleur numérique est portée par le cercle de mesure.",professional_gap.png,docs/images/professional_gap.png,34,VI.7
+27,Première image des deux enregistrements. Profil sur un demi-tour et spectre sur le tour entier.,champ.png,appendices/etude.py,35,VI.8
+28,Trajet urbain synthétique. Les puissances moteur et batterie sont comparées à la demande de vitesse.,04_vehicule.png,tools/capture_screenshots.py — clair 1366x850,37,VII.1
+29,"Lecture du bilan de pack. Le courant, la tension et l’énergie refusée distinguent demande et livraison.",pack_energy.png,docs/images/pack_energy.png,39,VII.3
+30,"Vitesse cible en tirets, vitesse obtenue et puissance au pack. Chaque variante change une seule condition de départ.",route.png,appendices/etude.py,41,VII.5
+31,Réponse du réseau à deux capacités sur le cycle du moteur TP3 identifié.,05_thermique.png,tools/capture_screenshots.py — clair 1366x850,43,VIII.1
+32,Échauffement sous pertes imposées. Les deux températures ont des constantes de temps distinctes.,chaleur.png,appendices/etude.py,44,VIII.2
+33,Protection moteur en dynamique directe. L’écart de vitesse est une conséquence possible de la réduction de courant.,motor_feedback.png,docs/images/motor_feedback.png,45,VIII.3
+34,Consommation et accélération pour le cycle de démonstration. Les cercles bleus respectent toutes les contraintes.,etude.png,appendices/etude.py,47,VIII.5
+35,Sélection dans le front calculé. Le panneau compare les paramètres et les indicateurs avant application.,07_optimisation.png,tools/capture_screenshots.py — clair 1366x850,48,VIII.6
+36,Assemblage en vue éclatée. Les déplacements de présentation ne modifient pas l’entrefer calculé.,studio_exploded.png,docs/images/studio_exploded.png,49,IX.1
+37,Batterie sélectionnée dans le véhicule transparent. La position des composants est illustrative.,professional_vehicle.png,docs/images/professional_vehicle.png,50,IX.2
+38,Page d’identification. Les données de la machine active accompagnent les exemples de référence.,08_cours.png,tools/capture_screenshots.py — clair 1366x850,51,IX.3
+39,Défi de prédiction du flux de puissance. Les points A et B sont modifiables.,08_defi_puissance.png,docs/images/08_defi_puissance.png,52,IX.4

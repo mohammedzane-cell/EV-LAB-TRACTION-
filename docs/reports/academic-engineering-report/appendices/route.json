@@ -1,0 +1,11 @@
+{
+  "backward": {
+    "median_ms": 4.021
+  },
+  "forward": {
+    "median_ms": 52.113,
+    "speed_error_rms_m_s": 4.319644372097267,
+    "peak_speed_m_s": 12.8,
+    "target_peak_m_s": 16.0
+  }
+}

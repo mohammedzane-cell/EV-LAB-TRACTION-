@@ -1,0 +1,40 @@
+@0|Résumé
+Ce travail examine comment les choix de modélisation d’une machine asynchrone influencent le dimensionnement d’une traction électrique. À partir de la révision 8cd76d0 d’EV-LAB TRACTION, nous confrontons le schéma par phase aux équations dynamiques, puis la puissance demandée sur la route aux limites du pack. La méthode combine essais de synthèse, simulations, relecture de deux séries FEMM et vérifications analytiques.
+Sur douze points en charge, l’ajustement ramène l’erreur sur la résistance rotorique de 22,88 à 0,61 % en valeur absolue. La commande vectorielle rétablit la vitesse après un échelon de 12 N·m avec une excursion de 10,81 tr/min. Dans l’entrefer, l’écart entre la prédiction de Carter et la fondamentale enregistrée augmente avec l’excitation. Enfin, sur une demande de 720 m, le véhicule limité à 5 A ne parcourt que 519 m. Ce résultat montre pourquoi la consommation doit être interprétée avec le service effectivement rendu.
++Mots-clés
+Machine asynchrone, identification, commande vectorielle, modulation, éléments finis, traction électrique, bilan énergétique.
++Remerciements
+Je remercie l’équipe enseignante du Département d’Électrotechnique de l’École Nationale Polytechnique d’Alger pour le cadre de formation dans lequel s’inscrit ce travail. Je remercie également les auteurs des bibliothèques scientifiques et des outils de calcul qui permettent de reproduire les expériences présentées.
+@0|Abstract
+This study examines how induction-machine modelling choices affect the design of an electric traction drive. It follows one engineering question from phase measurements to road performance. The analysis starts with a per-phase circuit, checks its predictions against a dynamic flux model and then examines how a limited battery changes the achievable vehicle trajectory.
+A fit to twelve synthetic load points reduces the absolute relative error in referred rotor resistance from 22.88% to 0.61%. During a 12 N·m load pulse, the maximum speed deviation is 10.81 rpm. At the same time, a rotor resistance mismatch can cause a large flux error even when the final speed is correct. Two archived finite-element series show a growing departure from the linear air-gap estimate as current rises.
+On a 720 m reference drive, a vehicle limited to 5 A travels only 519 m. Its lower energy use per kilometre accompanies a substantial tracking error. Design comparisons therefore require a feasibility criterion alongside energy consumption. The numerical checks establish consistency within the specified models and identify the measurements needed to assess their physical accuracy.
++Keywords
+Induction machine, rotor flux orientation, voltage source inverter, finite elements, drive cycle, thermal derating.
++Note de lecture
+Les titres de la marge supérieure identifient la partie du rapport. Les numéros de figures et d’équations sont continus. Les captures de l’interface présentent parfois des réglages différents de ceux des courbes de contrôle. Le texte indique chaque changement de machine ou de scénario. Les références de calcul complètes accompagnent le document en annexe numérique.
+@0|Nomenclature
++Machine et commande
+Symbole|Grandeur|Unité
+$V,U,E$|Tension simple efficace, bus, f.é.m. interne|V
+$R_1,R'_2,R_f$|Résistances stator, rotor ramené, fer|Ω
+$X_m,X$|Réactances de magnétisation et de fuite à la plaque|Ω
+$f,f_n,f_r$|Fréquences statorique, nominale et de glissement|Hz
+$p,g$|Paires de pôles, glissement relatif|1
+$\Omega,\Omega_s$|Vitesses angulaires du rotor et du champ|rad/s
+$\omega_e,\omega_g$|Pulsations électriques synchrone et de glissement|rad/s
+$L_s,L_r,L_m$|Inductances propres et mutuelle|H
+$\psi_s,\psi_r$|Flux liés complexes statorique et rotorique|Wb
+$C_e,C_L$|Couples interne et résistant|N·m
+$J,B$|Inertie et coefficient de frottement visqueux|kg·m², N·m·s/rad
+$i_d,i_q$|Courants crête dans les axes tournants|A
++Champ et véhicule
+Symbole|Grandeur|Unité
+$Z,y,q$|Encoches, pas, encoches par pôle et phase|1
+$B_r,\mathcal F$|Induction radiale et force magnétomotrice|T, A·t
+$M,r,G$|Masse, rayon de roulement et réduction|kg, m, 1
+$v,F,P$|Vitesse, effort et puissance|m/s, N, W
+$z,Q$|État de charge relatif et capacité|1, C
+$C_w,C_s$|Capacités thermiques des nœuds|J/K
+$R_{ws},R_{sa}$|Résistances thermiques|K/W
+Une étoile en exposant désigne une référence dans les lois de commande et le conjugué dans les produits complexes. Un chapeau distingue l’estimation de l’état calculé. Un prime renvoie au stator. Les angles électriques et mécaniques diffèrent par le facteur $p$.

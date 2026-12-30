@@ -1,0 +1,54 @@
+........................................................................ [ 14%]
+.......................ss............................................s.. [ 28%]
+...........ssss......................................................... [ 43%]
+........................................................................ [ 57%]
+...................................F.........................F.......... [ 72%]
+........................................................................ [ 86%]
+s..................................................................      [100%]
+=================================== FAILURES ===================================
+_____________________ test_160_by_120_map_under_one_second _____________________
+
+m = MotorParams(v_phase=230.0, f_rated=50.0, pole_pairs=2, r1=0.0, r2p=2.0, x_leak=4.0, x_m=46.0, r_fe=230.0, source='TD5 Ex 1', is_demo=False, layout='tp3', p_mech=0.0, r1_temperature_k=None)
+
+    def test_160_by_120_map_under_one_second(m):
+        motor = _demo(m)
+        torque, speed = np.linspace(1.0, 90.0, 160), np.linspace(5.0, 275.0, 120)
+        losses.efficiency_map(motor, torque[:4], speed[:4], DRIVE)  # warm-up (imports, caches)
+        t0 = time.perf_counter()
+        emap = losses.efficiency_map(motor, torque, speed, DRIVE)
+        elapsed = time.perf_counter() - t0
+        assert emap.eta.shape == (160, 120)
+>       assert elapsed < 1.0, f"{elapsed:.3f} s"
+E       AssertionError: 1.057 s
+E       assert 1.0568167870000025 < 1.0
+
+tests/test_losses.py:139: AssertionError
+_________________________ test_one_evaluation_is_fast __________________________
+
+problem = Problem(motor=MotorParams(v_phase=230.0, f_rated=50.0, pole_pairs=2, r1=0.5, r2p=2.0, x_leak=4.0, x_m=46.0, r_fe=230.0...3000.0, c_s=25000.0, r_ws=0.1, r_sa=0.04, t_ambient_k=298.15, is_demo=True), insulation_class='F', n_thermal_cycles=10)
+
+    def test_one_evaluation_is_fast(problem):
+        times = []
+        for k in range(3):
+            op._motor_side.cache_clear()
+            t0 = time.perf_counter()
+            op.evaluate(problem, op.Design(3.5, 1.0 + k, 0.85, 1.0 + 0.02 * k))
+            times.append(time.perf_counter() - t0)
+>       assert np.median(times) < 0.2, times
+E       AssertionError: [0.22464166899999327, 0.24251996999998937, 0.22246414799997183]
+E       assert np.float64(0.22464166899999327) < 0.2
+E        +  where np.float64(0.22464166899999327) = <function median at 0x7f10b59d8030>([0.22464166899999327, 0.24251996999998937, 0.22246414799997183])
+E        +    where <function median at 0x7f10b59d8030> = np.median
+
+tests/test_optimise.py:59: AssertionError
+=========================== short test summary info ============================
+SKIPPED [1] tests/test_cycles.py:63: data/wltc_class3.csv not provided yet
+SKIPPED [1] tests/test_cycles.py:71: data/wltc_class1.csv not provided yet
+SKIPPED [1] tests/test_femm_model.py:52: could not import 'femm': No module named 'femm'
+SKIPPED [1] tests/test_femm_model.py:248: FEMM indisponible : pyfemm n'est pas installé
+SKIPPED [1] tests/test_femm_model.py:258: FEMM indisponible : pyfemm n'est pas installé
+SKIPPED [1] tests/test_femm_model.py:266: FEMM indisponible : pyfemm n'est pas installé
+SKIPPED [1] tests/test_femm_model.py:279: FEMM indisponible : pyfemm n'est pas installé
+SKIPPED [1] tests/test_vehicle.py:113: data/wltc_class1.csv not provided yet
+FAILED tests/test_losses.py::test_160_by_120_map_under_one_second - Assertion...
+FAILED tests/test_optimise.py::test_one_evaluation_is_fast - AssertionError: ...

@@ -1,0 +1,13 @@
+glissement, couple (N.m), P1 (W) 0.04 20.07781356811112 3843.8155802861684
+glissement, couple (N.m), P1 (W) -0.04 -20.07781356811112 -2463.8155802861684
+glissement, couple (N.m), P1 (W) 0.5 126.28944734341894 20527.499999999996
+glissement, couple (N.m), P1 (W) 1 101.03155787473516 16560.0
+glissement, couple (N.m), P1 (W) -0.005 -2.525536393229056 293.2896710328967
+glissement, couple (N.m), P1 (W) -0.05 -25.007811355132464 -3238.2178217821775
+rampe 10-90 s 0.20943951023931956
+Pertes au point optimal (W) 1096.07208
+data/fem_cache/m19_18A_10sp_y7_12im T moyenne h2 0.9655936917416857 T image 1 h2 h34 h38 [0.96680442 0.19917867 0.09799221]
+data/fem_cache/m19_7.07A_10sp_y7_12im T moyenne h2 0.7343957076616355 T image 1 h2 h34 h38 [0.73463207 0.13347144 0.05188377]
+Résidu route 50 A (J) 0.0
+tests [(499, 489, 8, 2), (2, 2, 0, 0), (499, 491, 8, 0)]
+professional-suite [(859, 844, 9, 6), (15, 15, 0, 0), (859, 850, 9, 0)]

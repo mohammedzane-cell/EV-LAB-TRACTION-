@@ -1,0 +1,4 @@
+PDF · 70 pages rendues, 69 signets et folios, limites du texte vérifiées
+Word · 41 objets graphiques, 23 tableaux avec nomenclature, 56 équations hors texte
+Figures · {'tracés et schémas': 20, 'captures archivées': 10, 'captures de l’étude': 9}
+Matrice · 87 entrées liées aux sections, index de 103 fichiers
