@@ -4,12 +4,18 @@ Mini-projet ME3 · Machines électriques · École Nationale Polytechnique, Alge
 
 ## 0. Démarrage et session
 
-![Vue d’ensemble avec accès aux studios](images/professional_home.png)
+[Démarrage Windows](DEMARRAGE.md) · [Contrôles et limites](VERIFICATION.md)
+
+![Vue d’ensemble avec accès aux studios](images/unified/apres/accueil.png)
+
+**Essentiel** privilégie le paramètre principal de chaque étude. **Expert** ouvre les sections avancées. Utilisez l’étoile pour marquer une destination. **Reprendre** ouvre le dernier espace mémorisé à la fermeture. Seuls les réglages de présentation et les destinations sont conservés entre deux lancements.
+
+**Machine asynchrone** donne directement accès au diagramme du cercle et à la méthode UTE. **Études ME3** réunit le démarrage, le rhéostat, le freinage, les influences et le TP3. La liste au-dessus du cercle permet d’examiner la construction, les caractéristiques, la comparaison et les données pour le même glissement.
 
 L’application démarre sur la courbe du moteur TD5 Ex 1. Dans la liste sous la courbe, choisissez le démarrage, le couple maximal ou le synchronisme. **Identifier le moteur** ouvre les essais de la machine. Pour tester une autre machine, chargez la démo puis choisissez **Identifier**. Vérifiez la résistance statorique avant une étude d’échauffement. Elle est nulle dans le cas TD5 initial.
 
 - [Installation depuis les sources](../README.md#install) avec Python 3.12. Lancez `python -m evlab` dans l’environnement actif. L’auto-test `python -m evlab --smoke build/smoke` écrit son journal et les exports.
-- Une distribution Windows construite selon la procédure de qualification se lance par `EVLab.exe`. La version de cette édition reste à vérifier sur Windows et sur circuit graphique Intel.
+- Une distribution Windows construite selon la procédure de qualification se lance par `EVLab.exe`. Le dossier portable permet de travailler hors ligne. Voir les limites de qualification de la 3D et de FEMM dans la note de vérification.
 - Les fichiers de démo et les archives se trouvent dans `data/` ou dans les données installées. Pour travailler avec une copie complète, définissez `EVLAB_DATA`. Les cycles officiels optionnels sont `wltc_class1.csv` et `wltc_class3.csv`.
 - Le bouton de version en bas à droite indique l’environnement Qt, la disponibilité de FEMM et le nombre d’archives détectées. La détection seule ne confirme pas une résolution.
 
@@ -20,6 +26,10 @@ L’application démarre sur la courbe du moteur TD5 Ex 1. Dans la liste sous la
 | Ctrl+0 | Revenir à la session, à ses derniers cycles et aux synthèses des essais locaux |
 | Ctrl+1 à Ctrl+9 | Ouvrir les neuf espaces numérotés |
 | Ctrl+K | Chercher un espace, un cours, une expérience ou un export. Utiliser les flèches puis Entrée |
+| Alt+← / Alt+→ | Parcourir les destinations visitées |
+| Ctrl+Maj+D | Étudier le diagramme du cercle |
+| Ctrl+Maj+E | Modifier une copie de la machine dans le schéma équivalent |
+| Ctrl+Alt+P | Masquer ou afficher les réglages des espaces à panneau latéral |
 | Ctrl+Maj+F | Ouvrir le Studio FOC |
 | Ctrl+Maj+P | Ouvrir l’onduleur MLI |
 | Ctrl+Maj+M | Ouvrir le Studio FEMM |
@@ -37,7 +47,7 @@ La barre défile par domaine. Elle se réduit à ses icônes sous 1320 pixels lo
 3. Déplacez le curseur avec les flèches. Comparez les composantes de courant et le couple signé. L’axe d suit l’estimation du flux. À flux faible, son orientation est maintenue. Le flux représenté en orange provient du modèle moteur.
 4. Choisissez **Inversion**, lancez **Simuler** et cherchez **Retour DC**. La source idéale absorbe la puissance négative. Les limites du pack s’étudient séparément dans le véhicule. **MLI** montre une période pour la commande de tension sélectionnée. **CSV** exporte la dernière trajectoire calculée avec ses réglages.
 
-![Inspection des deux repères et de la machine analytique](images/professional_vectors.png)
+![Inspection des deux repères et de la machine analytique](reports/academic-engineering-report/FINAL/figures/professional_vectors.png)
 
 ### Suivre une sonde dans l’entrefer
 
@@ -69,7 +79,7 @@ une alerte (« R1 ≈ 0 … »). Le rapport PDF est toujours en thème clair.
 
 ## 1. Identification
 
-![Capture — onglet 1](images/01_identification.png)
+![Capture — onglet 1](reports/academic-engineering-report/FINAL/figures/01_identification.png)
 
 *Après « Charger la démo » et « Comparer les deux ».*
 
@@ -102,7 +112,7 @@ si deux paramètres sont trop corrélés (|ρ| > 0,95).
 
 ## 2. Enveloppe
 
-![Capture — onglet 2](images/02_enveloppe.png)
+![Capture — onglet 2](reports/academic-engineering-report/FINAL/figures/02_enveloppe.png)
 
 *Enveloppe du moteur identifié, trois zones.*
 
@@ -136,7 +146,7 @@ S(C dém, R'2) = 0,6, S(C dém, X) = −1,6.
 
 ## 3. Rendement
 
-![Capture — onglet 3](images/03_rendement.png)
+![Capture — onglet 3](reports/academic-engineering-report/FINAL/figures/03_rendement.png)
 
 *Carte de rendement avec les points du cycle.*
 
@@ -166,7 +176,7 @@ V_ph ≤ V_dc/√6 (244,9 V pour 600 V) ; les points qui demandent plus sont hor
 
 ## 4. Véhicule & WLTC
 
-![Capture — onglet 4](images/04_vehicule.png)
+![Capture — onglet 4](reports/academic-engineering-report/FINAL/figures/04_vehicule.png)
 
 *Cycle démo simulé, classe WLTC 1.*
 
@@ -199,7 +209,7 @@ Une limite n'est jamais appliquée en silence : ce qui est refusé est chiffré.
 
 ## 5. Thermique
 
-![Capture — onglet 5](images/05_thermique.png)
+![Capture — onglet 5](reports/academic-engineering-report/FINAL/figures/05_thermique.png)
 
 *Dix cycles enchaînés, classe F.*
 
@@ -224,9 +234,9 @@ n'est qu'un ordre de grandeur loin de la température de classe.
 
 ## 6. Bobinage
 
-![Capture — onglet 6](images/06_bobinage.png)
+![Capture — onglet 6](reports/academic-engineering-report/FINAL/figures/06_bobinage.png)
 
-![Capture — animation FEM](images/06b_fem.png)
+![Capture — animation FEM](reports/academic-engineering-report/FINAL/figures/06b_fem.png)
 
 *36 encoches, 4 pôles, pas y = 7 ; en dessous, la fenêtre « Animation FEM » (résultats pré-calculés, acier M-19, 7,07 A crête).*
 
@@ -256,7 +266,7 @@ kw7 = −0,1359.
 
 ## 7. Optimisation
 
-![Capture — onglet 7](images/07_optimisation.png)
+![Capture — onglet 7](reports/academic-engineering-report/FINAL/figures/07_optimisation.png)
 
 *Démo rapide (3 points × 300 évaluations), point de consommation minimale sélectionné.*
 
@@ -286,7 +296,7 @@ en % par indicateur (écart de température en K). La capture est une démo rapi
 
 ## 8. Cours
 
-![Capture — onglet 8, thème graphite](images/08_cours.png)
+![Capture — onglet 8, thème graphite](images/unified/apres/cours_sombre.png)
 
 ![Capture — onglet 8, thème clair](images/08_cours_clair.png)
 
@@ -336,11 +346,11 @@ Dans **Inspection**, choisissez une pièce avec les flèches et Entrée. **Isole
 
 ![Batterie sélectionnée sous la carrosserie transparente](images/professional_vehicle.png)
 
-![Capture — onglet 9, moteur en coupe](images/lab3d/09a_moteur_coupe.png)
+![Capture — onglet 9, moteur en coupe](images/unified/apres/machine.png)
 
 *Moteur en coupe pendant la lecture du cycle (phases A, B, C en rouge, jaune, bleu).*
 
-![Capture — onglet 9, chaîne de traction](images/lab3d/09d_chaine_traction.png)
+![Capture — onglet 9, chaîne de traction](images/unified/apres/drive.png)
 
 *Chaîne de traction en traction : marqueurs cyan de la batterie vers les roues.*
 

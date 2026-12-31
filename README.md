@@ -1,22 +1,24 @@
 # EV-LAB TRACTION
 
-**Electric Machines & Electric Mobility Research Studio**
+**Laboratoire virtuel de la machine asynchrone en traction électrique**
 
-A French-language desktop laboratory for exploring induction machines, motor control and electric mobility. Developed in the context of the ME3 electrical machines project at École Nationale Polytechnique, Alger. The Python package remains `evlab`.
+École Nationale Polytechnique d’Alger · Machines électriques III · 2026–2027
 
-[Installation](#install) · [Guide en français](docs/user_guide.md) · [Engineering report](docs/reports/EV_LAB_FINAL_ENGINEERING_REPORT.md) · [Illustrated PDF](docs/reports/EV_LAB_FINAL_ENGINEERING_REPORT.pdf)
+[Premiers essais sous Windows](docs/DEMARRAGE.md) · [Guide détaillé](docs/user_guide.md) · [Vérification et limites](docs/VERIFICATION.md) · [Captures avant et après](docs/images/unified/)
 
-![The session dashboard, motor curve and direct studio access](docs/images/professional_home.png)
+![Accueil du laboratoire](docs/images/unified/apres/accueil.png)
 
-## Travaux dirigés et TP du cours ME3
+## Commencer une étude
 
-[Rapport académique en français · 87 pages](docs/reports/academic-engineering-report/ME3/EV_LAB_TRACTION_Rapport_Engineering_FR.pdf) · [Guide, données et sources modifiables](docs/reports/academic-engineering-report/ME3/) · [Correspondance avec le cours](docs/reports/academic-engineering-report/ME3/Verification_ME3.xlsx)
+**Ctrl+K** recherche une destination par son nom ou sa grandeur physique. Essayez « rhéostat », « courant », « entrefer » ou « bilan ». **Alt+←** et **Alt+→** parcourent l’historique. **Essentiel** et **Expert** changent les groupes dépliés tout en conservant les valeurs. **Ctrl+Maj+E** ouvre une copie modifiable de la machine.
 
-- Depuis **Identification**, ouvrir **ME3 · Cercle, démarrage et TP3** avec **Ctrl+Maj+D**. Explorer le cercle du courant, le diagramme UTE, la récupération et le contre-courant, puis comparer les départs et leurs pertes. Le TP3 accepte deux tables CSV et s’ouvre sur des données synthétiques.
+[Rapport académique · 65 pages](docs/reports/academic-engineering-report/FINAL/EV_LAB_TRACTION_Rapport_Academique_ME3.pdf) · [Word modifiable](docs/reports/academic-engineering-report/FINAL/EV_LAB_TRACTION_Rapport_Academique_ME3.docx) · [Sources, annexes et données](docs/reports/academic-engineering-report/FINAL/)
+
+- Ouvrir **Diagramme du cercle** avec **Ctrl+Maj+D**. Explorer le cercle du courant, le diagramme UTE, la récupération et le contre-courant, puis comparer les départs et leurs pertes. Le TP3 accepte deux tables CSV et s’ouvre sur des données synthétiques.
 - Dans le **Studio FEMM** (**Ctrl+Maj+M**), activer **Cage harmonique** puis **Transfert des paramètres FEMM**. Comparer la machine initiale et le modèle ajusté, avec et sans réaccord de la commande. La comparaison locale conserve le moteur de la session.
 - Le protocole de commande est vérifié sur un étalon analytique. Le [protocole de convergence](tools/me3_mesh.py) requiert FEMM 4.2 sous Windows pour produire les résultats natifs.
 
-## Professional Signature Edition
+## Workspace shortcuts
 
 Press **Ctrl+K** to find a workspace, experiment or export in French. Try `entrefer`, `glissement` or `bilan`. Use **Ctrl+0** for the session, **Ctrl+1…9** for the original workspaces, **F1** for contextual lessons and **F11** for full screen.
 
@@ -54,9 +56,9 @@ To change the winding first, open **6 · Bobinage → Ouvrir l’animation FEM �
 
 For experimental harmonic studies, enable the cage on Windows with FEMM and pyfemm. Set the bar dimensions and frequency range, then launch the sweep. Open the resulting **field.npz** for centroid probes or **sweep.json** for parameter identification. With matching mesh metadata, switch between the front plane, 2D-derived extrusion and source geometry. **Instantané** varies electrical phase with the rotor locked. The supplied archives support only the mid-gap samples in 3D. Live validation is pending. The [consolidated report](docs/reports/EV_LAB_FINAL_ENGINEERING_REPORT.md) includes qualification evidence and measurement conventions.
 
-## Scientific qualification
+## Previous Linux qualification
 
-The Linux release check recorded **844 passed, 6 failed and 9 skipped** in one full run. After repairing the six desktop regressions, **15 targeted checks passed**. Matching by test ID gives **850 passed and 9 skipped** across both runs. The skipped checks require FEMM or official WLTC class 1 and class 3 inputs. The installed wheel passed all 12 startup checks and the Mesa desktop checks. Native Windows, Intel GPU performance, live FEMM and physical measurements remain unqualified.
+The Linux release check recorded **844 passed, 6 failed and 9 skipped** in one full run. After repairing the six desktop regressions, **15 targeted checks passed**. Matching by test ID gives **850 passed and 9 skipped** across both runs. The skipped checks require FEMM or official WLTC class 1 and class 3 inputs. The installed wheel passed all 12 startup checks and the Mesa desktop checks. See [the Windows checks](docs/VERIFICATION.md) for the present edition.
 
 [Results by test ID and wheel digest](docs/reports/qualification/professional-summary.json) · [Full log](docs/reports/qualification/professional-suite.txt) · [Recheck](docs/reports/qualification/professional-recheck.txt) · [Before](docs/images/professional_before.png) · [After](docs/images/professional_home.png) · [Lab 3D](docs/images/professional_vehicle.png)
 
@@ -112,7 +114,7 @@ Session PDF and Excel exports cover the main engineering modules. The French cou
 
 ## Install
 
-Use 64-bit Python 3.12 with the pinned dependencies. Python 3.11 has a known PySide6 shutdown crash. From a checkout of `feature/ev-lab-visual-excellence`, run these commands in PowerShell on Windows.
+Use 64-bit Python 3.12 with the pinned dependencies. Python 3.11 has a known PySide6 shutdown crash. From a checkout of `feature/ev-lab-unified-experience`, run these commands in PowerShell on Windows.
 
 ```powershell
 py -3.12 -m venv .venv
@@ -129,7 +131,7 @@ On Linux, create the environment with `python3.12 -m venv .venv` and use `.venv/
 sudo apt-get install libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
 ```
 
-The Windows build and native FEMM 4.2 integration require separate qualification. See **Build** below and [the Windows procedure](packaging/qualify_windows.ps1). Historical air-gap recordings are available offline without pyfemm.
+The Windows distribution supports recorded FEMM results. Live solves require a Python installation with pyFEMM and FEMM 4.2. See **Build** below and [the Windows procedure](packaging/qualify_windows.ps1). Historical air-gap recordings are available offline without pyfemm.
 
 ## Run
 
