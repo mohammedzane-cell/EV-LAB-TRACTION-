@@ -1,0 +1,10 @@
+Sujet;Source ME3;Existant à 8cd76d0;Écart;Réemploi;Action
+Lieu du courant;MAS B 99–109 et TD5 ex. 1 et 6;Circuit complexe;Construction et projection;core.circuit;Tracer M0 Mc M∞ et règle de g
+UTE;MAS B 109–112 et TD5 ex. 2;Essais;Correction de centre;Identification;Reconstruire deux points et droites UTE
+Résistance;MAS B 118 et TD5 ex. 5 et 6;Sensibilité;Résistance physique et pertes;characteristics et thevenin;Limiter au rotor bobiné
+Départ;MAS C 128–132;FOC dynamique;Paliers et couplage;Courbes du circuit;Intégrer le bilan mécanique séparément
+Tension et fréquence;MAS B 119–120;Loi V/f;Comparaison;Réactances proportionnelles;Figer un cas
+Freinage;MAS C 132–135 et TD5 ex. 1;Glissement signé;Puissance nette et inversion;input_power;Distinguer les deux racines
+Essais;TP3 p. 8–10;Fichiers et ajustement;Édition et quatre graphes;compare_methods;Signaler les données synthétiques
+Cage et commande;Extension hors cours;Réponse harmonique et FOC;Conventions et transfert;io.cage et core.foc;Adapter la fuite en série et comparer les régulateurs
+Convergence;Extension hors cours;Maillage FEMM;Protocole commun;io.cage.sweep;Trois densités et même fréquence
