@@ -21,7 +21,7 @@ Décompressez **tout le dossier EVLab** dans un dossier personnel accessible en 
 
 ## Examiner un calcul FEMM sans solveur
 
-Ouvrez **Géométrie FEMM** pour la coupe 2D. Dans **Calcul et cartographie**, choisissez un calcul enregistré, par exemple 7,07 A, puis chargez-le. Revenez à **Entrefer FEM** et déplacez la sonde. La 3D est facultative. Les archives représentent leur géométrie et leur courant d’origine. Une nouvelle résolution nécessite une installation compatible de FEMM.
+Ouvrez **Géométrie FEMM** pour la coupe 2D. Dans **Calcul et cartographie**, choisissez un calcul enregistré, par exemple 7,07 A, puis chargez-le. Revenez à **Entrefer FEM** et déplacez la sonde. La 3D est facultative. Les archives représentent leur géométrie et leur courant d’origine. Pour effectuer une nouvelle résolution, utilisez les sources Python avec FEMM 4.2 et pyFEMM installés. La version portable inclut uniquement la consultation et les analyses locales.
 
 Si l’ouverture échoue, fermez l’application et lancez **Diagnostic_FEMM.cmd**. Ce démarrage privilégie la vue 2D et les messages de diagnostic Qt. Relevez l’action précise, la version de Windows, le modèle graphique et le dernier journal `%LOCALAPPDATA%\EV-LAB\logs\evlab-*.log` (repli dans `%TEMP%`). Relisez le journal avant de le partager.
 

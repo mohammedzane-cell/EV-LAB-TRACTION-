@@ -240,7 +240,6 @@ class Experience:
             self.ws_title.setText(r.title)
             self.ws_caption.setText(r.category)
         self.last = key
-        self.preferences.setValue("lastRoute", key)
         self.refresh_links()
 
     def travel(self, step):

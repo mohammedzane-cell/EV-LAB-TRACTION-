@@ -719,6 +719,11 @@ class MainWindow(Experience, QMainWindow):
             if compact != self.sidebar_compact():
                 self.set_sidebar_compact(compact)
 
+    def closeEvent(self, event) -> None:
+        super().closeEvent(event)
+        if event.isAccepted() and self.last and self.last != self.preferences.value("lastRoute", ""):
+            self.preferences.setValue("lastRoute", self.last)
+
     def show_for_screen(self) -> None:
         """Show the window: maximised on a small screen (laptop), else at its default size."""
         self.show_dashboard()
