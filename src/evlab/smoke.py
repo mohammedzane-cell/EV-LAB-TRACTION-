@@ -51,6 +51,8 @@ def run(out_dir: str | None = None) -> int:
         say(f"{'ok  ' if ok else 'FAIL'} {name}{' — ' + detail if detail else ''}")
         return ok
 
+    from PySide6.QtCore import QSettings
+    QSettings.setPath(QSettings.Format.IniFormat, QSettings.Scope.UserScope, str(out / "settings"))
     w = MainWindow()
     w.show()
     from evlab.gui.tab_lab3d import Lab3DTab, QML_FILE
@@ -65,6 +67,14 @@ def run(out_dir: str | None = None) -> int:
     from evlab.io import femm_model as fm
 
     check("calculs FEM pré-calculés (onglet 6)", len(fm.cached_runs()) > 0, f"{len(fm.cached_runs())} calcul(s)")
+    w.navigate("circle")
+    check("diagramme du cercle", bool(w.lab_me3.markers))
+    w.navigate("geometry")
+    page = w.studios.get("fem")
+    check("conception sans résolution", bool(page and page.solver.result is None and not page.busy()))
+    w.navigate("gap")
+    check("relecture de l’entrefer", bool(page and page.instrument.record and page.instrument.record.frames))
+    w.show_workspace(0)
     t1 = w.tabs.widget(0)
     t1.load_demo()
     check("fichiers démo (onglet 1)", t1.bench is not None and t1.points_file is not None)

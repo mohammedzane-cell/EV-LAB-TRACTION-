@@ -17,11 +17,12 @@ a = Analysis(
     [str(ROOT / "packaging" / "evlab_launcher.py")],
     pathex=[str(ROOT / "src")],
     datas=[(str(ROOT / "src" / "evlab" / "gui" / "style.qss"), "evlab/gui"),  # UI theme (gui/theme.py)
+           (str(ROOT / "src" / "evlab" / "gui" / "fonts"), "evlab/gui/fonts"),
            (str(ROOT / "src" / "evlab" / "gui" / "icons"), "evlab/gui/icons"),
            (str(ROOT / "src" / "evlab" / "gui" / "qml"), "evlab/gui/qml"),
            (str(ROOT / "src" / "evlab" / "docs" / "cours"), "evlab/docs/cours")],  # course pages (tab 8)
     # course pages are read with importlib.resources from the package evlab.docs.cours
-    hiddenimports=["evlab.smoke", "evlab.docs", "evlab.docs.cours"],
+    hiddenimports=["PySide6.QtQuick3D", "evlab.smoke", "evlab.docs", "evlab.docs.cours"],
     excludes=["tkinter", "PyQt5", "PyQt6", "PySide2", "IPython", "pytest", "pytestqt", "femm", "pymoo",
               # QTextBrowser shows the course: the web engine (and its ~200 MB) is never used
               "PySide6.QtWebEngineCore", "PySide6.QtWebEngineWidgets", "PySide6.QtWebEngineQuick",
@@ -42,8 +43,13 @@ coll = COLLECT(exe, a.binaries, a.datas, name="EVLab", upx=False)
 
 # data/ next to the executable (evlab.io.paths.data_dir): visible and writable by the user
 dist = Path(DISTPATH) / "EVLab"
-shutil.copytree(ROOT / "data", dist / "data", dirs_exist_ok=True,
-                ignore=shutil.ignore_patterns("__pycache__"))
-for doc in ("README.md", "docs/user_guide.md", "docs/demo_script.md"):
-    if (ROOT / doc).exists():
-        shutil.copy2(ROOT / doc, dist / Path(doc).name)
+for folder in ("tests", "previews", "fem_cache/m19_18A_10sp_y7_12im", "fem_cache/m19_7.07A_10sp_y7_12im"):
+    for item in (ROOT / "data" / folder).iterdir():
+        if item.is_file() and item.suffix in {".csv", ".md", ".png", ".json"}:
+            target = dist / "data" / folder
+            target.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(item, target / item.name)
+for name in ("cycle_demo.csv", "bench_tests_demo.csv", "load_points_demo.csv"):
+    shutil.copy2(ROOT / "data" / name, dist / "data" / name)
+for name in ("docs/DEMARRAGE.md", "Lancer_EVLab.cmd", "Diagnostic_FEMM.cmd"):
+    shutil.copy2(ROOT / name, dist / Path(name).name)
