@@ -5,7 +5,7 @@ from pathlib import Path
 
 from PySide6 import QtWidgets as Q
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QPainter, QPen
+from PySide6.QtGui import QColor, QPainter, QPen
 
 from evlab.core.session import MotorParams
 from evlab.gui import theme
@@ -50,15 +50,14 @@ class Circuit(Q.QWidget):
         self.position()
 
     def paintEvent(self, event):
-        pen = QPainter(self)
-        pen.setPen(QPen(theme.color("primary"), 2))
-        end = self.centers[2][0]
-        for y in (28, self.height()-20):
-            pen.drawLine(6, y, end, y)
-            pen.drawEllipse(2, y-3, 6, 6)
-        for x, _ in self.centers[2:]:
-            pen.drawLine(x, 28, x, self.height()-20)
-        pen.end()
+        with QPainter(self) as pen:
+            pen.setPen(QPen(QColor(theme.color("primary")), 2))
+            end = self.centers[2][0]
+            for y in (28, self.height()-20):
+                pen.drawLine(6, y, end, y)
+                pen.drawEllipse(2, y-3, 6, 6)
+            for x, _ in self.centers[2:]:
+                pen.drawLine(x, 28, x, self.height()-20)
 
 
 class MachinePanel(Q.QDockWidget):

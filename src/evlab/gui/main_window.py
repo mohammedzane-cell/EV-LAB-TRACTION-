@@ -361,6 +361,7 @@ class MainWindow(Experience, QMainWindow):
         nav = QVBoxLayout(entries)
         nav.setContentsMargins(0, 0, 0, 0)
         nav.setSpacing(0)
+        nav.setSizeConstraint(QVBoxLayout.SizeConstraint.SetNoConstraint)
         self.destinations(nav)
         nav.addStretch(1)
         self.chain_note = QLabel("F1  Cours   /   F11  Plein écran")

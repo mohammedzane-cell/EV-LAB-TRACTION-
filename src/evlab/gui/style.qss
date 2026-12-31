@@ -7,7 +7,7 @@
     font-size: 10pt;
 }
 
-QMainWindow, QDialog, QWidget#central, QWidget#workspace {
+QMainWindow, QDialog, QDockWidget#machineInspector, QWidget#central, QWidget#workspace {
     background: @bg;
 }
 
@@ -851,3 +851,10 @@ QToolButton#disclosure:hover { background: @hover; }
 QToolButton#domain:focus, QToolButton#navItem:focus, QToolButton#navHelp:focus { border: 1px solid #70E1DC; }
 QToolButton#disclosure:focus, QToolButton#headerAction:focus, QPushButton:focus,
 QCheckBox:focus, QComboBox:focus, QRadioButton:focus { outline: 2px solid @primary; }
+
+/* Keep the native Windows tab background and plot navigation in the active theme. */
+QTabWidget, QStackedWidget#qt_tabwidget_stackedwidget,
+QStackedWidget#qt_tabwidget_stackedwidget > QWidget, QToolBar {
+    background: @bg;
+}
+QPushButton[role="primary"]:disabled { background: @surface; color: @muted; border-color: @border; }

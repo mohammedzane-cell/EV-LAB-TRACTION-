@@ -123,7 +123,6 @@ def _style_plot(pw, pal: dict[str, str]) -> None:
 
 
 @lru_cache(maxsize=1)
-@lru_cache(maxsize=1)
 def register_fonts() -> None:
     """DejaVu Sans Mono from matplotlib's data: the monospace stack always has a member, on any system."""
     import matplotlib

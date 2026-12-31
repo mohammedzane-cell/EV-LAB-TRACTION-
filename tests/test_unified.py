@@ -55,6 +55,11 @@ def test_presentation_and_history(window, qtbot):
         qtbot.wait(50)
         assert lab.canvas.width() >= 300 and lab.canvas.height() >= 235
         assert lab.start_kind.isVisible()
+        if w.sidebar_compact():
+            for button in w.nav_buttons:
+                assert button.isVisible()
+                assert 0 <= button.geometry().center().x() < w.navigation.viewport().width()
+                assert not button.icon().isNull()
 
 
 def test_search_and_machine_copy(window, qtbot):
@@ -69,6 +74,8 @@ def test_search_and_machine_copy(window, qtbot):
     active = w.session.motor
     w.inspect_machine()
     editor = w.machine_panel
+    qtbot.waitExposed(editor)
+    assert not editor.grab().isNull()
     editor.circuit.components["r2p"].click()
     editor.edit("0")
     assert not editor.publish.isEnabled()

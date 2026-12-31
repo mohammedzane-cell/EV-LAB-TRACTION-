@@ -47,7 +47,8 @@ def page_html(markdown: str, name: str | None = None) -> str:
     pal = theme.palette(name)
     doc = QTextDocument()
     doc.setMarkdown(markdown)
-    html = doc.toHtml()
+    # Qt embeds the system link blue inline, overriding the document style.
+    html = doc.toHtml().replace("color:#0000ff", "color:" + pal["info"])
     accent = pal["primary"]  # equations in the identity accent (cyan), both themes
     return _MONO.sub(lambda m: m.group(0) + f" color:{accent};", html)
 

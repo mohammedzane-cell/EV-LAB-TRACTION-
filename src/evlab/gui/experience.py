@@ -110,10 +110,16 @@ class Experience:
             r = INDEX[key]
             opened = self.groups[r.category].isChecked()
             button.setVisible((r.view is None or key == "circle") if compact else opened)
+            width = Q.QSizePolicy.Policy.Ignored if compact else Q.QSizePolicy.Policy.Expanding
+            button.setSizePolicy(width, Q.QSizePolicy.Policy.Fixed)
             button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly if compact
                                       else Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
             if r.view is None and r.target in self._course_links:
                 self._course_links[r.target].setVisible(opened and not compact)
+
+        layout = self.navigation.widget().layout()
+        layout.invalidate()
+        layout.activate()
 
     def setup_experience(self):
         self.groups[CATEGORIES[0]].setChecked(True)
