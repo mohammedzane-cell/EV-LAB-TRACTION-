@@ -26,7 +26,7 @@ Avec $R_1=0$, on peut éliminer directement le courant de la branche.
 Pour $R'_2=2$ Ω et $X=4$ Ω, le maximum se situe à 0,5. Le couple de départ vaut 101,03 N·m et le maximum 126,29 N·m. Au synchronisme, les composantes active et réactive du courant valent 1 et 5 A, soit 5,10 A efficaces. La puissance de fer à vide vaut 690 W. Cette perte explique pourquoi le courant absorbé ne mesure pas directement le couple.
 @III|Le lieu du courant
 +Construire le cercle du TD5
-Dans Identification, ouvrir l’étude ME3 et retenir l’exercice 1 [10]. Le vecteur de courant a pour coordonnées $x=-\mathrm{Im}(I_1)$ et $y=\mathrm{Re}(I_1)$. Un ampère vertical vaut $3V=690$ W. Avec $I_0=1-j5$ A, le courant aux bornes vaut
+Depuis l’accueil, choisir Diagramme du cercle (Ctrl+Maj+D), puis TD5 · 1 [10]. Le vecteur de courant a pour coordonnées $x=-\mathrm{Im}(I_1)$ et $y=\mathrm{Re}(I_1)$. Un ampère vertical vaut $3V=690$ W. Avec $I_0=1-j5$ A, le courant aux bornes vaut
 = I_1=I_0+\frac{230g}{2+j4g},\qquad (x-33{,}75)^2+(y-1)^2=28{,}75^2 .
 Le second résultat s’obtient en éliminant $g$ entre les deux composantes. La figure #cercle montre le rayon de lecture pour le régime nominal. Le cercle reste ouvert près de la limite infinie car les courbes synchronisées couvrent $-4\leq g\leq4$.
 !cercle|Lieu analytique du courant. Le point sélectionné fixe aussi les lectures de couple et de courant.|captures
@@ -209,7 +209,7 @@ Le facteur de commutation $s=f_s I_c U/(\pi I_{\mathrm{ref}}U_{\mathrm{ref}})$ a
 La commande vectorielle à flux rotorique orienté (FOC) cherche à régler séparément l’aimantation et le couple. Cette séparation repose sur une estimation mobile de la direction du flux rotorique. La figure #regulation retrace la chaîne du calcul à chaque échantillon [4]. La vitesse est celle du codeur simulé. L’angle électrique provient de l’observateur.
 !regulation|Commande en cascade, pont moyen et retour des états estimés. Les commandes circulent de droite à gauche au second niveau.|schemas
 +Reproduire un essai
-Ctrl+Maj+F ouvre le studio. L’essai de charge impose 12 N·m entre 0,8 et 1,1 s. La consigne finale est 1 000 tr/min. Les essais de vitesse, couple, freinage et inversion utilisent la même machine. Les sélecteurs donnent accès aux gains, à l’inertie, au partage des fuites, aux limites et aux conditions thermiques initiales.
+Ctrl+Maj+F ouvre le studio FOC. Sélectionner un bloc pour afficher ses réglages. L’essai de charge impose 12 N·m entre 0,8 et 1,1 s. La consigne finale est 1 000 tr/min. Les essais de vitesse, couple, freinage et inversion utilisent la même machine. Les sélecteurs donnent accès aux gains, à l’inertie, au partage des fuites, aux limites et aux conditions thermiques initiales.
 La sélection d’un bloc associe quatre traces à sa fonction. Le menu des événements rejoint le premier échantillon d’une charge, d’une saturation ou d’un retour de puissance. Réduire l’affichage à une seule trace ne change pas la trajectoire. Après une modification, il faut relancer Simuler. Le CSV reste celui du dernier calcul terminé tant qu’un nouvel essai n’a pas abouti.
 @VI|Changer de repère
 Pour une grandeur triphasée équilibrée $x$, la transformation de Clarke [14] donne un complexe dont le module suit la valeur crête. Dans la notation ci-dessous, $a$ est l’opérateur de rotation de 120° et $\hat\theta$ l’angle estimé du flux rotorique.
@@ -241,7 +241,7 @@ L’observateur utilise le courant du stator et la vitesse mécanique. Sa consta
 Sur la période de commande $T_c$, le code moyenne les mesures de début et de fin. En posant $a_c=T_c(jp\bar\Omega-1/\hat T_r)/2$, le point milieu donne
 = \hat\psi_{r,n+1}=\frac{(1+a_c)\hat\psi_{r,n}+T_c L_m\bar i_s/\hat T_r}{1-a_c}.
 L’axe est maintenu sous 3 % du flux nominal pour éviter d’orienter la commande sur un vecteur presque nul. Le couple reste interdit jusqu’à la fin du préflux et à l’obtention d’une direction valide. Ensuite $\omega_g=L_m i_q/(\hat T_r|\hat\psi_r|)$ et $\omega_e=p\Omega+\omega_g$.
-!professional_vectors|Studio à 830 ms. Les vecteurs, la coupe analytique et les valeurs numériques partagent le même curseur.|archive
+!professional_vectors|Studio à 830 ms. Les vecteurs et les valeurs numériques partagent le même curseur.|archive
 Le cercle tireté de la figure #professional_vectors représente le plafond de courant. La norme du flux est graduée indépendamment. Lire la longueur des deux flèches sur une échelle commune produirait une comparaison sans dimension physique.
 @VI|Réguler vitesse et courant
 Les deux boucles tournent à 10 kHz. Leurs bandes passantes diffèrent. La figure #boucles résume les retours. Le régulateur externe compare la rampe à la vitesse du codeur. Avec $e_\Omega=\Omega^*-\Omega$, son action avant limitation est
@@ -316,7 +316,7 @@ Le modèle de Carter remplace l’entrefer géométrique $e$ par $k_c e$. On int
 L’archive à 7,07 A crête fournit une géométrie de rayon 65 mm, une ouverture de 2,5 mm et un entrefer de 0,5 mm. Avec $\tau_s=11,345$ mm, on trouve $k_c=1,12537$. L’amplitude de 365,35 A·t donne 0,9182 T à surface lisse et 0,8159 T après correction.
 Cette approximation suppose une réluctance du fer négligeable. Une mesure de la fondamentale numérique à deux niveaux de courant permet de tester cette hypothèse.
 @VII|Paramétrer la coupe FEMM
-Le studio Ctrl+Maj+M présente la géométrie, le tableau d’encoches, les résultats statiques et les données de recherche. La figure #studio_cut montre un exemple à 72 encoches. Pour l’étude quantitative qui suit, on revient au cas archivé à 36 encoches et quatre pôles.
+Le studio FEMM (Ctrl+Maj+M) présente la géométrie, le tableau d’encoches, les résultats statiques et les données de recherche. La figure #studio_cut montre un exemple à 72 encoches. Pour l’étude quantitative qui suit, on revient au cas archivé à 36 encoches et quatre pôles.
 !studio_cut|Inspection liée de la coupe et des conducteurs. Exemple de géométrie distinct des deux archives.|archive
 +Construction du domaine
 À chaque angle d’encoche, le générateur transforme les sommets locaux en coordonnées cartésiennes. Il trace les lèvres, les flancs, la séparation des deux couches et les arcs du stator et du rotor. Les étiquettes de cuivre portent le circuit A, B ou C et un nombre signé de spires. Les ouvertures et l’entrefer sont en air.
@@ -333,7 +333,7 @@ Le modèle linéaire impose $\mu_r=4\,000$. Le choix M-19 Steel utilise le maté
 Un instant correspond à trois courants imposés et à une résolution statique. Si la symétrie et le nombre d’images le permettent, l’avancement de $T/6$ revient à tourner la distribution de $\pi/(3p)$. Pour douze images, deux positions sont effectivement résolues dans les archives, aux indices 0 et 1. Les dix autres sont déduites par symétrie. Elles ne constituent pas dix essais indépendants.
 Le solveur externe peut manquer. Le laboratoire vérifie la présence de pyfemm et de FEMM 4.2, ainsi que Wine et l’affichage sous Linux. Le travail est exécuté en arrière-plan. Une erreur d’écriture du cache déclenche un avertissement et conserve le résultat disponible en mémoire.
 @VII|Lire une carte d’induction
-L’ancienne fenêtre de calcul statique reste accessible depuis le studio. La figure #06b_fem a été obtenue en chargeant la série de 7,07 A. Elle permet de distinguer deux sources d’information qui se superposent souvent dans une présentation du champ.
+Dans Électromagnétisme, choisir Calcul et cartographie. La commande Entrefer FEM donne accès aux sondes. La figure #06b_fem a été obtenue en chargeant la série de 7,07 A. Elle permet de distinguer deux sources d’information qui se superposent souvent dans une présentation du champ.
 !06b_fem|Carte de module conservée dans le calcul statique et évolution sur le cercle médian.|capture
 +Une image et une série numérique
 La carte colorée représente le module de l’induction. Elle est enregistrée sous forme d’image. Sa palette ne permet pas de reconstruire les composantes complexes de chaque triangle. Le fichier de sondes contient séparément la composante radiale signée, dont les valeurs peuvent être exportées et comparées par analyse harmonique.
@@ -495,7 +495,7 @@ Le dimensionnement sélectionné déplace $G$ de 3,53 à 4,21, le boost de 0 à 
 Le courant maximal passe de 16,1 à 14,1 A, mais la marge minimale de couple tombe de 1,18 à 1,03. Le rapport maximal de flux monte à 1,07. Le compromis est proche de deux contraintes. Avant de retenir la solution, il faudrait perturber la masse, la pente et la tension disponible.
 La commande de transfert applique explicitement le dimensionnement choisi à la chaîne. Les résultats du nouvel ensemble doivent être recalculés avant de les rapprocher du premier essai.
 @X|Lire une machine en trois dimensions
-Le laboratoire de l’espace 9 et l’inspection du studio électromagnétique proposent deux niveaux de détail. Le premier situe carter, ailettes, flasques, roulements, arbre, stator, conducteurs, cage et anneaux. Le second rattache une section à la géométrie de l’étude choisie. La figure #studio_exploded montre la séparation axiale destinée à rendre visibles les pièces imbriquées.
+Le laboratoire 3D (Ctrl+9) et l’inspection du studio électromagnétique proposent deux niveaux de détail. Le premier situe carter, ailettes, flasques, roulements, arbre, stator, conducteurs, cage et anneaux. Le second rattache une section à la géométrie de l’étude choisie. La figure #studio_exploded montre la séparation axiale destinée à rendre visibles les pièces imbriquées.
 !studio_exploded|Assemblage en vue éclatée. Les déplacements de présentation ne modifient pas l’entrefer calculé.|archive
 +Sélection et lecture
 Le clic sur une pièce ou le sélecteur au clavier permet de lire sa fonction. Isoler un groupe préserve la visibilité individuelle des autres pièces. La projection orthographique facilite la comparaison des alignements. La vue en section retire des secteurs pour exposer le cuivre, les barres et les interfaces. Le changement de couleur distingue les phases ou la matière.
@@ -550,7 +550,7 @@ L’approximation avec la constante non arrondie donne $R_h\simeq0{,}276$ Ω. En
 Sous 220 V simples, le couple de départ direct vaut 201,92 N·m. La loi $C_r=250+\Omega$ en unités SI impose déjà 250 N·m à l’arrêt. Le départ direct échoue, alors que l’ajout de 0,77 Ω donne 462,19 N·m. Ce contrôle local ne garantit pas encore que la vitesse finale demandée soit accessible. L’intégrateur vérifie le couple accélérateur sur toute la plage.
 @B|Références et provenance
 +Logiciel et méthodes
-[1] M. Zane. EV-LAB TRACTION. Laboratoire de machines électriques et de traction. École Nationale Polytechnique d’Alger, ME3, 2026–2027.
+[1] M. Zane, Y. Messalaka, A. Bensafi et A. Ouladheddar. EV-LAB TRACTION. Laboratoire de machines électriques et de traction. École Nationale Polytechnique d’Alger, ME3, 2026–2027.
 [2] A. E. Fitzgerald, C. Kingsley Jr. et S. D. Umans. Electric Machinery, 6e édition, McGraw-Hill, 2003. Circuits équivalents et enroulements distribués.
 [3] D. G. Holmes et T. A. Lipo. Pulse Width Modulation for Power Converters. Principles and Practice. IEEE Press / Wiley, 2003. Modulation triphasée et représentation vectorielle.
 [4] P. C. Krause, O. Wasynczuk, S. D. Sudhoff et S. Pekarek. Analysis of Electric Machinery and Drive Systems, 3e édition, Wiley-IEEE Press, 2013. Transformations et modèles dynamiques.

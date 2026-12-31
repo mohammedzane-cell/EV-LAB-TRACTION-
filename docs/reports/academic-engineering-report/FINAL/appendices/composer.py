@@ -5,7 +5,7 @@ os.chdir(Path(__file__).resolve().parents[1])
 A=Path('appendices')
 name='EV_LAB_TRACTION_Rapport_Academique_ME3'
 part={'I': 'Introduction et architecture', 'II': 'Modélisation de la machine', 'III': 'Caractéristiques et démarrage', 'IV': 'Identification et performances', 'V': 'Électronique de puissance', 'VI': 'Commande vectorielle', 'VII': 'Bobinage et éléments finis', 'VIII': 'Couplage et commande', 'IX': 'Traction électrique', 'X': 'Laboratoire et synthèse', 'A': 'Applications du TD5', 'B': 'Références'}
-def split(k):return [p.strip().splitlines() for p in (A/k).read_text().split('@')[1:]]
+def split(k):return [p.strip().splitlines() for p in (A/k).read_text(encoding="utf-8").split('@')[1:]]
 pages=split('texte.txt');pre=split('liminaires.txt')
 def heads(p):return p[0].split('|')
 titles=[]; figs={};tables=[];toc={};num=Counter()
@@ -23,7 +23,7 @@ with open(A/'figures.csv','w',encoding='utf-8-sig') as f:
  w.writerow(['Couverture','Logo ENP','enp.png','TP01 fourni, image 6, page 1','',''])
  w.writerow(['Couverture','Composition machines triphasées','frontispice.pdf','schemas.py','',''])
  for key,(i,caption,src,pg,sec) in figs.items():
-  srcpath={'archive':'docs/images/'+key+'.png','capture':'tools/capture_screenshots.py — clair 1366x850'}.get(src,'appendices/'+src+'.py')
+  srcpath='tools/unified_capture.py' if src in ('capture','archive','captures') else {'archive':'docs/images/'+key+'.png','capture':'tools/capture_screenshots.py — clair 1366x850'}.get(src,'appendices/'+src+'.py')
   if src in ('schemas','etude','asservissement'):srcpath='../'+srcpath
   w.writerow([i,caption,key+'.png',srcpath,pg,sec])
 def tex(s):
@@ -35,7 +35,7 @@ def tex(s):
 pdf=[r'''\documentclass[a4paper,10pt]{article}
 \usepackage[margin=23mm,top=25mm,bottom=24mm,headheight=15pt,headsep=11mm,footskip=12mm]{geometry}
 \usepackage{amsmath,amssymb,fontspec,graphicx,xcolor,booktabs,array,adjustbox,fancyhdr}
-\usepackage[hidelinks,bookmarksnumbered,pdfauthor={Mohammed ZANE},pdftitle={EV-LAB TRACTION — Étude de traction électrique}]{hyperref}
+\usepackage[hidelinks,bookmarksnumbered,pdfauthor={ZANE Mohammed, MESSALAKA Yasser, BENSAFI Abderrahman, OULADHEDDAR Abderahim},pdftitle={EV-LAB TRACTION — Étude de traction électrique}]{hyperref}
 \setmainfont{Inter-Light.ttf}[Path=fonts/,BoldFont=Inter-Regular.ttf]
 \newfontfamily\display{InterDisplay-Light.ttf}[Path=fonts/]
 \newfontfamily\thin{InterDisplay-ExtraLight.ttf}[Path=fonts/]
@@ -52,30 +52,29 @@ pdf=[r'''\documentclass[a4paper,10pt]{article}
 \newcommand{\epage}{\end{minipage}\end{lrbox}\typeout{HEIGHT \thepage\space \the\dimexpr\ht\mypage+\dp\mypage\relax}\noindent\makebox[\linewidth][c]{\adjustbox{max totalheight=244mm}{\usebox{\mypage}}}}
 \begin{document}\color{ink}\pagestyle{empty}
 \begin{minipage}[t]{.3\textwidth}\vspace{0pt}\includegraphics[width=24mm]{figures/enp.png}\end{minipage}\hfill
-\begin{minipage}[t]{.64\textwidth}\vspace{2mm}\raggedleft{\tinyhead\addfontfeatures{LetterSpace=13}MACHINES ÉLECTRIQUES III \enspace / \enspace ME3}\\[4pt]{\color{bleu}\sm Étude de traction électrique}\end{minipage}
-\vspace{26mm}
+\begin{minipage}[t]{.68\textwidth}\vspace{2mm}\raggedleft{\sm École Nationale Polytechnique d’Alger\\Département d’Électrotechnique}\\[5pt]{\textcolor{bleu}{Machines électriques III}}\end{minipage}
+\vspace{20mm}
 
 {\thin\fontsize{43}{50}\selectfont EV-LAB TRACTION\par}
-\vspace{2.5mm}
-{\thin\fontsize{22}{26}\selectfont Modélisation, commande et analyse\\d’un système de traction électrique\\à machine asynchrone\par}
+\vspace{3mm}
+{\thin\fontsize{22}{26}\selectfont Laboratoire virtuel de la machine asynchrone\\en traction électrique\par}
 \vspace{7mm}
 \makebox[\linewidth][c]{\includegraphics[width=210mm]{figures/frontispice.pdf}}
 \vspace{6mm}
 
-{\display\fontsize{12}{16}\selectfont Du courant de phase au mouvement du véhicule\par}
-{\sm Identification, commande vectorielle et bilan énergétique\par}
+{\display\fontsize{14}{18}\selectfont De l’identification des paramètres à l’analyse\\de la consommation sur cycle de conduite\par}
 \vfill
 {\color{brume}\hrule height .4pt}
-\vspace{3pt}
-{\bfseries Mohammed ZANE}\par
-{\tinyhead Auteur}\par
-\vspace{7mm}
-\centerline{\tinyhead\addfontfeatures{LetterSpace=5}ÉCOLE NATIONALE POLYTECHNIQUE D’ALGER \quad / \quad DÉPARTEMENT ÉLECTROTECHNIQUE \quad / \quad 2026–2027}
+\vspace{5mm}
+\begin{minipage}[t]{.53\linewidth}{\tinyhead\color{bleu} GROUPE DE PROJET}\\[5pt]
+{\bfseries ZANE Mohammed\\MESSALAKA Yasser\\BENSAFI Abderrahman\\OULADHEDDAR Abderahim}\end{minipage}\hfill
+\begin{minipage}[t]{.44\linewidth}\raggedleft{\tinyhead\color{bleu} ENSEIGNANT}\\[5pt]
+{\bfseries Pr. Kamel BOUGHRARA}\\[12pt]{\sm Année universitaire 2026–2027}\end{minipage}
 \clearpage\pagestyle{fancy}\fancyhf{}\renewcommand{\headrulewidth}{.3pt}
 \fancyhead[L]{\tinyhead\addfontfeatures{LetterSpace=14} EV-LAB TRACTION}\fancyfoot[C]{\sm\thepage}
 \pagenumbering{roman}
 ''']
-md=['![École Nationale Polytechnique](figures/enp.png)','École Nationale Polytechnique d’Alger · Département Électrotechnique · Machines électriques III — ME3','# EV-LAB TRACTION','## Modélisation, commande et analyse d’un système de traction électrique à machine asynchrone','![Du courant de phase au mouvement du véhicule](figures/frontispice.png)','**Mohammed ZANE**','Année universitaire 2026–2027']
+md=['![École Nationale Polytechnique](figures/enp.png)', 'École Nationale Polytechnique d’Alger · Département d’Électrotechnique · Machines électriques III', '# EV-LAB TRACTION', '## Laboratoire virtuel de la machine asynchrone en traction électrique', '![Du courant de phase au mouvement du véhicule](figures/frontispice.png)', 'De l’identification des paramètres à l’analyse de la consommation sur cycle de conduite', '**ZANE Mohammed**  \n**MESSALAKA Yasser**  \n**BENSAFI Abderrahman**  \n**OULADHEDDAR Abderahim**', 'Enseignant — Pr. Kamel BOUGHRARA', 'Année universitaire 2026–2027']
 def br():md.append('<!-- page -->')
 eq=nt=0
 def tab(data,cap):
@@ -123,8 +122,8 @@ def page(p,pg=None):
    tab(data,l[1:] if l.startswith(':') else '')
   else:
    if l=='LIENSOFFICIELS':
-    pdf.append(r'\textcolor{bleu}{\href{https://github.com/mohammedzane-cell/EV-LAB-TRACTION-}{EV-LAB TRACTION · dépôt officiel}\qquad\href{https://github.com/mohammedzane-cell/EV-LAB-TRACTION-/tree/512ade7f460ff6ad0ae7762249b5f1805b5e1499}{Source étudiée · lien permanent}}\par')
-    md.append('[Dépôt officiel](https://github.com/mohammedzane-cell/EV-LAB-TRACTION-) · [Source étudiée](https://github.com/mohammedzane-cell/EV-LAB-TRACTION-/tree/512ade7f460ff6ad0ae7762249b5f1805b5e1499)')
+    pdf.append(r'\textcolor{bleu}{\href{https://github.com/mohammedzane-cell/EV-LAB-TRACTION-}{EV-LAB TRACTION · dépôt officiel}\qquad\href{https://github.com/mohammedzane-cell/EV-LAB-TRACTION-/tree/8efebf02bfc9c473e714222cedd4fcf999e6edcb}{Source étudiée · lien permanent}}\par')
+    md.append('[Dépôt officiel](https://github.com/mohammedzane-cell/EV-LAB-TRACTION-) · [Source étudiée](https://github.com/mohammedzane-cell/EV-LAB-TRACTION-/tree/8efebf02bfc9c473e714222cedd4fcf999e6edcb)')
    else:
     pdf.append(tex(l)+r'\par');md.append(ref(l))
  pdf.append(r'\epage\clearpage')
@@ -144,6 +143,6 @@ page(pre[2])
 pdf.append(r'\pagenumbering{arabic}')
 for i,p in enumerate(pages,1):page(p,i)
 pdf.append(r'\end{document}')
-Path(name+'.tex').write_text('\n'.join(pdf))
-Path(name+'.md').write_text('\n\n'.join(md)+'\n')
+Path(name+'.tex').write_text('\n'.join(pdf), encoding='utf-8')
+Path(name+'.md').write_text('\n\n'.join(md)+'\n', encoding='utf-8')
 print(len(pages),eq,len(figs),len(tables))

@@ -5,7 +5,7 @@ Le diagramme du cercle donne une lecture indépendante du glissement. Pour livre
 +Mots-clés
 Machine asynchrone, identification, commande vectorielle, modulation, éléments finis, traction électrique, bilan énergétique.
 +Remerciements
-Je remercie l’équipe enseignante du Département d’Électrotechnique de l’École Nationale Polytechnique d’Alger pour le cadre de formation dans lequel s’inscrit ce travail. Je remercie également les auteurs des bibliothèques scientifiques et des outils de calcul qui permettent de reproduire les expériences présentées.
+Nous remercions l’équipe enseignante du Département d’Électrotechnique de l’École Nationale Polytechnique d’Alger pour le cadre de formation dans lequel s’inscrit ce travail. Nous remercions également les auteurs des bibliothèques scientifiques et des outils de calcul qui permettent de reproduire les expériences présentées.
 @0|Abstract
 This study examines how induction-machine modelling choices affect the design of an electric traction drive. It follows one engineering question from phase measurements to road performance. The analysis starts with a per-phase circuit, checks its predictions against a dynamic flux model and then examines how a limited battery changes the achievable vehicle trajectory.
 A fit to twelve synthetic load points reduces the absolute relative error in referred rotor resistance from 22.88% to 0.61%. During a 12 N·m load pulse, the maximum speed deviation is 10.81 rpm. At the same time, a rotor resistance mismatch can cause a large flux error even when the final speed is correct. Two archived finite-element series show a growing departure from the linear air-gap estimate as current rises.
@@ -14,7 +14,7 @@ A graphical slip construction and a staged starting study extend the steady-stat
 +Keywords
 Induction machine, rotor flux orientation, voltage source inverter, finite elements, drive cycle, thermal derating.
 +Note de lecture
-Les titres de la marge supérieure identifient la partie du rapport. Les numéros de figures et d’équations sont continus. Les captures de l’interface présentent parfois des réglages différents de ceux des courbes de contrôle. Le texte indique chaque changement de machine ou de scénario. Les références de calcul complètes accompagnent le document en annexe numérique.
+Les titres de la marge supérieure identifient la partie du rapport. Les numéros de figures et d’équations sont continus. Ctrl+K recherche une expérience. Alt+Gauche revient à la vue précédente. F11 agrandit l’espace de travail. Les captures de l’interface présentent parfois des réglages différents de ceux des courbes de contrôle. Le texte indique chaque changement de machine ou de scénario. Les références de calcul complètes accompagnent le document en annexe numérique.
 @0|Nomenclature
 +Machine et commande
 Symbole|Grandeur|Unité

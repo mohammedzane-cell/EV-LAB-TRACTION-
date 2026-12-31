@@ -1,14 +1,21 @@
 ![École Nationale Polytechnique](figures/enp.png)
 
-École Nationale Polytechnique d’Alger · Département Électrotechnique · Machines électriques III — ME3
+École Nationale Polytechnique d’Alger · Département d’Électrotechnique · Machines électriques III
 
 # EV-LAB TRACTION
 
-## Modélisation, commande et analyse d’un système de traction électrique à machine asynchrone
+## Laboratoire virtuel de la machine asynchrone en traction électrique
 
 ![Du courant de phase au mouvement du véhicule](figures/frontispice.png)
 
-**Mohammed ZANE**
+De l’identification des paramètres à l’analyse de la consommation sur cycle de conduite
+
+**ZANE Mohammed**  
+**MESSALAKA Yasser**  
+**BENSAFI Abderrahman**  
+**OULADHEDDAR Abderahim**
+
+Enseignant — Pr. Kamel BOUGHRARA
 
 Année universitaire 2026–2027
 
@@ -28,7 +35,7 @@ Machine asynchrone, identification, commande vectorielle, modulation, éléments
 
 ## Remerciements
 
-Je remercie l’équipe enseignante du Département d’Électrotechnique de l’École Nationale Polytechnique d’Alger pour le cadre de formation dans lequel s’inscrit ce travail. Je remercie également les auteurs des bibliothèques scientifiques et des outils de calcul qui permettent de reproduire les expériences présentées.
+Nous remercions l’équipe enseignante du Département d’Électrotechnique de l’École Nationale Polytechnique d’Alger pour le cadre de formation dans lequel s’inscrit ce travail. Nous remercions également les auteurs des bibliothèques scientifiques et des outils de calcul qui permettent de reproduire les expériences présentées.
 
 <!-- page -->
 
@@ -48,7 +55,7 @@ Induction machine, rotor flux orientation, voltage source inverter, finite eleme
 
 ## Note de lecture
 
-Les titres de la marge supérieure identifient la partie du rapport. Les numéros de figures et d’équations sont continus. Les captures de l’interface présentent parfois des réglages différents de ceux des courbes de contrôle. Le texte indique chaque changement de machine ou de scénario. Les références de calcul complètes accompagnent le document en annexe numérique.
+Les titres de la marge supérieure identifient la partie du rapport. Les numéros de figures et d’équations sont continus. Ctrl+K recherche une expérience. Alt+Gauche revient à la vue précédente. F11 agrandit l’espace de travail. Les captures de l’interface présentent parfois des réglages différents de ceux des courbes de contrôle. Le texte indique chaque changement de machine ou de scénario. Les références de calcul complètes accompagnent le document en annexe numérique.
 
 <!-- page -->
 
@@ -324,7 +331,7 @@ Pour $R'_2=2$ Ω et $X=4$ Ω, le maximum se situe à 0,5. Le couple de départ v
 
 ## Construire le cercle du TD5
 
-Dans Identification, ouvrir l’étude ME3 et retenir l’exercice 1 [10]. Le vecteur de courant a pour coordonnées $x=-\mathrm{Im}(I_1)$ et $y=\mathrm{Re}(I_1)$. Un ampère vertical vaut $3V=690$ W. Avec $I_0=1-j5$ A, le courant aux bornes vaut
+Depuis l’accueil, choisir Diagramme du cercle (Ctrl+Maj+D), puis TD5 · 1 [10]. Le vecteur de courant a pour coordonnées $x=-\mathrm{Im}(I_1)$ et $y=\mathrm{Re}(I_1)$. Un ampère vertical vaut $3V=690$ W. Avec $I_0=1-j5$ A, le courant aux bornes vaut
 
 $$
  I_1=I_0+\frac{230g}{2+j4g},\qquad (x-33{,}75)^2+(y-1)^2=28{,}75^2 .\qquad (5)
@@ -751,7 +758,7 @@ La commande vectorielle à flux rotorique orienté (FOC) cherche à régler sép
 
 ## Reproduire un essai
 
-Ctrl+Maj+F ouvre le studio. L’essai de charge impose 12 N·m entre 0,8 et 1,1 s. La consigne finale est 1 000 tr/min. Les essais de vitesse, couple, freinage et inversion utilisent la même machine. Les sélecteurs donnent accès aux gains, à l’inertie, au partage des fuites, aux limites et aux conditions thermiques initiales.
+Ctrl+Maj+F ouvre le studio FOC. Sélectionner un bloc pour afficher ses réglages. L’essai de charge impose 12 N·m entre 0,8 et 1,1 s. La consigne finale est 1 000 tr/min. Les essais de vitesse, couple, freinage et inversion utilisent la même machine. Les sélecteurs donnent accès aux gains, à l’inertie, au partage des fuites, aux limites et aux conditions thermiques initiales.
 
 La sélection d’un bloc associe quatre traces à sa fonction. Le menu des événements rejoint le premier échantillon d’une charge, d’une saturation ou d’un retour de puissance. Réduire l’affichage à une seule trace ne change pas la trajectoire. Après une modification, il faut relancer Simuler. Le CSV reste celui du dernier calcul terminé tant qu’un nouvel essai n’a pas abouti.
 
@@ -829,7 +836,7 @@ $$
 
 L’axe est maintenu sous 3 % du flux nominal pour éviter d’orienter la commande sur un vecteur presque nul. Le couple reste interdit jusqu’à la fin du préflux et à l’obtention d’une direction valide. Ensuite $\omega_g=L_m i_q/(\hat T_r|\hat\psi_r|)$ et $\omega_e=p\Omega+\omega_g$.
 
-![Figure 21 — Studio à 830 ms. Les vecteurs, la coupe analytique et les valeurs numériques partagent le même curseur.](figures/professional_vectors.png)
+![Figure 21 — Studio à 830 ms. Les vecteurs et les valeurs numériques partagent le même curseur.](figures/professional_vectors.png)
 
 Le cercle tireté de la figure 21 représente le plafond de courant. La norme du flux est graduée indépendamment. Lire la longueur des deux flèches sur une échelle commune produirait une comparaison sans dimension physique.
 
@@ -1009,7 +1016,7 @@ Cette approximation suppose une réluctance du fer négligeable. Une mesure de l
 
 # VII.4  Paramétrer la coupe FEMM
 
-Le studio Ctrl+Maj+M présente la géométrie, le tableau d’encoches, les résultats statiques et les données de recherche. La figure 28 montre un exemple à 72 encoches. Pour l’étude quantitative qui suit, on revient au cas archivé à 36 encoches et quatre pôles.
+Le studio FEMM (Ctrl+Maj+M) présente la géométrie, le tableau d’encoches, les résultats statiques et les données de recherche. La figure 28 montre un exemple à 72 encoches. Pour l’étude quantitative qui suit, on revient au cas archivé à 36 encoches et quatre pôles.
 
 ![Figure 28 — Inspection liée de la coupe et des conducteurs. Exemple de géométrie distinct des deux archives.](figures/studio_cut.png)
 
@@ -1051,7 +1058,7 @@ Le solveur externe peut manquer. Le laboratoire vérifie la présence de pyfemm 
 
 # VII.6  Lire une carte d’induction
 
-L’ancienne fenêtre de calcul statique reste accessible depuis le studio. La figure 29 a été obtenue en chargeant la série de 7,07 A. Elle permet de distinguer deux sources d’information qui se superposent souvent dans une présentation du champ.
+Dans Électromagnétisme, choisir Calcul et cartographie. La commande Entrefer FEM donne accès aux sondes. La figure 29 a été obtenue en chargeant la série de 7,07 A. Elle permet de distinguer deux sources d’information qui se superposent souvent dans une présentation du champ.
 
 ![Figure 29 — Carte de module conservée dans le calcul statique et évolution sur le cercle médian.](figures/06b_fem.png)
 
@@ -1398,7 +1405,7 @@ La commande de transfert applique explicitement le dimensionnement choisi à la 
 
 # X.1  Lire une machine en trois dimensions
 
-Le laboratoire de l’espace 9 et l’inspection du studio électromagnétique proposent deux niveaux de détail. Le premier situe carter, ailettes, flasques, roulements, arbre, stator, conducteurs, cage et anneaux. Le second rattache une section à la géométrie de l’étude choisie. La figure 40 montre la séparation axiale destinée à rendre visibles les pièces imbriquées.
+Le laboratoire 3D (Ctrl+9) et l’inspection du studio électromagnétique proposent deux niveaux de détail. Le premier situe carter, ailettes, flasques, roulements, arbre, stator, conducteurs, cage et anneaux. Le second rattache une section à la géométrie de l’étude choisie. La figure 40 montre la séparation axiale destinée à rendre visibles les pièces imbriquées.
 
 ![Figure 40 — Assemblage en vue éclatée. Les déplacements de présentation ne modifient pas l’entrefer calculé.](figures/studio_exploded.png)
 
@@ -1516,7 +1523,7 @@ Sous 220 V simples, le couple de départ direct vaut 201,92 N·m. La loi $C_r=25
 
 ## Logiciel et méthodes
 
-[1] M. Zane. EV-LAB TRACTION. Laboratoire de machines électriques et de traction. École Nationale Polytechnique d’Alger, ME3, 2026–2027.
+[1] M. Zane, Y. Messalaka, A. Bensafi et A. Ouladheddar. EV-LAB TRACTION. Laboratoire de machines électriques et de traction. École Nationale Polytechnique d’Alger, ME3, 2026–2027.
 
 [2] A. E. Fitzgerald, C. Kingsley Jr. et S. D. Umans. Electric Machinery, 6e édition, McGraw-Hill, 2003. Circuits équivalents et enroulements distribués.
 
@@ -1550,4 +1557,4 @@ Sous 220 V simples, le couple de départ direct vaut 201,92 N·m. La loi $C_r=25
 
 Sous Python 3.12, installer les dépendances du projet et exécuter commande.py dans numerical_results. Ce dossier contient les neuf simulations. La matrice technique jointe détaille les fonctions du laboratoire.
 
-[Dépôt officiel](https://github.com/mohammedzane-cell/EV-LAB-TRACTION-) · [Source étudiée](https://github.com/mohammedzane-cell/EV-LAB-TRACTION-/tree/512ade7f460ff6ad0ae7762249b5f1805b5e1499)
+[Dépôt officiel](https://github.com/mohammedzane-cell/EV-LAB-TRACTION-) · [Source étudiée](https://github.com/mohammedzane-cell/EV-LAB-TRACTION-/tree/8efebf02bfc9c473e714222cedd4fcf999e6edcb)
