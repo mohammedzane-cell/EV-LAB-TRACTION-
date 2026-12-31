@@ -10,9 +10,9 @@
 
 De l’identification des paramètres à l’analyse de la consommation sur cycle de conduite
 
-**ZANE Mohammed**  
-**MESSALAKA Yasser**  
-**BENSAFI Abderrahman**  
+**ZANE Mohammed**<br>
+**MESSALAKA Yasser**<br>
+**BENSAFI Abderrahman**<br>
 **OULADHEDDAR Abderahim**
 
 Enseignant — Pr. Kamel BOUGHRARA

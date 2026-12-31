@@ -74,7 +74,7 @@ pdf=[r'''\documentclass[a4paper,10pt]{article}
 \fancyhead[L]{\tinyhead\addfontfeatures{LetterSpace=14} EV-LAB TRACTION}\fancyfoot[C]{\sm\thepage}
 \pagenumbering{roman}
 ''']
-md=['![École Nationale Polytechnique](figures/enp.png)', 'École Nationale Polytechnique d’Alger · Département d’Électrotechnique · Machines électriques III', '# EV-LAB TRACTION', '## Laboratoire virtuel de la machine asynchrone en traction électrique', '![Du courant de phase au mouvement du véhicule](figures/frontispice.png)', 'De l’identification des paramètres à l’analyse de la consommation sur cycle de conduite', '**ZANE Mohammed**  \n**MESSALAKA Yasser**  \n**BENSAFI Abderrahman**  \n**OULADHEDDAR Abderahim**', 'Enseignant — Pr. Kamel BOUGHRARA', 'Année universitaire 2026–2027']
+md=['![École Nationale Polytechnique](figures/enp.png)', 'École Nationale Polytechnique d’Alger · Département d’Électrotechnique · Machines électriques III', '# EV-LAB TRACTION', '## Laboratoire virtuel de la machine asynchrone en traction électrique', '![Du courant de phase au mouvement du véhicule](figures/frontispice.png)', 'De l’identification des paramètres à l’analyse de la consommation sur cycle de conduite', '**ZANE Mohammed**<br>\n**MESSALAKA Yasser**<br>\n**BENSAFI Abderrahman**<br>\n**OULADHEDDAR Abderahim**', 'Enseignant — Pr. Kamel BOUGHRARA', 'Année universitaire 2026–2027']
 def br():md.append('<!-- page -->')
 eq=nt=0
 def tab(data,cap):

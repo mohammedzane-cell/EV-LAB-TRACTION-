@@ -17,4 +17,5 @@ set "QT_QPA_PLATFORM=offscreen"
 start /wait "" dist\EVLab\EVLab.exe --smoke build\smoke
 if errorlevel 1 (type build\smoke\smoke.log & exit /b 1)
 type build\smoke\smoke.log
-echo Build OK: dist\EVLab\EVLab.exe
+python packaging\archive_windows.py || exit /b 1
+echo Build OK: dist\EV-LAB-Windows-x64.zip
