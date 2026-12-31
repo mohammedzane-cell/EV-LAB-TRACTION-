@@ -830,3 +830,24 @@ QPushButton#route {
     border-bottom: 2px solid @primary;
 }
 QPushButton#route:hover, QPushButton#route:focus { background: @accent_soft; border-color: @primary; }
+
+/* The navigation palette is independent of the scientific surface theme. */
+QFrame#sidebar, QWidget#navEntries, QFrame#sidebar QScrollArea { background: #101C2E; border: none; }
+QLabel#wordmark, QLabel#subtitle, QLabel#chainNote,
+QToolButton#navItem, QToolButton#navHelp, QToolButton#collapse { color: #DFEAFA; }
+QToolButton#domain {
+    font-weight: 600; padding: 6px 8px; color: #C4D6EF;
+    background: #101C2E; text-align: left; border: 1px solid transparent;
+}
+QToolButton#domain:checked { color: #70E1DC; }
+QToolButton#domain:hover, QToolButton#navItem:hover, QToolButton#navHelp:hover,
+QToolButton#collapse:hover { color: white; background: #213855; }
+QToolButton#navItem:checked { background: #244677; border-left: 3px solid #70E1DC; color: white; }
+QToolButton#disclosure {
+    font-weight: 600; background: @surface; color: @text; padding: 5px;
+    text-align: left; border: 1px solid @border; border-radius: 4px;
+}
+QToolButton#disclosure:hover { background: @hover; }
+QToolButton#domain:focus, QToolButton#navItem:focus, QToolButton#navHelp:focus { border: 1px solid #70E1DC; }
+QToolButton#disclosure:focus, QToolButton#headerAction:focus, QPushButton:focus,
+QCheckBox:focus, QComboBox:focus, QRadioButton:focus { outline: 2px solid @primary; }

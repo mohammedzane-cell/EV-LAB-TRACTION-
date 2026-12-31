@@ -48,6 +48,7 @@ class ScenePreview(QWidget):
 class Dashboard(QScrollArea):
     """Read-only overview of the live configuration and the five latest completed cycle summaries."""
 
+    quick = Signal(str)
     open_workspace = Signal(int)
     open_studio = Signal(str)
     history_limit = 5
@@ -72,6 +73,14 @@ class Dashboard(QScrollArea):
         self.session_title.setTextFormat(Qt.TextFormat.PlainText)
         identity.addWidget(self.session_title)
         mast.addLayout(identity, 1)
+        self.resume = QPushButton("Reprendre")
+        self.resume.clicked.connect(lambda: self.quick.emit(self.resume.property("route")))
+        mast.addWidget(self.resume)
+        self.favorites = QComboBox()
+        self.favorites.setPlaceholderText("Favoris")
+        self.favorites.setAccessibleName("Destinations favorites")
+        self.favorites.activated.connect(lambda i: self.quick.emit(self.favorites.itemData(i)))
+        mast.addWidget(self.favorites)
         self.course_button = self._link("Ouvrir le cours", 7)
         mast.addWidget(self.course_button)
         layout.addLayout(mast)
@@ -95,6 +104,15 @@ class Dashboard(QScrollArea):
             button.setAccessibleName(title)
             self.routes[key] = button
             routes.addWidget(button, 1)
+        journeys = QHBoxLayout()
+        for key, title in (("circle", "Diagramme du cercle"), ("start", "Démarrage"),
+                           ("tp3", "TP3 virtuel"), ("gap", "Champ magnétique")):
+            b = QPushButton(title)
+            b.clicked.connect(lambda _, k=key: self.quick.emit(k))
+            if key == "circle":
+                b.setProperty("role", "primary")
+            journeys.addWidget(b)
+        layout.addLayout(journeys)
         layout.addLayout(routes)
         equipment = QHBoxLayout()
         equipment.setSpacing(12)

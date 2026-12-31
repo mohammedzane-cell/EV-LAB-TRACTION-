@@ -126,7 +126,7 @@ class Studio(QDialog):
                      ("stop", "Glissement max.", .1, 500, 64, "Hz")):
             self.parameter(extra, *spec)
         inputs.addWidget(self.options)
-        self.action(inputs, "Transfert des paramètres FEMM", self.open_transfer)
+        self.transfer_button = self.action(inputs, "Transfert des paramètres FEMM", self.open_transfer)
         self.options.hide()
         self.enable_cage.toggled.connect(self.options.setVisible)
         self.enable_cage.toggled.connect(self.material.setDisabled)
@@ -154,6 +154,10 @@ class Studio(QDialog):
         self.mode.addItems(["Conception", "Entrefer FEM", "Maillage", "Identification"])
         top.addWidget(self.mode)
         self.show_3d = QCheckBox("Labo 3D")
+        import os
+        if os.environ.get("EVLAB_SAFE_2D") == "1":
+            self.show_3d.setEnabled(False)
+            self.show_3d.setToolTip("Diagnostic 2D · relancez normalement pour activer la 3D")
         self.show_3d.toggled.connect(self.toggle_inspector)
         top.addWidget(self.show_3d)
         self.static_button = self.action(top, "Calcul statique", self.show_static)
@@ -431,6 +435,8 @@ class Studio(QDialog):
         except (ValueError, TypeError, KeyError, AttributeError, RuntimeError, ImportError) as exc:
             if self.inspector:
                 self.inspector.hide()
+            import logging
+            logging.getLogger(__name__).exception("Échec de l’inspecteur 3D")
             self.status.setText(self.status.text()+f"\n3D indisponible · {exc}")
 
     def from_scene(self, key):
@@ -845,14 +851,8 @@ class Studio(QDialog):
             self.status.setText(str(exc))
             return
         def run(progress):
-            import pythoncom
-            pythoncom.CoInitialize()
-            try:
-                cage.sweep(directory, rotor, case.gap_layers, case=case,
-                           frequencies=frequencies, capture=True, progress=progress)
-                return directory
-            finally:
-                pythoncom.CoUninitialize()
+            from evlab.io.native_solver import run as isolated
+            return isolated("sweep", (directory, rotor, case, frequencies), progress)
         self.static_button.setEnabled(False)
         self.worker = CoreWorker(run)
         self.apply_button.setEnabled(False)

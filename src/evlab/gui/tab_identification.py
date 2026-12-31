@@ -148,6 +148,9 @@ class IdentificationTab(QWidget):
     # --- building blocks ---------------------------------------------------------
 
     def open_me3(self):
+        if hasattr(self.window(), "navigate"):
+            self.window().navigate("circle")
+            return self.window().lab_me3
         from evlab.gui.me3_lab import Laboratory
         dialog = Laboratory(self)
         dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)

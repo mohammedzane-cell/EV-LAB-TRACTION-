@@ -191,6 +191,11 @@ class EfficiencyTab(QWidget):
         return self.session.motor, bridge, self.drive_settings().i_max, winding
 
     def open_foc(self, *, show_motor=False, winding=None):
+        if hasattr(self.window(), "show_studio"):
+            self.foc = self.window().show_studio("foc")
+            if show_motor and self.foc:
+                self.foc.show_motor.setChecked(True)
+            return self.foc
         from evlab.gui.foc_studio import FocStudio
         _, bridge, limit, winding = self.foc_source(winding)
         self.foc = FocStudio(self.session, bridge, limit, self.window(), winding)

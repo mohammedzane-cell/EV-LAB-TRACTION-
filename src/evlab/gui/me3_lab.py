@@ -68,7 +68,9 @@ class Charts(Q.QDialog):
         self.panel.setFixedWidth(306)
         self.left = Q.QVBoxLayout(self.panel)
         self.left.setContentsMargins(6, 4, 10, 6)
-        split.addWidget(scroll_panel(self.panel))
+        self.parameters = scroll_panel(self.panel)
+        split.addWidget(self.parameters)
+        split.setChildrenCollapsible(False)
         right = Q.QWidget()
         split.addWidget(right)
         split.setSizes([305, 920])
@@ -141,6 +143,15 @@ class Laboratory(Charts):
         )
         self.preset.setMaximumWidth(305)
         self.top.insertWidget(1, self.preset)
+        self.preset.setAccessibleName("Cas d’étude local")
+        self.detail = combo(["Diagramme", "Construction", "Caractéristiques", "Comparaison", "Données"])
+        self.detail.setAccessibleName("Vue du cercle")
+        self.top.addWidget(self.detail)
+        self.results = Q.QCheckBox("Données")
+        self.top.addWidget(self.results)
+        self.start_kind = combo(["Comparer les méthodes", "Direct", "Réduit", "Y-Δ", "Rhéostat", "Paliers"])
+        self.start_kind.setAccessibleName("Méthode de démarrage")
+        self.top.addWidget(self.start_kind)
         self.tabs = Q.QTabBar()
         self.tabs.setExpanding(True)
         for name in (
@@ -156,6 +167,8 @@ class Laboratory(Charts):
         self.ref = None
         self.g = french_spin(-4, 4, 6, "", 0.1)
         self.g.setSingleStep(0.01)
+        self.g.setAccessibleName("Glissement g, sans dimension")
+        self.g.setToolTip("g = (nₛ − n) / nₛ. Une valeur de 0,10 représente 10 %.")
         self.wound = Q.QCheckBox("Rotor bobiné · accès aux bagues")
         self.vf = Q.QCheckBox("Loi V/f plafonnée à Vn")
         self.delta = Q.QCheckBox("Plaque Δ compatible avec le réseau")
@@ -240,6 +253,9 @@ class Laboratory(Charts):
         self.grid.verticalHeader().hide()
         self.grid.setAccessibleName("Résultats numériques")
         self.area.insertWidget(3, self.grid)
+        self.detail.currentIndexChanged.connect(self.change)
+        self.results.toggled.connect(self.display_table)
+        self.start_kind.currentIndexChanged.connect(self.change)
         self.tabs.currentChanged.connect(self.change)
         self.preset.currentIndexChanged.connect(self.reset)
         for b in (self.wound, self.delta, self.vf):
@@ -294,9 +310,24 @@ class Laboratory(Charts):
         self.preset.setEnabled(k < 4)
         self.restore_case.setVisible(k != 5)
         self.points.setVisible(k < 3)
-        self.grid.setVisible(k in (0, 3, 4))
+        self.detail.setVisible(k == 0)
+        self.results.setVisible(k in (3, 4))
+        self.start_kind.setVisible(k == 3)
+        method = self.start_kind.currentIndex()
+        for key, choices in (("fraction", (0, 2)), ("switch", (0, 3)), ("low", (0, 5)), ("high", (0, 5))):
+            self.groups[2].layout().setRowVisible(self.params[key], method in choices)
+        self.delta.setVisible(method in (0, 3))
+        self.display_table()
         self.slider.setEnabled(k != 5)
         self.draw()
+
+    def display_table(self):
+        k = self.tabs.currentIndex()
+        data = k == 0 and self.detail.currentIndex() == 4
+        self.grid.setVisible(data or (k in (3, 4) and self.results.isChecked()))
+        self.grid.setMaximumHeight(16777215 if data else 165)
+        self.canvas.setVisible(not data)
+        self.toolbar.setVisible(not data)
 
     def schedule(self):
         if not self.wound.isChecked():
@@ -374,9 +405,12 @@ class Laboratory(Charts):
                 item = Q.QTableWidgetItem(
                     x if isinstance(x, str) else f"{x:.5g}" if np.isfinite(x) else "—"
                 )
+                if j:
+                    item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
                 w.setItem(i, j, item)
             w.setRowHeight(i, 24)
-        w.horizontalHeader().setSectionResizeMode(Q.QHeaderView.ResizeMode.Stretch)
+        w.horizontalHeader().setSectionResizeMode(Q.QHeaderView.ResizeMode.ResizeToContents)
+        w.horizontalHeader().setStretchLastSection(True)
 
     def draw(self):
         self.timer.stop()
@@ -585,7 +619,8 @@ class Laboratory(Charts):
         self.series["UTE" if ute else "Circuit"] = dict(
             data, Ir_A=xy[:, 0], Ia_A=xy[:, 1]
         )
-        gs = self.fig.add_gridspec(2, 2, width_ratios=[1.32, 1])
+        curves = ute or self.detail.currentIndex() == 2
+        gs = self.fig.add_gridspec(2, 2, width_ratios=[1.32, 1]) if curves else self.fig.add_gridspec(1, 1)
         ax = self.fig.add_subplot(gs[:, 0])
         self.marker(ax, *xy.T)
         for name, mask, color in (
@@ -593,7 +628,8 @@ class Laboratory(Charts):
             ("Moteur", (g >= 0) & (g <= 1), "#11A490"),
             ("Freinage", g >= 1, "#DA8134"),
         ):
-            ax.plot(*xy[mask].T, label=name, color=color, lw=2.4)
+            ax.plot(*xy[mask].T, label=name, color=color, lw=2.4,
+                    ls={"Moteur": "-", "Génératrice": "--", "Freinage": "-."}[name])
         ax.set(xlabel="I réactif (A)", ylabel="I actif (A)", aspect="equal")
         ax.legend(loc="lower left", fontsize=7)
         for end, ls in [(c.infinite, "--"), (c.locked, ":")]:
@@ -636,6 +672,12 @@ class Laboratory(Charts):
         ax.autoscale_view()
         ax.set_autoscale_on(False)
         (self.ray,) = ax.plot([], [], lw=0.9, color=theme.color("primary"))
+        if not curves:
+            if self.detail.currentIndex() == 0:
+                self.ray.set_visible(False)
+            if self.detail.currentIndex() == 3 and self.ref is None:
+                self.method.setText("Ouvrez Rotor et alimentation, puis Figer A. Modifiez ensuite un paramètre pour comparer les cercles.")
+            return
         for i, key in enumerate(("Nm", "A")):
             a = self.fig.add_subplot(gs[i, 1])
             x = g if i else (1 - g) * (v("ns") if ute else s.sync * 30 / pi)
@@ -731,7 +773,14 @@ class Laboratory(Charts):
         axes = self.fig.subplots(2, 3).ravel()
         rows = []
         issues = []
-        for method in ["Direct", "Réduit", "Y-Δ", "Rhéostat", "Paliers"]:
+        methods = ["Direct", "Réduit", "Y-Δ", "Rhéostat", "Paliers"]
+        if self.start_kind.currentIndex():
+            methods = [self.start_kind.currentText()]
+            if methods[0] in ("Rhéostat", "Paliers") and not s.wound:
+                issues.append("Cochez Rotor bobiné pour accéder aux bagues ou sélectionnez TD5 · 5.")
+            if methods[0] == "Y-Δ" and not self.delta.isChecked():
+                issues.append("Vérifiez la compatibilité de la plaque Δ avec le réseau.")
+        for method in methods:
             if method in ("Rhéostat", "Paliers") and not s.wound:
                 continue
             if method == "Y-Δ" and not self.delta.isChecked():
