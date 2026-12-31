@@ -27,6 +27,8 @@ def measure(folder, case, elapsed):
         gap_step_mm=case.geometry.gap / case.gap_layers,
         elements=row["elements"],
         slip_Hz=row["slip_Hz"],
+        nodes=row.get("nodes"),
+        peak_radial_gap_T=float(max(abs(br))),
         **harmonics,
         linkage_real_Wb=case.current * row["real_H"],
         linkage_imag_Wb=case.current * row["imag_H"],
@@ -35,22 +37,63 @@ def measure(folder, case, elapsed):
     )
 
 
-def run(root):
+def changes(current, previous, floor=1e-10):
+    if previous is None:
+        return None, None
+    delta = abs(current - previous)
+    return delta, 100 * delta / abs(current) if abs(current) > floor else None
+
+
+def run(root, *, resume=False, frequencies=None):
     import matplotlib.pyplot as plt
 
-    root.mkdir(parents=True, exist_ok=False)
+    root.mkdir(parents=True, exist_ok=resume)
     results = []
     for layers in (2, 4, 8):
         sub = root / str(layers)
         case = fm.FemCase(material="linear", gap_layers=layers)
         t = perf_counter()
-        cage.sweep(sub, cage.Cage(), layers, case=case, sample_gap=True)
-        result = measure(sub, case, perf_counter() - t)
+        checkpoint = sub / "completed.json"
+        if resume and checkpoint.exists():
+            saved = json.loads(checkpoint.read_text())
+            if saved["frequencies"] != frequencies or saved["case"] != fm._case_dict(
+                case
+            ):
+                raise ValueError("Configuration différente. Utiliser un dossier neuf.")
+            elapsed = saved["elapsed"]
+        else:
+            if sub.exists():
+                sub.rename(
+                    root
+                    / f"{layers}-partial-{len(list(root.glob(str(layers) + '-partial-*')))}"
+                )
+            cage.sweep(
+                sub,
+                cage.Cage(),
+                layers,
+                case=case,
+                sample_gap=True,
+                refine=True,
+                capture=True,
+                frequencies=frequencies,
+                progress=lambda msg: print(layers, msg, flush=True),
+            )
+            elapsed = perf_counter() - t
+            checkpoint.write_text(
+                json.dumps(
+                    dict(
+                        frequencies=frequencies,
+                        case=fm._case_dict(case),
+                        elapsed=elapsed,
+                    )
+                )
+            )
+        result = measure(sub, case, elapsed)
         for key in list(result):
             if key.endswith(("_T", "_Wb", "_H", "_ohm")):
                 previous = results[-1][key] if results else None
-                result[key + "_change_pct"] = (
-                    100 * abs(result[key] / previous - 1) if previous else None
+                result[key + "_absolute"], result[key + "_change_pct"] = changes(
+                    result[key], previous
                 )
         results.append(result)
         with (root / "convergence.csv").open("w", newline="") as f:
@@ -73,11 +116,12 @@ def run(root):
                 "o-",
                 label=key[:-11],
             )
-    axes[0].set(xlabel="Éléments à 0,1 Hz", ylabel="Amplitude spatiale (T)")
-    axes[1].set(xlabel="Couches d’air", ylabel="Variation absolue (%)")
+    axes[0].set(xlabel="Éléments à la première fréquence", ylabel="Amplitude spatiale (T)")
+    axes[1].set(xlabel="Couches d’air", ylabel="Variation relative (%)")
     for ax in axes:
         ax.legend(fontsize=8)
     fig.savefig(root / "convergence.svg")
+    return results
 
 
 if __name__ == "__main__":

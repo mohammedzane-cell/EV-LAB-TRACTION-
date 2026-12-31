@@ -136,6 +136,9 @@ def compare(plan, mode="load", speed=1000.0, progress=None, cancelled=None):
                 f"{name} : surintensité à {d['t_s'][-1]:.4f} s. Comparaison interrompue."
             )
         metrics = result.metrics()
+        metrics.update(voltage_sat_s=float(np.count_nonzero(d["voltage_limit"][:-1])/ref.control_hz),
+                       peak_id_A=float(np.max(abs(d["id_A"]))),
+                       peak_iq_A=float(np.max(abs(d["iq_A"]))))
         after = d["t_s"] >= ref.event
         metrics.update(
             plant_tau_s=plant.lr / plant.motor.r2p,

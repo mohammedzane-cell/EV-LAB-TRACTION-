@@ -72,7 +72,7 @@ def identify(frequency, linkage_per_amp):
 
 
 def sweep(folder: Path, cage: Cage, layers: int, *, case=None, frequencies=None,
-          capture=False, progress=None, sample_gap=False):
+          capture=False, progress=None, sample_gap=False, refine=False):
     """Run native FEMM with linear, nonconducting iron and balanced peak currents."""
     import femm
     if case is None:
@@ -92,8 +92,10 @@ def sweep(folder: Path, cage: Cage, layers: int, *, case=None, frequencies=None,
         for index, hz in enumerate(frequencies):
             if progress:
                 progress(f"FEMM · {index+1}/{len(frequencies)} · {hz:.4g} Hz")
+            from time import perf_counter
+            start = perf_counter()
             model = folder / f"slip-{hz}.fem"
-            fm._build(femm, case, model.resolve(), cage=cage, slip_hz=hz)
+            fm._build(femm, case, model.resolve(), cage=cage, slip_hz=hz, refine=refine)
             for phase, angle in fm.wd.PHASE_SHIFT.items():
                 femm.mi_modifycircprop(phase, 1, cmath.rect(case.current, angle))
             femm.mi_saveas(str(model.resolve()))
@@ -104,7 +106,10 @@ def sweep(folder: Path, cage: Cage, layers: int, *, case=None, frequencies=None,
                 raise ValueError("unexpected phase A excitation")
             inductance = complex(linkage/current)
             rows.append(dict(slip_Hz=hz, real_H=inductance.real, imag_H=inductance.imag,
-                             elements=femm.mo_numelements()))
+                             elements=femm.mo_numelements(),nodes=femm.mo_numnodes(),
+                             omega_rad_s=2*math.pi*hz,current_A=[current.real,current.imag],
+                             linkage_Wb=[linkage.real,linkage.imag],elapsed_s=perf_counter()-start,
+                             status="solved"))
             if sample_gap and index == 0:
                 # Phasors at one fixed time origin, not absolute values of complex B.
                 theta = 2*np.pi*(np.arange(case.n_gap)+.5)/case.n_gap
@@ -127,7 +132,7 @@ def sweep(folder: Path, cage: Cage, layers: int, *, case=None, frequencies=None,
     finally:
         femm.closefemm()
     evidence = dict(case=fm._case_dict(case), cage=asdict(cage), samples=rows,
-                    origin="FEMM", convention="phase_A_peak_flux_over_peak_current_H_locked")
+                    regional_refinement=refine, origin="FEMM", convention="phase_A_peak_flux_over_peak_current_H_locked")
     (folder/"sweep.json").write_text(json.dumps(evidence, indent=2, allow_nan=False))
     fit = identify([r["slip_Hz"] for r in rows], [complex(r["real_H"], r["imag_H"]) for r in rows])
     (folder/"fit.json").write_text(json.dumps(fit, indent=2, allow_nan=False))

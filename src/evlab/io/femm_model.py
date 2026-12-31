@@ -339,7 +339,7 @@ def slot_sections(case: FemCase):
         yield [_rot(x, y, a) for x, y in local]
 
 
-def _build(femm, case: FemCase, fem_file: Path, *, cage=None, slip_hz: float = 0.) -> None:
+def _build(femm, case: FemCase, fem_file: Path, *, cage=None, slip_hz: float = 0., refine=False) -> None:
     """Draw the model with `femm` (pyfemm or a LuaRecorder) and save it."""
     g, w = case.geometry, case.winding
     femm.newdocument(0)
@@ -382,6 +382,12 @@ def _build(femm, case: FemCase, fem_file: Path, *, cage=None, slip_hz: float = 0
     femm.mi_clearselected()
 
     def label(x, y, mat, circuit="<None>", turns=0, mesh=0.0):
+        if refine and cage is not None:
+            # Requested regional sizes in mm. Retain the air-gap prescription.
+            mesh = {"Air": mesh or g.slot_opening/case.gap_layers,
+                    "Cu": g.slot_width/case.gap_layers,
+                    iron: 6./case.gap_layers,
+                    "CageAl": cage.bar_radius/case.gap_layers}[mat]
         femm.mi_addblocklabel(x, y)
         femm.mi_selectlabel(x, y)
         group = {"Air": 1, "Cu": 2, iron: 3, "CageAl": 4}[mat] if cage is not None else 0
