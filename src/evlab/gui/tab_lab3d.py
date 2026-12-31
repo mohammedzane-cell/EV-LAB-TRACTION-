@@ -336,6 +336,12 @@ class Lab3DTab(QWidget):
     def open_inspector(self):
         from evlab.gui.fem_view import FemDialog
         self.pause()
+        if hasattr(self.window(), "navigate"):
+            self.window().navigate("geometry")
+            page = self.window().studios.get("fem")
+            if page and page.instrument.show_3d.isEnabled():
+                page.instrument.show_3d.setChecked(True)
+            return page.instrument if page else None
         self.fem_source = FemDialog(self, self.winding, self.session.motor)
         self.fem_source.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         self.fem_source.show()

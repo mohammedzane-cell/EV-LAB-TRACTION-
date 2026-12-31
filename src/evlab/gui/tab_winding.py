@@ -306,11 +306,20 @@ class WindingTab(QWidget):
         if self.winding is None:
             self.status_message.emit("Bobinage invalide : corriger Z, 2p ou y avant le calcul FEM")
             return None
+        if hasattr(self.window(), "navigate"):
+            self.window().navigate("solver")
+            page = self.window().studios.get("fem")
+            self.fem_dialog = page.solver if page else None
+            return self.fem_dialog
         self.fem_dialog = FemDialog(self, self.winding, self.session.motor)
         self.fem_dialog.show()
         return self.fem_dialog
 
     # --- animation ---------------------------------------------------------------
+
+    def hideEvent(self, event):
+        self.btn_play.setChecked(False)
+        super().hideEvent(event)
 
     def _play(self, on: bool) -> None:
         self.btn_play.setText("⏸ Pause" if on else "▶ Lecture")

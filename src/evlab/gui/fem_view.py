@@ -81,7 +81,7 @@ class FemDialog(QDialog):
     fem_done = Signal(object)  # io.femm_model.FemResult
     fem_failed = Signal(str)
 
-    def __init__(self, parent: QWidget | None, winding: wd.Winding, motor: MotorParams | None = None) -> None:
+    def __init__(self, parent: QWidget | None, winding: wd.Winding, motor: MotorParams | None = None, *, lazy=False) -> None:
         super().__init__(parent)
         self.setWindowTitle("Animation FEM — FEMM 4.2")
         self.resize(1100, 680)
@@ -237,7 +237,15 @@ class FemDialog(QDialog):
         flexible_plots(self)
         inspect_plots(self)  # crosshair + readout, as in the workspaces
         theme.style_plot(self.plot)
+        self.cache_pending = True
+        if not lazy:
+            self.prepare_archives()
+
+    def prepare_archives(self):
+        if not self.cache_pending:
+            return
         self.refresh_cache_list()
+        self.cache_pending = False
         if not self.available and self.combo_cache.count():
             self.load_cached(self._preferred_cache())
 
@@ -248,7 +256,10 @@ class FemDialog(QDialog):
         for folder in fm.cached_runs():
             try:
                 case = fm.load_cache(folder).case
-            except ValueError:
+            except ValueError as exc:
+                import logging
+                logging.getLogger(__name__).warning("Archive ignorée %s · %s", folder.name, exc)
+                self.lbl_status.setText(f"Archive illisible · {folder.name} · {exc}")
                 continue
             if (case.winding.z, case.winding.poles) == (self.winding.z, self.winding.poles):
                 self.combo_cache.addItem(self._case_label(case), folder)
@@ -319,7 +330,8 @@ class FemDialog(QDialog):
         out = tempfile.mkdtemp(prefix="evlab_fem_frames_")
 
         def job(progress):
-            res = fm.run(case, out, progress=lambda k, n: progress(f"{k}:{n}"), cancelled=lambda: self._cancel)
+            res = fm.run(case, out, progress=lambda k, n: progress(f"{k}:{n}"),
+                         cancelled=lambda: self._cancel, isolated=True)
             saved, warning = None, None
             if len(res.frames) == case.n_frames:  # complete run: kept in data/fem_cache
                 try:

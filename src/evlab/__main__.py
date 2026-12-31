@@ -12,6 +12,15 @@ import sys
 def main(argv: list[str] | None = None) -> int:
     """Start the Qt application and show the main window (or run the smoke test)."""
     argv = sys.argv[1:] if argv is None else argv
+    import os
+    import logging
+    from evlab import diagnostics
+    path = diagnostics.start()
+    diagnostic = "--diagnostic" in argv
+    if diagnostic:
+        os.environ["EVLAB_SAFE_2D"] = "1"
+        os.environ["QT_QUICK_BACKEND"] = "software"
+        os.environ["OPENBLAS_NUM_THREADS"] = "1"
     if argv and argv[0] == "--smoke":
         from evlab import smoke
 
@@ -21,8 +30,14 @@ def main(argv: list[str] | None = None) -> int:
     from evlab.gui.main_window import MainWindow
 
     app = QApplication.instance() or QApplication(sys.argv)
+    if diagnostic:
+        from PySide6.QtCore import qInstallMessageHandler
+        qInstallMessageHandler(lambda kind, context, message: logging.getLogger("evlab.qt").warning("%s", message))
     window = MainWindow()
     window.show_for_screen()
+    if diagnostic:
+        window.navigate("geometry")
+        window.statusBar().showMessage(f"Diagnostic FEMM · rendu 2D · journal {path}")
     return app.exec()
 
 

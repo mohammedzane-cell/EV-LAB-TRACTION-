@@ -69,7 +69,7 @@ class StudioPage(QWidget):
             from evlab.gui.em_studio import Studio
             from evlab.gui.fem_view import FemDialog
             motor, winding = source
-            self.solver = FemDialog(None, winding, motor)
+            self.solver = FemDialog(None, winding, motor, lazy=True)
             self.instrument = Studio(self.solver)
             self.instrument.static_requested.connect(self.open_solver)
             self.solver.studio_requested.connect(self.open_design)
@@ -91,10 +91,12 @@ class StudioPage(QWidget):
     def open_design(self):
         self.solver.btn_play.setChecked(False)
         self.stack.setCurrentIndex(0)
-        self.instrument.redraw()
+        if self.instrument.timer.isActive():
+            self.instrument.redraw()
 
     def open_solver(self):
         self.instrument.play.setChecked(False)
+        self.solver.prepare_archives()
         self.stack.setCurrentIndex(1)
         if self.solver.result and self.solver.result.frames:
             self.solver._draw()
@@ -140,7 +142,8 @@ def choose_destination(parent, entries):
 
     dialog = Finder(parent)
     dialog.setWindowTitle("EV-LAB    /    Accès direct")
-    dialog.resize(730, 490)
+    screen = parent.screen().availableGeometry()
+    dialog.resize(min(730, screen.width()-40), min(490, screen.height()-72))
     layout = QVBoxLayout(dialog)
     query = QLineEdit()
     query.setAccessibleName("Rechercher un espace ou une expérience")

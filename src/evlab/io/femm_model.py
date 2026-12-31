@@ -544,12 +544,16 @@ def rotate_frame(frame: FemFrame, case: FemCase, sixths: int) -> FemFrame:
 
 def run(case: FemCase, out_dir: str | Path, progress: Callable[[int, int], None] | None = None,
         cancelled: Callable[[], bool] | None = None, frames_png: bool = True,
-        solve: tuple[int, ...] | None = None) -> FemResult:
+        solve: tuple[int, ...] | None = None, *, isolated: bool = False) -> FemResult:
     """Build the model once, solve the frames of [0, T/6) (or `solve`), derive the others by symmetry.
 
     progress(k, n) counts the frames solved by FEMM. `solve` forces frames to be solved directly
     (e.g. to check the symmetry); every other frame must be derivable from one of them.
     """
+    if isolated and sys.platform == "win32":
+        from evlab.io.native_solver import run as launch
+        return launch("static", (case, out_dir, frames_png, solve),
+                      lambda pair: progress(*pair) if progress else None, cancelled or (lambda: False))
     base = solved_indices(case) if solve is None else tuple(sorted(set(solve)))
     step = case.symmetry_step
     if any(not 0 <= k < case.n_frames for k in base):
