@@ -164,6 +164,7 @@ class TracePanel(QWidget):
         theme.style_plot(self.plot)
         layout.addWidget(self.legend)
         layout.addWidget(self.plot, 1)
+        self.reference = self.plot.plot(pen=theme.pen("muted", 1.8, dash=True))
         self.cursor = pg.InfiniteLine(angle=90, pen=theme.pen("text", 1))
         self.plot.addItem(self.cursor, ignoreBounds=True)
         self.curves = [self.plot.plot(pen=theme.pen(color, 1.6, dash=(k == 1)))
@@ -188,7 +189,8 @@ class TracePanel(QWidget):
         title, *channels = self.spec
         values = " &nbsp; ".join(f'<span style="color:{theme.color(color)}">{text} {data[key][index]:.4g}</span>'
                           for (key, text), color in zip(channels, trace_colors()))
-        self.legend.setText(f"<b>{title}</b> &nbsp; {values}")
+        ref = f" · A (tirets gris) {channels[0][1]}" if self.reference.xData is not None else ""
+        self.legend.setText(f"<b>{title}</b> &nbsp; {values}{ref}")
         self.cursor.setValue(data["t_s"][index])
 
 
@@ -240,6 +242,12 @@ class FocStudio(QDialog):
         main.addWidget(self.path)
         self.flow = self.path.group
         self.flow.idClicked.connect(self.draw)
+        self.reference = None
+        self.pin_button = QPushButton("Figer A pour comparer")
+        self.pin_button.setCheckable(True)
+        self.pin_button.setEnabled(False)
+        self.pin_button.toggled.connect(self.pin_reference)
+        self.sidebar.layout().insertWidget(1, self.pin_button)
         self.feedback = label()
         self.feedback.setTextFormat(Qt.TextFormat.PlainText)
         main.addWidget(self.feedback)
@@ -477,6 +485,7 @@ class FocStudio(QDialog):
         if max(d["rotor_Wb"]) > 1.01*result.settings.machine.nominal_flux:
             warnings.append("flux supérieur au nominal")
         self.result = result
+        self.pin_button.setEnabled(True)
         self.events.clear()
         self.events.addItem("Événements")
         for title, active in (("Couple autorisé", (d["t_s"] >= result.settings.preflux) & d["oriented"].astype(bool)),
@@ -542,6 +551,11 @@ class FocStudio(QDialog):
         if self.result:
             self.seek(self.bar.value())
 
+    def pin_reference(self, on):
+        self.reference = self.result if on else None
+        self.pin_button.setText("Libérer A · courbe grise" if on else "Figer A pour comparer")
+        self.draw()
+
     def draw(self, block=None):
         _, note, plots = PAGES[self.flow.checkedId()]
         torque = self.result and self.result.settings.mode == "torque"
@@ -559,6 +573,13 @@ class FocStudio(QDialog):
         if self.result:
             for panel, spec in zip(self.panels, plots):
                 panel.draw(spec[:2] if torque and spec == SPEED else spec, self.result.data)
+                panel.reference.clear()
+                if self.reference:
+                    d = self.reference.data
+                    name, label_a = panel.spec[1]
+                    panel.reference.setData(d["t_s"], d[name])
+                    panel.reference.setPen(theme.pen("muted", 1.8, dash=True))
+                    panel.reference.setToolTip(f"Référence A · {label_a}")
         self.isolate()
 
     def click(self, event, view):

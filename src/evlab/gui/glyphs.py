@@ -11,6 +11,7 @@ from __future__ import annotations
 from functools import lru_cache
 
 GLYPHS: dict[str, str] = {
+    "circle": '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M3 12l14-7"/><circle cx="17" cy="5" r="1.8"/>',
     # 1 · equivalent circuit: supply, series impedance, magnetising coil to the return line
     "identification": '<path d="M3 7h3l1-2 2 4 2-4 2 4 1-2h7"/><path d="M14 7v3"/>'
                       '<path d="M14 10c2 0 2 2 0 2c2 0 2 2 0 2c2 0 2 2 0 2"/><path d="M14 16v1"/>'

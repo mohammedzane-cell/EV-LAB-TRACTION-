@@ -14,6 +14,7 @@ def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     import os
     import logging
+    os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
     from evlab import diagnostics
     path = diagnostics.start()
     diagnostic = "--diagnostic" in argv
@@ -38,7 +39,15 @@ def main(argv: list[str] | None = None) -> int:
     if diagnostic:
         window.navigate("geometry")
         window.statusBar().showMessage(f"Diagnostic FEMM · rendu 2D · journal {path}")
-    return app.exec()
+    try:
+        return app.exec()
+    finally:
+        # Drain worker callbacks before Python destroys Qt wrappers on shutdown.
+        from PySide6.QtCore import QEvent, QThreadPool
+        QThreadPool.globalInstance().waitForDone()
+        app.processEvents()
+        window.deleteLater()
+        app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
 
 if __name__ == "__main__":

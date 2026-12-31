@@ -253,6 +253,7 @@ class VehicleTab(QWidget):
         self.mode.currentIndexChanged.connect(self.views.setCurrentIndex)
         self.mode.currentIndexChanged.connect(self._mode_changed)
         self._revision = 0
+        self._cycle_labels = None
         for field in (self.spin_mass, self.spin_cxs, self.spin_crr, self.spin_r, self.spin_eta_g,
                       self.spin_aux, self.spin_grade, self.spin_g, self.spin_cells, self.spin_cap, self.spin_soc0):
             field.valueChanged.connect(self._clear_forward)
@@ -311,7 +312,18 @@ class VehicleTab(QWidget):
         self.btn_propose.setEnabled(not index)
         if index:
             self.lbl_gear.setText("Essai avec le rapport G affiché. Le rapport de session utilise le cycle imposé.")
-        if self.btn_simulate.isEnabled():
+        if index and self.forward.result is not None:
+            self.lbl_cycle.setText(self.forward.result.requested.name)
+            self.lbl_class.setText("Essai sous contraintes")
+            return
+        if not index and self._cycle_labels and not self.old_cycle.isHidden():
+            self._cycle_labels = None
+        if not index and self._cycle_labels:
+            for label, value in zip((self.lbl_cycle, self.lbl_class, self.lbl_gear), self._cycle_labels):
+                label.setText(value)
+            return
+        self.stale = True
+        if self.isVisible() and self.btn_simulate.isEnabled():
             self.simulate()
 
     def check_cycle(self):
@@ -343,6 +355,7 @@ class VehicleTab(QWidget):
         self.forward_done.emit(result)
 
     def _invalidate(self) -> None:
+        self._cycle_labels = None
         self._clear_forward()
         self.check_cycle()
         self.stale = True
@@ -351,7 +364,7 @@ class VehicleTab(QWidget):
 
     def showEvent(self, event) -> None:  # noqa: N802 - Qt override
         super().showEvent(event)
-        if self.stale:
+        if self.stale and self.btn_simulate.isEnabled():
             self.simulate()
 
     def _choose_cycle(self) -> None:
@@ -451,6 +464,7 @@ class VehicleTab(QWidget):
         feas = "toute la courbe dans l'enveloppe" if sizing.feasible else \
             f"aucun rapport ne tient tout le cycle (marge {fr(sizing.min_margin)})"
         self.lbl_gear.setText(f"G proposé {fr(sizing.gear_ratio)} (G max vitesse {fr(sizing.gear_ratio_max)}) : {feas}")
+        self._cycle_labels = tuple(label.text() for label in (self.lbl_cycle, self.lbl_class, self.lbl_gear))
         s = res.summary
         self.tiles["distance"].set_value(fr(s.distance_m / 1000))
         self.tiles["whkm"].set_value(fr(s.wh_per_km))

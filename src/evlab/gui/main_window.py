@@ -207,7 +207,16 @@ class MainWindow(Experience, QMainWindow):
         self.pages = QStackedWidget()
         self.pages.addWidget(self.tabs)
         self.pages.addWidget(self.dashboard)
-        pl.addWidget(self.pages)
+        viewport = QScrollArea()
+        viewport.setFrameShape(QFrame.Shape.NoFrame)
+        viewport.setWidgetResizable(True)
+        from evlab.gui.studios import InstrumentLayout
+        surface = QWidget()
+        fit = InstrumentLayout(surface)
+        fit.setContentsMargins(0, 0, 0, 0)
+        fit.addWidget(self.pages)
+        viewport.setWidget(surface)
+        pl.addWidget(viewport)
         col.addWidget(pages, 1)
         row.addWidget(work, 1)
         self.setCentralWidget(central)
@@ -354,7 +363,7 @@ class MainWindow(Experience, QMainWindow):
         nav.setSpacing(0)
         self.destinations(nav)
         nav.addStretch(1)
-        self.chain_note = QLabel("F1   Cours     ·     F11   Plein écran")
+        self.chain_note = QLabel("F1  Cours   /   F11  Plein écran")
         self.chain_note.setObjectName("chainNote")
         self.chain_note.setWordWrap(True)
         lay.addWidget(self.chain_note)
@@ -430,7 +439,7 @@ class MainWindow(Experience, QMainWindow):
         line.setSpacing(10)
         self.ws_index = QLabel("")
         self.ws_index.setObjectName("wsIndex")
-        self.ws_title = QLabel("")
+        self.ws_title = ElidedLabel("")
         self.ws_title.setObjectName("wsTitle")
         self.ws_caption = ElidedLabel("")
         self.ws_caption.setObjectName("wsCaption")
@@ -448,6 +457,7 @@ class MainWindow(Experience, QMainWindow):
         self.motor_demo.setToolTip("Le moteur vient de données synthétiques ou de démonstration")
         lay.addWidget(self.motor_context, 0, Qt.AlignmentFlag.AlignVCenter)
         lay.addWidget(self.motor_demo, 0, Qt.AlignmentFlag.AlignVCenter)
+        self.settings_button = tool("Réglages", "Afficher ou masquer le panneau (Ctrl+Alt+P)", self.toggle_parameters)
         self.star = tool("☆", "Ajouter aux favoris ou retirer", self.favorite)
         self.star.setCheckable(True)
         self.star.toggled.connect(lambda on: self.star.setText("★" if on else "☆"))
@@ -550,6 +560,10 @@ class MainWindow(Experience, QMainWindow):
                 return None
             log.info("Studio %s prêt", key)
             self.prepare(page.instrument)
+            if key == "foc":
+                page.instrument.flow.idClicked.connect(lambda i: self.foc_field(page.instrument, i))
+            if key == "fem":
+                page.instrument.fullscreen.hide()
             self.studios[key] = page
             self.pages.addWidget(page)
             if self.large_ticks.isChecked():
@@ -614,9 +628,9 @@ class MainWindow(Experience, QMainWindow):
                    for r in ROUTES]
         entries.extend([
             ("Batterie et bilan du pack", "SOC · énergie · cycle imposé", self.open_battery),
-            ("Entrefer FEM", "Sonde circulaire et spectre des résultats disponibles", self.open_recording),
-            ("Parcours découverte", "Mobilité · histoire · défis", self.course.open_discovery),
-            ("Expérimenter le glissement", "Académie · machine asynchrone", self.course.open_slip_lab),
+            ("Réduire les animations", "Apparence · préférences", self.reduce_motion.trigger),
+            ("Thème clair", "Apparence", self.theme_actions["light"].trigger),
+            ("Thème sombre", "Apparence", self.theme_actions["dark"].trigger),
             ("Rapport PDF", "Exporter la session · Ctrl+P", self.act_pdf.trigger),
             ("À propos", "EV-LAB TRACTION · version et disponibilité de FEMM", self.about),
             ("Classeur Excel", "Exporter la session · Ctrl+E", self.act_excel.trigger),
@@ -696,8 +710,10 @@ class MainWindow(Experience, QMainWindow):
     def resizeEvent(self, event) -> None:  # noqa: N802 (Qt API)
         super().resizeEvent(event)
         if hasattr(self, "header"):
-            self.motor_context.setVisible(self.width() >= 1430)
-            self.btn_ws_report.setVisible(self.width() >= 1060)
+            self.motor_context.setVisible(self.width() >= 1580)
+            self.btn_ws_report.setVisible(self.width() >= 1390)
+            self.btn_ws_course.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly if self.width() < 1320
+                                                  else Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         if self._compact_user is None and hasattr(self, "sidebar"):
             compact = self.width() < AUTO_COMPACT_BELOW
             if compact != self.sidebar_compact():
@@ -708,6 +724,8 @@ class MainWindow(Experience, QMainWindow):
         self.show_dashboard()
         screen = self.screen() or QApplication.primaryScreen()
         avail = screen.availableGeometry() if screen is not None else None
+        if avail is not None and (avail.width() < MIN_SIZE[0] or avail.height() < MIN_SIZE[1]):
+            self.setMinimumSize(min(MIN_SIZE[0], avail.width()-16), min(MIN_SIZE[1], avail.height()-38))
         if avail is not None and opens_maximised(avail.width(), avail.height()):
             self.showMaximized()
         else:
@@ -810,6 +828,9 @@ class MainWindow(Experience, QMainWindow):
         focus = view.addAction("Plein écran / restaurer")
         focus.setShortcut("F11")
         focus.triggered.connect(self.toggle_focus)
+        self.reduce_motion = view.addAction("Réduire les animations")
+        self.reduce_motion.setCheckable(True)
+        view.addAction("Schéma de la machine active…", self.inspect_machine)
         self.large_ticks = view.addAction("Agrandir les axes des courbes")
         self.large_ticks.setCheckable(True)
         self.large_ticks.toggled.connect(self.plot_fonts)

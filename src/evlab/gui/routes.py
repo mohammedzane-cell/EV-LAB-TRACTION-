@@ -15,6 +15,8 @@ class Route:
 
     @property
     def icon(self):
+        if self.key in ("circle", "construction", "ute"):
+            return "circle"
         if isinstance(self.target, int):
             return WORKSPACE_GLYPHS[self.target]
         return {"me3": WORKSPACE_GLYPHS[1], "home": "overview"}.get(self.target, self.target)
@@ -33,6 +35,7 @@ EDU = "Académie"
 ROUTES = (
     Route("home", "Accueil", "Session", "home", "tableau de bord historique favoris"),
     Route("id", "Identification", MAS, 0, "MAS essais CSV mesures banc schéma équivalent Γ Rs Lm"),
+    Route("circuit", "Schéma équivalent", MAS, 0, "Γ stator rotor Rs R2 Lm paramètres", "circuit"),
     Route("circle", "Diagramme du cercle", MAS, "me3", "TD5 courant glissement g MAS", 0),
     Route("construction", "Construction du cercle", MAS, "me3", "droites glissement", "construction"),
     Route("ute", "Méthode UTE", MAS, "me3", "cercle essais puissance utile", 4),
@@ -50,6 +53,7 @@ ROUTES = (
     Route("speed", "Vitesse et couple", FOC, "foc", "échelon charge régulation PI", 0),
     Route("currents", "Courants dq", FOC, "foc", "PI régulateurs id iq", 2),
     Route("flux", "Flux et observateur", FOC, "foc", "estimation rotor ψ", 6),
+    Route("compare", "Comparer les commandes", FOC, "foc", "référence PI comparaison", "compare"),
     Route("vectors", "Vecteurs électriques", FOC, "foc", "Park Clarke αβ dq", "vectors"),
     Route("winding", "Bobinage", FEM, 5, "FMM harmoniques encoches"),
     Route("fem", "Studio FEMM", FEM, "fem", "étude champ conception"),

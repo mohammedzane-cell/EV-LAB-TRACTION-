@@ -178,8 +178,8 @@ class Lab3DTab(QWidget):
         self.stage.addWidget(self.trace_panel)
         stage_w = QWidget()
         stage_w.setLayout(self.stage)
-        root.addWidget(stage_w, 1)
         root.addWidget(scroll_panel(self._build_panel()))
+        root.addWidget(stage_w, 1)
         self._build_scene()
         self._update_playback_ui()
 
@@ -387,6 +387,7 @@ class Lab3DTab(QWidget):
 
     def hideEvent(self, event) -> None:  # noqa: N802 (Qt API)
         super().hideEvent(event)
+        self.assembly_motion.stop()
         self.pause()
 
     def on_theme_changed(self) -> None:
@@ -469,7 +470,10 @@ class Lab3DTab(QWidget):
         current = self.slider_explode.value()
         self.assembly_motion.setStartValue(current)
         self.assembly_motion.setEndValue(100 if current < 50 else 0)
-        self.assembly_motion.start()
+        if getattr(self.window(), "reduce_motion", None) and self.window().reduce_motion.isChecked():
+            self.slider_explode.setValue(self.assembly_motion.endValue())
+        else:
+            self.assembly_motion.start()
 
     def _body_changed(self) -> None:
         self.assembly_motion.stop()

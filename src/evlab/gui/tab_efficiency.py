@@ -212,6 +212,9 @@ class EfficiencyTab(QWidget):
         return self.session.motor, params, volts
 
     def _open_pwm(self) -> None:
+        if hasattr(self.window(), "show_studio"):
+            self.window().show_studio("pwm")
+            return
         from evlab.gui.pwm_lab import PwmLab
         _, params, volts = self.pwm_source()
         PwmLab(params, volts, self).show()

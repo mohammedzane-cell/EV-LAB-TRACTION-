@@ -28,8 +28,9 @@ def section(box, expanded):
 
     def show(on):
         toggle.setArrowType(Qt.ArrowType.DownArrow if on else Qt.ArrowType.RightArrow)
-        box.setVisible(on)
+        box.setVisible(on and not toggle.isHidden())
 
+    box.toggle = toggle
     toggle.toggled.connect(show)
     toggle.setChecked(expanded)
     show(expanded)
@@ -117,13 +118,16 @@ class Experience:
     def setup_experience(self):
         self.groups[CATEGORIES[0]].setChecked(True)
         self._trail = []
+        self.machine_panel = None
         self._cursor = -1
         self._routing = False
         self.lab_me3 = None
         self.folds = {}
         self.preferences = theme._settings()
         self.favourites = [k for k in self.preferences.value("favorites", "circle,foc,fem").split(",") if k in INDEX]
-        self.last = self.preferences.value("lastRoute", "circle")
+        self.last = self.preferences.value("lastRoute", "")
+        self.reduce_motion.setChecked(self.preferences.value("motion", "0") == "1")
+        self.reduce_motion.toggled.connect(lambda on: self.preferences.setValue("motion", str(int(on))))
         self.shortcut("Alt+Left", lambda: self.travel(-1))
         self.shortcut("Alt+Right", lambda: self.travel(1))
         self.shortcut("Escape", lambda: self.toggle_focus() if self._focused else None)
@@ -134,15 +138,36 @@ class Experience:
         self.dashboard.quick.connect(self.navigate)
         self.refresh_links()
         self.mode.currentIndexChanged.connect(self.change_mode)
-        self.mode.setCurrentIndex(int(self.preferences.value("expert", "0")))
+        self.mode.setCurrentIndex(int(self.preferences.value("expert", "0") == "1"))
+        self.shortcut("Ctrl+Shift+E", self.inspect_machine)
+        self.shortcut("Ctrl+Alt+P", self.toggle_parameters)
+
+    def inspect_machine(self):
+        from evlab.gui.machine_panel import MachinePanel
+        if not self.machine_panel:
+            self.machine_panel = MachinePanel(self)
+        panel = self.machine_panel
+        if panel.base != self.session.motor and panel.draft == panel.base:
+            panel.reset()
+        panel.show()
+        panel.raise_()
+        panel.activateWindow()
+
+    def toggle_parameters(self):
+        if self.pages.currentWidget() is self.tabs:
+            panel = self.tabs.currentWidget().findChild(Q.QScrollArea, "leftPanel")
+            if panel:
+                panel.setVisible(panel.isHidden())
+                if panel.isVisible():
+                    panel.setFocus()
 
     def prepare(self, root):
         describe(root)
         for box in root.findChildren(Q.QGroupBox):
             if box.title().startswith(("Sensibilités", "Grille et", "Budget", "Balayage",
-                                      "Force électromotrice", "Animation", "Batterie", "Composants",
+                                      "Force électromotrice", "Animation", "Batterie",
                                       "Lecture du cycle", "02   /", "03   /", "04   /", "05   /",
-                                      "Rotor et alimentation")):
+                                      "Réseau thermique", "Rotor et alimentation")):
                 toggle = section(box, self.mode.currentIndex() == 1)
                 if toggle:
                     self.folds[box] = toggle
@@ -157,6 +182,11 @@ class Experience:
                 parent.ensureWidgetVisible(field)
             parent = parent.parentWidget()
         field.setFocus()
+
+    def foc_field(self, inst, index):
+        fields = (inst.auto, inst.fields["flux_fraction"], inst.auto, inst.fields["control_hz"],
+                  inst.modulation, inst.fields["inertia"], inst.fields["observer_ratio"])
+        self.reveal(fields[index])
 
     def change_mode(self, index):
         self.preferences.setValue("expert", str(index))
@@ -196,16 +226,19 @@ class Experience:
         self.next.setEnabled(self._cursor + 1 < len(self._trail))
         self.star.setVisible(key != "home")
         self.star.setChecked(key in self.favourites)
+        self.settings_button.setVisible(self.pages.currentWidget() is self.tabs)
         if key == "home":
             return
         r = INDEX[key]
-        self.groups[r.category].setChecked(True)
+        if not self.groups[r.category].isChecked():
+            for category, head in self.groups.items():
+                head.setChecked(category == r.category)
         button = self.route_buttons[key]
         button.setChecked(True)
         self.navigation.ensureWidgetVisible(button, 0, 8)
         if r.view is not None:
             self.ws_title.setText(r.title)
-            self.ws_caption.setText(r.category + "   /   " + r.keywords)
+            self.ws_caption.setText(r.category)
         self.last = key
         self.preferences.setValue("lastRoute", key)
         self.refresh_links()
@@ -241,6 +274,8 @@ class Experience:
             self.me_page.setWidget(holder)
             self.pages.addWidget(self.me_page)
             self.prepare(lab)
+            lab.groups[1].toggle.setVisible(True)
+            lab.tabs.currentChanged.connect(lambda i: lab.groups[1].toggle.setVisible(i < 4))
         lab = self.lab_me3
         self.pages.setCurrentWidget(self.me_page)
         lab.tabs.setCurrentIndex({"construction": 0, "rh": 3}.get(view, view))
@@ -263,15 +298,19 @@ class Experience:
         try:
             if target == "home":
                 self.show_dashboard()
+            elif key == "circuit":
+                self.inspect_machine()
+                return
             elif target == "me3":
                 self.me3(view)
             elif isinstance(target, int):
-                self.show_workspace(target)
                 tab = self.tabs.widget(target)
+                # Select the experiment before showEvent can start the default job.
+                if target == 3 and view is not None and tab.mode.isEnabled():
+                    tab.mode.setCurrentIndex(int(view == "forward"))
+                self.show_workspace(target)
                 if view is not None:
                     if target == 3:
-                        if tab.mode.isEnabled():
-                            tab.mode.setCurrentIndex(int(view == "forward"))
                         if view != "forward" and tab.mode.currentIndex() == 0:
                             tab.cycle_tabs.setCurrentIndex(view)
                             if view == 2:
@@ -295,7 +334,9 @@ class Experience:
                     if target == "pwm":
                         self.reveal(getattr(inst, view))
                     elif target == "foc":
-                        if view == "vectors":
+                        if view == "compare":
+                            self.reveal(inst.pin_button)
+                        elif view == "vectors":
                             inst.scope.setCurrentIndex(1)
                         else:
                             inst.flow.button(view).click()

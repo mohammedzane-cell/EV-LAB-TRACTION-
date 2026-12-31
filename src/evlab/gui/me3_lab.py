@@ -306,6 +306,9 @@ class Laboratory(Charts):
         for box, visible in zip(
             self.groups, [k in (0, 1, 2, 4), k < 4, k == 3, k == 4, k == 5]
         ):
+            if hasattr(box, "toggle"):
+                box.toggle.setVisible(visible)
+                visible = visible and box.toggle.isChecked()
             box.setVisible(visible)
         self.preset.setEnabled(k < 4)
         self.restore_case.setVisible(k != 5)
@@ -829,10 +832,15 @@ class Laboratory(Charts):
                     ],
                 )
             ):
-                ax.plot(a["rpm" if j == 5 else "s"], a[key], label=method)
+                ax.plot(a["rpm" if j == 5 else "s"], a[key], label=method,
+                        ls=("-", "--", "-.", ":", (0, (6, 2, 1, 2)))[len(rows)-1])
                 ax.set(ylabel=unit, xlabel="tr/min" if j == 5 else "Temps (s)")
         if rows:
             axes[0].legend()
+        else:
+            self.fig.clear()
+            self.fig.text(.5, .55, "Démarrage · configuration requise", ha="center", fontsize=13)
+            self.fig.text(.5, .46, "\n".join(issues), ha="center", wrap=True)
         self.table(
             [
                 "Départ",
@@ -1085,6 +1093,12 @@ class BenchEditor(Q.QWidget):
     def plot(self):
         lab = self.lab
         if self.result is None:
+            lab.fig.text(.5, .58, "Essais à vide, rotor bloqué et en charge",
+                         fontsize=14, ha="center", color=theme.color("text"))
+            lab.fig.text(.5, .44, "1. Vérifiez les relevés dans Banc et Charge.\n"
+                         "2. Indiquez la tension simple, la fréquence et le nombre de paires de pôles.\n"
+                         "3. Choisissez Identifier et comparer pour tracer les caractéristiques.",
+                         ha="center", linespacing=1.8, color=theme.color("muted"))
             lab.status.setText(
                 "TP3 · compléter les deux tables puis choisir « Identifier et comparer »."
             )
