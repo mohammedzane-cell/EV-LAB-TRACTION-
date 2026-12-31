@@ -8,6 +8,14 @@ A French-language desktop laboratory for exploring induction machines, motor con
 
 ![The session dashboard, motor curve and direct studio access](docs/images/professional_home.png)
 
+## Travaux dirigés et TP du cours ME3
+
+[Rapport académique en français · 87 pages](docs/reports/academic-engineering-report/ME3/EV_LAB_TRACTION_Rapport_Engineering_FR.pdf) · [Guide, données et sources modifiables](docs/reports/academic-engineering-report/ME3/) · [Correspondance avec le cours](docs/reports/academic-engineering-report/ME3/Verification_ME3.xlsx)
+
+- Depuis **Identification**, ouvrir **ME3 · Cercle, démarrage et TP3** avec **Ctrl+Maj+D**. Explorer le cercle du courant, le diagramme UTE, la récupération et le contre-courant, puis comparer les départs et leurs pertes. Le TP3 accepte deux tables CSV et s’ouvre sur des données synthétiques.
+- Dans le **Studio FEMM** (**Ctrl+Maj+M**), activer **Cage harmonique** puis **Transfert des paramètres FEMM**. Comparer la machine initiale et le modèle ajusté, avec et sans réaccord de la commande. La comparaison locale conserve le moteur de la session.
+- Le protocole de commande est vérifié sur un étalon analytique. Le [protocole de convergence](tools/me3_mesh.py) requiert FEMM 4.2 sous Windows pour produire les résultats natifs.
+
 ## Professional Signature Edition
 
 Press **Ctrl+K** to find a workspace, experiment or export in French. Try `entrefer`, `glissement` or `bilan`. Use **Ctrl+0** for the session, **Ctrl+1…9** for the original workspaces, **F1** for contextual lessons and **F11** for full screen.

@@ -1,0 +1,360 @@
+{
+  "schema": "evlab.me3.1",
+  "original": {
+    "motor": {
+      "v_phase": 230.0,
+      "f_rated": 50.0,
+      "pole_pairs": 2,
+      "r1": 0.0,
+      "r2p": 2.0,
+      "x_leak": 4.0,
+      "x_m": 46.0,
+      "r_fe": 230.0,
+      "source": "TD5 Ex 1",
+      "is_demo": false,
+      "layout": "tp3",
+      "p_mech": 0.0,
+      "r1_temperature_k": null
+    },
+    "stator_share": 1.0,
+    "inertia": 0.08,
+    "friction": 0.012
+  },
+  "candidate": {
+    "motor": {
+      "v_phase": 230.0,
+      "f_rated": 50.0,
+      "pole_pairs": 2,
+      "r1": 0.0,
+      "r2p": 2.499999999996234,
+      "x_leak": 4.600000004420191,
+      "x_m": 41.40000000006833,
+      "r_fe": 230.0,
+      "source": "Étalon analytique · sans FEMM",
+      "is_demo": true,
+      "layout": "tp3",
+      "p_mech": 0.0,
+      "r1_temperature_k": null
+    },
+    "stator_share": 1.0,
+    "inertia": 0.08,
+    "friction": 0.012
+  },
+  "evidence": {
+    "origin": "Étalon analytique · sans FEMM",
+    "convention": "phase_A_peak_flux_over_peak_current_H_locked",
+    "case": {
+      "winding": {
+        "z": 36,
+        "poles": 4,
+        "m": 3,
+        "y": 7
+      },
+      "geometry": {
+        "r_outer": 100.0,
+        "r_bore": 65.0,
+        "gap": 0.5,
+        "slot_opening": 2.5,
+        "lip": 1.0,
+        "slot_width": 6.0,
+        "slot_depth": 18.0,
+        "stack": 150.0
+      },
+      "turns_per_coil": 10,
+      "current_peak": 6.0,
+      "frequency": 50.0,
+      "n_frames": 12,
+      "material": "linear",
+      "n_gap": 720,
+      "n_radial": 40,
+      "n_angular": 240,
+      "gap_layers": 3
+    },
+    "cage": {
+      "bars": 28,
+      "bar_radius": 3.0,
+      "bridge": 1.0,
+      "conductivity": 34.45,
+      "ring_ratio": 0.0
+    },
+    "samples": [
+      {
+        "slip_Hz": 0.05,
+        "real_H": 0.1463864189681152,
+        "imag_H": -0.0021816833592126234
+      },
+      {
+        "slip_Hz": 0.07171026184603946,
+        "real_H": 0.14634825448438238,
+        "imag_H": -0.003128075275853377
+      },
+      {
+        "slip_Hz": 0.10284723308055083,
+        "real_H": 0.14626982172995617,
+        "imag_H": -0.004483630286915268
+      },
+      {
+        "slip_Hz": 0.147504040286939,
+        "real_H": 0.14610878323215618,
+        "imag_H": -0.006422578769723468
+      },
+      {
+        "slip_Hz": 0.211551067046503,
+        "real_H": 0.14577877170545092,
+        "imag_H": -0.009188173613022935
+      },
+      {
+        "slip_Hz": 0.30340764823427563,
+        "real_H": 0.14510513848557943,
+        "imag_H": -0.013110034245535172
+      },
+      {
+        "slip_Hz": 0.4351488380194186,
+        "real_H": 0.1437410434544268,
+        "imag_H": -0.018605884628557254
+      },
+      {
+        "slip_Hz": 0.6240927423274463,
+        "real_H": 0.14102297073019424,
+        "imag_H": -0.026122832854565577
+      },
+      {
+        "slip_Hz": 0.8950770793702802,
+        "real_H": 0.13577694928687103,
+        "imag_H": -0.035910323098867054
+      },
+      {
+        "slip_Hz": 1.2837242346806208,
+        "real_H": 0.12624772923064573,
+        "imag_H": -0.047451240040196435
+      },
+      {
+        "slip_Hz": 1.8411240201410788,
+        "real_H": 0.11070379464918477,
+        "imag_H": -0.058576432253052986
+      },
+      {
+        "slip_Hz": 2.6405497115069907,
+        "real_H": 0.08931217159350134,
+        "imag_H": -0.06530258057540245
+      },
+      {
+        "slip_Hz": 3.7870902245930056,
+        "real_H": 0.06585428826562365,
+        "imag_H": -0.06423444868950111
+      },
+      {
+        "slip_Hz": 5.431464632802816,
+        "real_H": 0.04575152985258436,
+        "imag_H": -0.055962508752664876
+      },
+      {
+        "slip_Hz": 7.789835020515847,
+        "real_H": 0.03185411447737242,
+        "imag_H": -0.04440648375183718
+      },
+      {
+        "slip_Hz": 11.172222181172797,
+        "real_H": 0.023611918695207748,
+        "imag_H": -0.033189909141183194
+      },
+      {
+        "slip_Hz": 16.02325956028062,
+        "real_H": 0.01916096937126805,
+        "imag_H": -0.02398038266228488
+      },
+      {
+        "slip_Hz": 22.98064277389556,
+        "real_H": 0.016878464742069374,
+        "imag_H": -0.017020216529982767
+      },
+      {
+        "slip_Hz": 32.95895821412692,
+        "real_H": 0.01573896882503356,
+        "imag_H": -0.011971738318981316
+      },
+      {
+        "slip_Hz": 47.26991047415427,
+        "real_H": 0.015177720860877193,
+        "imag_H": -0.008383147086478892
+      },
+      {
+        "slip_Hz": 67.79475315080896,
+        "real_H": 0.014903120527652674,
+        "imag_H": -0.005857381303129534
+      },
+      {
+        "slip_Hz": 97.23159000464234,
+        "real_H": 0.014769205860776055,
+        "imag_H": -0.004088219181240509
+      },
+      {
+        "slip_Hz": 139.45005557879304,
+        "real_H": 0.014704003615610714,
+        "imag_H": -0.0028519236963447645
+      },
+      {
+        "slip_Hz": 200.0,
+        "real_H": 0.014672281689026049,
+        "imag_H": -0.001988983483627984
+      }
+    ]
+  },
+  "fit": {
+    "leakage_H": 0.014642254778524275,
+    "magnetizing_H": 0.13178029288030685,
+    "referred_rotor_ohm": 2.499999999996234,
+    "relative_residual": 1.3651449825025409e-10,
+    "jacobian_condition": 9.29321161148856
+  },
+  "load": {
+    "A": {
+      "rise_s": 0.20950000000000002,
+      "settling_s": 0.25650000000000006,
+      "overshoot_pct": 0.21458525713362597,
+      "end_error": 0.00016871757452463498,
+      "current_rms_error_A": 0.23367767494571084,
+      "flux_rms_error_Wb": 0.0004456318517018895,
+      "peak_A": 14.302040692020288,
+      "drawn_J": 1088.933653164493,
+      "returned_J": 2.0061360475741243,
+      "residual_J": -3.0935825634514913e-07,
+      "plant_tau_s": 0.07321127382227186,
+      "peak_torque_Nm": 36.00828414650506,
+      "load_deviation_rpm": 10.804298541833191,
+      "weakening_s": 0.0
+    },
+    "B · réglages A": {
+      "rise_s": 0.2087,
+      "settling_s": 0.25650000000000006,
+      "overshoot_pct": 0.20844074879182717,
+      "end_error": -0.05311779512464909,
+      "current_rms_error_A": 0.25292980016309863,
+      "flux_rms_error_Wb": 0.12849952250379046,
+      "peak_A": 14.402208458197334,
+      "drawn_J": 1100.8655059076516,
+      "returned_J": 3.499919666019839,
+      "residual_J": 2.193532509409124e-06,
+      "plant_tau_s": 0.05271211715220214,
+      "peak_torque_Nm": 33.76965946019908,
+      "load_deviation_rpm": 12.263436386755984,
+      "weakening_s": 0.0
+    },
+    "B · réaccordé": {
+      "rise_s": 0.20950000000000002,
+      "settling_s": 0.25650000000000006,
+      "overshoot_pct": 0.21354228717966883,
+      "end_error": 5.051721939253184e-05,
+      "current_rms_error_A": 0.22813176698175752,
+      "flux_rms_error_Wb": 0.00034485422461572014,
+      "peak_A": 14.288524213129447,
+      "drawn_J": 1113.4096547621084,
+      "returned_J": 2.0466992315320844,
+      "residual_J": -3.529825107762008e-07,
+      "plant_tau_s": 0.05271211715220214,
+      "peak_torque_Nm": 36.15649738183503,
+      "load_deviation_rpm": 10.800774901066802,
+      "weakening_s": 0.0
+    }
+  },
+  "brake": {
+    "A": {
+      "rise_s": 0.20950000000000002,
+      "settling_s": 0.25650000000000006,
+      "overshoot_pct": 0.21458525713362597,
+      "end_error": 0.00016871757452463498,
+      "current_rms_error_A": 0.32375324604124767,
+      "flux_rms_error_Wb": 0.00024676263048461393,
+      "peak_A": 14.302040692020288,
+      "drawn_J": 593.2709040365254,
+      "returned_J": 351.76631386726444,
+      "residual_J": -3.1825799151619094e-07,
+      "plant_tau_s": 0.07321127382227186,
+      "peak_torque_Nm": 36.00828414650506,
+      "load_deviation_rpm": null,
+      "weakening_s": 0.0
+    },
+    "B · réglages A": {
+      "rise_s": 0.2087,
+      "settling_s": 0.25650000000000006,
+      "overshoot_pct": 0.20844074879182717,
+      "end_error": -0.05311779512464909,
+      "current_rms_error_A": 0.35154095120029855,
+      "flux_rms_error_Wb": 0.13823631053096727,
+      "peak_A": 14.402208458197334,
+      "drawn_J": 599.9917929467676,
+      "returned_J": 344.15597075006383,
+      "residual_J": 6.951010762534793e-07,
+      "plant_tau_s": 0.05271211715220214,
+      "peak_torque_Nm": 33.76965946019908,
+      "load_deviation_rpm": null,
+      "weakening_s": 0.0
+    },
+    "B · réaccordé": {
+      "rise_s": 0.20950000000000002,
+      "settling_s": 0.25650000000000006,
+      "overshoot_pct": 0.21354228717966883,
+      "end_error": 5.051721939253184e-05,
+      "current_rms_error_A": 0.31997698169181915,
+      "flux_rms_error_Wb": 0.00019056990203513644,
+      "peak_A": 14.288524213129447,
+      "drawn_J": 615.6823388537433,
+      "returned_J": 333.92706102859506,
+      "residual_J": -3.6225552069169e-07,
+      "plant_tau_s": 0.05271211715220214,
+      "peak_torque_Nm": 36.15649738183503,
+      "load_deviation_rpm": null,
+      "weakening_s": 0.0
+    }
+  },
+  "speed": {
+    "A": {
+      "rise_s": 0.5408999999999999,
+      "settling_s": 0.6813,
+      "overshoot_pct": 0.1391164901247688,
+      "end_error": -8.8290735220653e-06,
+      "current_rms_error_A": 0.17203087803137615,
+      "flux_rms_error_Wb": 0.0019522348542454371,
+      "peak_A": 14.394526322624442,
+      "drawn_J": 3537.5108151489235,
+      "returned_J": 0.0,
+      "residual_J": 7.917868060758337e-06,
+      "plant_tau_s": 0.07321127382227186,
+      "peak_torque_Nm": 36.00828414650506,
+      "load_deviation_rpm": null,
+      "weakening_s": 1.0291
+    },
+    "B · réglages A": {
+      "rise_s": 1.1704,
+      "settling_s": null,
+      "overshoot_pct": 0.0,
+      "end_error": 193.6681642056401,
+      "current_rms_error_A": 2.1595038889807427,
+      "flux_rms_error_Wb": 0.14118466743478314,
+      "peak_A": 14.402208458197334,
+      "drawn_J": 2845.1511983466266,
+      "returned_J": 0.0,
+      "residual_J": 1.6012108972063288e-08,
+      "plant_tau_s": 0.05271211715220214,
+      "peak_torque_Nm": 33.76965946019908,
+      "load_deviation_rpm": null,
+      "weakening_s": 0.9931
+    },
+    "B · réaccordé": {
+      "rise_s": 0.6083000000000001,
+      "settling_s": 0.7786,
+      "overshoot_pct": 0.09824673524909677,
+      "end_error": -3.4028194022539537e-06,
+      "current_rms_error_A": 0.16388215437940384,
+      "flux_rms_error_Wb": 0.0013864168067313568,
+      "peak_A": 14.288524213129447,
+      "drawn_J": 3554.0794222126533,
+      "returned_J": 0.0,
+      "residual_J": 4.497597728914116e-06,
+      "plant_tau_s": 0.05271211715220214,
+      "peak_torque_Nm": 36.15649738183503,
+      "load_deviation_rpm": null,
+      "weakening_s": 1.0355
+    }
+  }
+}
