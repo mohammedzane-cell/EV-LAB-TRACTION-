@@ -126,6 +126,7 @@ class Studio(QDialog):
                      ("stop", "Glissement max.", .1, 500, 64, "Hz")):
             self.parameter(extra, *spec)
         inputs.addWidget(self.options)
+        self.action(inputs, "Transfert des paramètres FEMM", self.open_transfer)
         self.options.hide()
         self.enable_cage.toggled.connect(self.options.setVisible)
         self.enable_cage.toggled.connect(self.material.setDisabled)
@@ -290,6 +291,22 @@ class Studio(QDialog):
         button.clicked.connect(callback)
         layout.addWidget(button)
         return button
+
+    def open_transfer(self):
+        from evlab.gui.transfer import Transfer
+
+        try:
+            case, rotor = self.design()
+            if self.source.motor is None or rotor is None:
+                raise ValueError("Sélectionner un moteur et activer la cage harmonique avant le transfert.")
+        except ValueError as exc:
+            self.status.setText(str(exc))
+            return
+        dialog = Transfer(self, case, rotor)
+        dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        dialog.setWindowModality(Qt.WindowModality.WindowModal)
+        dialog.show()
+        return dialog
 
     def cage_material(self, enabled):
         if enabled:

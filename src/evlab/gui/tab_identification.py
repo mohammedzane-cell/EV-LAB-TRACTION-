@@ -116,6 +116,10 @@ class IdentificationTab(QWidget):
         left.setFixedWidth(LEFT_WIDTH)
         lv = QVBoxLayout(left)
         lv.setContentsMargins(0, 0, 0, 0)
+        self.btn_me3 = QPushButton("ME3 · Cercle, démarrage et TP3")
+        self.btn_me3.setShortcut("Ctrl+Shift+D")
+        self.btn_me3.clicked.connect(self.open_me3)
+        lv.addWidget(self.btn_me3)
         lv.addWidget(self._machine_group())
         lv.addWidget(self._data_group())
         lv.addWidget(self._method_group())
@@ -142,6 +146,14 @@ class IdentificationTab(QWidget):
         self._refresh_plots()
 
     # --- building blocks ---------------------------------------------------------
+
+    def open_me3(self):
+        from evlab.gui.me3_lab import Laboratory
+        dialog = Laboratory(self)
+        dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        dialog.setWindowModality(Qt.WindowModality.WindowModal)
+        dialog.show()
+        return dialog
 
     def _machine_group(self) -> QGroupBox:
         m = self.session.motor

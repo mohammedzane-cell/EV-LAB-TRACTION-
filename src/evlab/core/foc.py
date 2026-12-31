@@ -219,7 +219,7 @@ class Result:
                     residual_J=float(d["residual_J"][-1]))
 
 
-def simulate(cfg: Settings, progress=None, cancelled=None) -> Result:
+def simulate(cfg: Settings, progress=None, cancelled=None, *, controller_machine=None) -> Result:
     """Simulate from rest. Samples at controller boundaries. Energy integrates midpoint power."""
     m, dt = cfg.machine, 1/cfg.control_hz
     n = round(cfg.duration*cfg.control_hz)
@@ -228,7 +228,12 @@ def simulate(cfg: Settings, progress=None, cancelled=None) -> Result:
     tw, tr = cfg.winding_c, cfg.rotor_c
     state = im.State()
     observer = 0j
-    ctl = Command(cfg)
+    # A frozen controller must keep its decoupling, limits, gains AND flux observer.
+    control = controller_machine if controller_machine is not None else m
+    if control.motor.pole_pairs != m.motor.pole_pairs:
+        raise ValueError("Nombre de pôles incompatible avec la commande.")
+    from dataclasses import replace
+    ctl = Command(cfg if control is m else replace(cfg, machine=control))
     drawn = returned = copper = drag = work = 0.
     rows = np.empty((n+1, 34), dtype=complex)
     converted = 0.
@@ -240,7 +245,8 @@ def simulate(cfg: Settings, progress=None, cancelled=None) -> Result:
                 progress(str(100*j//n))
         t = j*dt
         rs, rr = m.resistances(tw, tr)
-        tau = m.lr/((rr if cfg.correct_rotor else m.motor.r2p)*cfg.observer_ratio)
+        crs, crr = (rs, rr) if control is m else control.resistances(tw, tr)
+        tau = control.lr/((crr if cfg.correct_rotor else control.motor.r2p)*cfg.observer_ratio)
         fraction = min(1., (cfg.cutoff_c-max(tw, tr))/(cfg.cutoff_c-cfg.derate_c))
         if fraction <= 0:
             raise ValueError(f"Coupure thermique à {t:.5g} s · réduire la charge")
@@ -248,7 +254,7 @@ def simulate(cfg: Settings, progress=None, cancelled=None) -> Result:
         load = cfg.load_nm if cfg.mode == "load" and cfg.event <= t < cfg.removal else 0.
         i, ir = m.currents(state.stator, state.rotor)
         speed = state.speed
-        command = ctl.sample(t, i, speed, observer, rs, tau, cap)
+        command = ctl.sample(t, i, speed, observer, crs, tau, cap)
         v = command[0]
         rows[j] = (t, speed, state.angle, i, ir, state.stator, state.rotor, observer,
                    *command, load, tw, tr, cap, tau, drawn, returned, copper, drag, work, m.energy(i, state.rotor, speed), converted)
@@ -275,7 +281,7 @@ def simulate(cfg: Settings, progress=None, cancelled=None) -> Result:
                 or abs(end_i) > 2*cfg.current_rms*SQRT2):
             raise ValueError(f"Régime hors domaine à {t+dt:.5g} s · vérifier gains, charge et échantillonnage")
         observer = im.observe(observer, .5*(i+end_i), .5*(speed+state.speed), m.motor.pole_pairs,
-                              m.motor.l_m, tau, dt)
+                              control.motor.l_m, tau, dt)
     return _trace(cfg, rows)
 
 

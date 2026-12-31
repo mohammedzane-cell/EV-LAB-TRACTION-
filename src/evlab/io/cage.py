@@ -72,7 +72,7 @@ def identify(frequency, linkage_per_amp):
 
 
 def sweep(folder: Path, cage: Cage, layers: int, *, case=None, frequencies=None,
-          capture=False, progress=None):
+          capture=False, progress=None, sample_gap=False):
     """Run native FEMM with linear, nonconducting iron and balanced peak currents."""
     import femm
     if case is None:
@@ -105,6 +105,18 @@ def sweep(folder: Path, cage: Cage, layers: int, *, case=None, frequencies=None,
             inductance = complex(linkage/current)
             rows.append(dict(slip_Hz=hz, real_H=inductance.real, imag_H=inductance.imag,
                              elements=femm.mo_numelements()))
+            if sample_gap and index == 0:
+                # Phasors at one fixed time origin, not absolute values of complex B.
+                theta = 2*np.pi*(np.arange(case.n_gap)+.5)/case.n_gap
+                unit = np.column_stack([np.cos(theta),np.sin(theta)])
+                femm.mo_smooth("off")
+                field = np.asarray([femm.mo_getb(float(x),float(y)) for x,y in
+                                    case.geometry.r_mid_gap*unit], complex)
+                radial = np.sum(unit*field.real, axis=1)
+                if not np.isfinite(radial).all():
+                    raise ValueError("Induction non finie dans l’entrefer.")
+                np.savetxt(folder/"gap.csv",np.column_stack([theta,radial]),delimiter=",",
+                           header="theta_rad,Br_real_T")
             if capture and index == 0:
                 from evlab.io.field_mesh import extract
                 settings = dict(case=fm._case_dict(case), cage=asdict(cage))
@@ -114,7 +126,8 @@ def sweep(folder: Path, cage: Cage, layers: int, *, case=None, frequencies=None,
             femm.mi_close()
     finally:
         femm.closefemm()
-    evidence = dict(case=fm._case_dict(case), cage=asdict(cage), samples=rows)
+    evidence = dict(case=fm._case_dict(case), cage=asdict(cage), samples=rows,
+                    origin="FEMM", convention="phase_A_peak_flux_over_peak_current_H_locked")
     (folder/"sweep.json").write_text(json.dumps(evidence, indent=2, allow_nan=False))
     fit = identify([r["slip_Hz"] for r in rows], [complex(r["real_H"], r["imag_H"]) for r in rows])
     (folder/"fit.json").write_text(json.dumps(fit, indent=2, allow_nan=False))
