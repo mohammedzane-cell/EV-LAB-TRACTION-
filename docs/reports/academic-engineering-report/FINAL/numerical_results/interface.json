@@ -1,0 +1,141 @@
+{
+ "status_start": "Moteur : TD5 Ex 1",
+ "tab1_table": [
+  [
+   "Référence (TD5 Ex 1 + R1 (démo))",
+   "230",
+   "46,0",
+   "4,00",
+   "2,00"
+  ],
+  [
+   "Formules classiques",
+   "225 (-2,0 %)",
+   "44,9 (-2,4 %)",
+   "3,56 (-10,9 %)",
+   "1,54 (-22,9 %)"
+  ],
+  [
+   "Optimisation",
+   "225 (-2,0 %)",
+   "46,5 (+1,1 %)",
+   "4,08 (+1,9 %)",
+   "1,99 (-0,6 %)"
+  ]
+ ],
+ "tab1_motor": {
+  "source": "Identification TP3 · optimisation",
+  "r1": 0.487173673870334,
+  "r1_temperature_k": 348.15,
+  "p_mech": 54.41224845681847
+ },
+ "tab1_ci95_r2p": [
+  1.950071135615512,
+  2.0254670979667213
+ ],
+ "tab2_tiles": {
+  "base": "1253 tr/min",
+  "end_cp": "1695 tr/min",
+  "p_max": "9,05 kW",
+  "t_vmax": "23,0 N·m"
+ },
+ "tab2_zones": "zone 1 : couple constant 0–1253 tr/min · zone 2 : puissance constante 1253–1695 tr/min · zone 3 : limité par le décrochage 1695–2648 tr/min",
+ "tab2_demo": "Valeurs démo : moteur identifié sur des essais synthétiques (Identification TP3 · optimisation) ; réglages variateur I max, boost, marge, f max (A16)",
+ "tab3_best": "Rendement max 78,3 % à 20,8 N·m, 2273 tr/min (rendement chaîne onduleur + moteur, arbre)",
+ "tab4_tiles": {
+  "distance": "3,73 km",
+  "energy": "281 Wh",
+  "whkm": "75,4 Wh/km",
+  "regen": "9,7 %"
+ },
+ "tab4_labels": [
+  "Classe WLTC 1 (15,0 W/kg, P = 9,01 kW)",
+  "G proposé 3,53 (G max vitesse 4,27) : toute la courbe dans l'enveloppe",
+  "Cycle : cycle_demo (démo) — fichier WLTC classe 1 absent de data/, cycle démo utilisé",
+  ""
+ ],
+ "tab5_tiles": {
+  "t_max": "61,4 °C",
+  "t_mean": "60,8 °C",
+  "margin": "93,6 K",
+  "life": "≈ 10⁷ h"
+ },
+ "tab5_r1_zero_chip": false,
+ "fem": [
+  "<b>Fondamental de B_r</b> à 7,07 A crête (5,00 A eff), acier M-19 : FEM 0,734 T ; μ0·F1/g = 0,918 T ; μ0·F1/(kc·g) = 0,816 T (kc = 1,125) ; écart FEM / analytique -10,0 %. Vitesse du champ : 157,1 rad/s (2πf/p = 157,1).<br>Écart dû aux encoches (Carter, harmoniques de denture), à la chute de FMM dans le fer et à la saturation (acier M-19 aux forts courants)."
+ ],
+ "tab7_seconds": 232.2,
+ "tab7_kpi": [
+  [
+   "Consommation (Wh/km)",
+   "75,4",
+   "73,4",
+   "-2,7 %"
+  ],
+  [
+   "0–50 km/h (s)",
+   "12,2",
+   "11,2",
+   "-8,0 %"
+  ],
+  [
+   "T max bobinage (°C)",
+   "61,5",
+   "57,2",
+   "−4,3 K"
+  ],
+  [
+   "Marge couple (cycle)",
+   "1,18",
+   "1,03",
+   "-12,1 %"
+  ],
+  [
+   "Courant max (cycle) (A)",
+   "16,1",
+   "14,1",
+   "-12,2 %"
+  ],
+  [
+   "E/f max (× En/fn)",
+   "1,00",
+   "1,07",
+   "+7,3 %"
+  ]
+ ],
+ "tab7_variables": [
+  [
+   "Rapport G",
+   "3,53",
+   "4,21"
+  ],
+  [
+   "Boost V/f (V)",
+   "0,0",
+   "4,3"
+  ],
+  [
+   "Marge (%)",
+   "80",
+   "88"
+  ],
+  [
+   "Rebobinage k_N",
+   "1,000",
+   "1,026"
+  ]
+ ],
+ "design_tab2_tiles": {
+  "base": "1238 tr/min",
+  "end_cp": "1808 tr/min",
+  "p_max": "8,90 kW",
+  "t_vmax": "24,3 N·m"
+ },
+ "design_tab2_flux": "⚠ Boost : E/f atteint 1,07 × En/fn à 0 tr/min — surexcitation, saturation non modélisée (circuit magnétique linéaire, A33) : le couple à basse vitesse est surestimé.",
+ "tab8_page": [
+  "identification",
+  "Cours : 1 · Identification"
+ ],
+ "tab8_example": "Exemple — fichiers démo bruités (R1 = 0,40 Ω). R_r' = 1,77 Ω et l_s'ω_s = 3,87 Ω. L'écart à 2,00 Ω vient du bruit, pas de la méthode : les 2,5 % de bruit sur U, I et P de l'unique point à rotor bloqué se reportent sur R_cc, et la soustraction de R_s les amplifie. Les mêmes fichiers générés sans bruit donnent R_r' = 2,000 Ω et l_",
+ "tab8_motor": "Moteur utilisé par la chaîne : Identification TP3 · optimisation · rebobiné k_N = 1,026 (démo). Élément Valeur R_s (à 75"
+}

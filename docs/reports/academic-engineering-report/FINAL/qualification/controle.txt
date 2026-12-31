@@ -1,0 +1,5 @@
+65 pages, 64 signets et folios vérifiés
+['https://github.com/mohammedzane-cell/EV-LAB-TRACTION-', 'https://github.com/mohammedzane-cell/EV-LAB-TRACTION-/tree/512ade7f460ff6ad0ae7762249b5f1805b5e1499']
+Word, 42 images dont la couverture, 20 tableaux dont deux de notation et 56 équations
+40 figures référencées et 15 renvois bibliographiques
+Neuf essais sur étalon, erreurs de flux et résidus énergétiques contrôlés

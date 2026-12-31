@@ -1,0 +1,837 @@
+\documentclass[a4paper,10pt]{article}
+\usepackage[margin=23mm,top=25mm,bottom=24mm,headheight=15pt,headsep=11mm,footskip=12mm]{geometry}
+\usepackage{amsmath,amssymb,fontspec,graphicx,xcolor,booktabs,array,adjustbox,fancyhdr}
+\usepackage[hidelinks,bookmarksnumbered,pdfauthor={Mohammed ZANE},pdftitle={EV-LAB TRACTION — Étude de traction électrique}]{hyperref}
+\setmainfont{Inter-Light.ttf}[Path=fonts/,BoldFont=Inter-Regular.ttf]
+\newfontfamily\display{InterDisplay-Light.ttf}[Path=fonts/]
+\newfontfamily\thin{InterDisplay-ExtraLight.ttf}[Path=fonts/]
+\definecolor{bleu}{HTML}{164D87}\definecolor{ink}{HTML}{182531}\definecolor{brume}{HTML}{76869B}
+\setlength{\parskip}{6pt}\setlength{\parindent}{0pt}
+\newcommand{\sm}{\fontsize{8.8}{11.3}\selectfont}
+\newcommand{\tinyhead}{\fontsize{7.6}{9}\selectfont}
+\newcommand{\head}[1]{\fancyhead[R]{\tinyhead\color{bleu} #1}}
+\newcommand{\titlepg}[2]{{\display\fontsize{25.5}{29.5}\selectfont\textcolor{bleu}{#1}\hspace{10pt}#2\par}\vspace{4pt}{\color{brume}\hrule height .3pt}\vspace{5pt}}
+\newcommand{\shead}[1]{\par\vspace{6pt}{\display\fontsize{16}{19}\selectfont\color{bleu}#1\par}\vspace{1pt}}
+\newcommand{\entry}[3]{\par\noindent\makebox[10mm][l]{\color{bleu}#1}#2\hfill\textcolor{bleu}{#3}\par}
+\newsavebox{\mypage}
+\newcommand{\opage}{\begin{lrbox}{\mypage}\begin{minipage}{\textwidth}\fontsize{10.5}{14.9}\selectfont\setlength{\parskip}{6.2pt}\setlength{\parindent}{0pt}\setlength{\abovedisplayskip}{6pt}\setlength{\belowdisplayskip}{6pt}\raggedright}
+\newcommand{\epage}{\end{minipage}\end{lrbox}\typeout{HEIGHT \thepage\space \the\dimexpr\ht\mypage+\dp\mypage\relax}\noindent\makebox[\linewidth][c]{\adjustbox{max totalheight=244mm}{\usebox{\mypage}}}}
+\begin{document}\color{ink}\pagestyle{empty}
+\begin{minipage}[t]{.3\textwidth}\vspace{0pt}\includegraphics[width=24mm]{figures/enp.png}\end{minipage}\hfill
+\begin{minipage}[t]{.64\textwidth}\vspace{2mm}\raggedleft{\tinyhead\addfontfeatures{LetterSpace=13}MACHINES ÉLECTRIQUES III \enspace / \enspace ME3}\\[4pt]{\color{bleu}\sm Étude de traction électrique}\end{minipage}
+\vspace{26mm}
+
+{\thin\fontsize{43}{50}\selectfont EV-LAB TRACTION\par}
+\vspace{2.5mm}
+{\thin\fontsize{22}{26}\selectfont Modélisation, commande et analyse\\d’un système de traction électrique\\à machine asynchrone\par}
+\vspace{7mm}
+\makebox[\linewidth][c]{\includegraphics[width=210mm]{figures/frontispice.pdf}}
+\vspace{6mm}
+
+{\display\fontsize{12}{16}\selectfont Du courant de phase au mouvement du véhicule\par}
+{\sm Identification, commande vectorielle et bilan énergétique\par}
+\vfill
+{\color{brume}\hrule height .4pt}
+\vspace{3pt}
+{\bfseries Mohammed ZANE}\par
+{\tinyhead Auteur}\par
+\vspace{7mm}
+\centerline{\tinyhead\addfontfeatures{LetterSpace=5}ÉCOLE NATIONALE POLYTECHNIQUE D’ALGER \quad / \quad DÉPARTEMENT ÉLECTROTECHNIQUE \quad / \quad 2026–2027}
+\clearpage\pagestyle{fancy}\fancyhf{}\renewcommand{\headrulewidth}{.3pt}
+\fancyhead[L]{\tinyhead\addfontfeatures{LetterSpace=14} EV-LAB TRACTION}\fancyfoot[C]{\sm\thepage}
+\pagenumbering{roman}
+
+\head{ÉTUDE DE TRACTION ÉLECTRIQUE}\pdfbookmark[1]{ Résumé}{sec9}\opage\titlepg{}{Résumé}
+Ce travail examine comment les choix de modélisation d’une machine asynchrone influencent le dimensionnement d’une traction électrique. Dans EV-LAB TRACTION, nous confrontons le schéma par phase aux équations dynamiques, puis la puissance demandée sur la route aux limites du pack. La méthode combine essais de synthèse, simulations, relecture de deux séries FEMM et vérifications analytiques.\par
+Sur douze points en charge, l’ajustement ramène l’erreur sur la résistance rotorique de 22,88 à 0,61~\% en valeur absolue. La commande vectorielle rétablit la vitesse après un échelon de 12 N·m avec une excursion de 10,81 tr/min. Dans l’entrefer, l’écart entre la prédiction de Carter et la fondamentale enregistrée augmente avec l’excitation. Enfin, sur une demande de 720 m, le véhicule limité à 5 A ne parcourt que 519 m. Ce résultat montre pourquoi la consommation doit être interprétée avec le service effectivement rendu.\par
+Le diagramme du cercle donne une lecture indépendante du glissement. Pour livrer 6,9 kW au réseau, la branche de faible glissement impose 1~649 tr/min. Une seconde étude, sur étalon analytique, montre qu’un désaccord de constante rotorique dégrade surtout le suivi à grande vitesse.\par
+\shead{Mots-clés}
+Machine asynchrone, identification, commande vectorielle, modulation, éléments finis, traction électrique, bilan énergétique.\par
+\shead{Remerciements}
+Je remercie l’équipe enseignante du Département d’Électrotechnique de l’École Nationale Polytechnique d’Alger pour le cadre de formation dans lequel s’inscrit ce travail. Je remercie également les auteurs des bibliothèques scientifiques et des outils de calcul qui permettent de reproduire les expériences présentées.\par
+\epage\clearpage
+\head{ÉTUDE DE TRACTION ÉLECTRIQUE}\pdfbookmark[1]{ Abstract}{sec18}\opage\titlepg{}{Abstract}
+This study examines how induction-machine modelling choices affect the design of an electric traction drive. It follows one engineering question from phase measurements to road performance. The analysis starts with a per-phase circuit, checks its predictions against a dynamic flux model and then examines how a limited battery changes the achievable vehicle trajectory.\par
+A fit to twelve synthetic load points reduces the absolute relative error in referred rotor resistance from 22.88\% to 0.61\%. During a 12 N·m load pulse, the maximum speed deviation is 10.81 rpm. At the same time, a rotor resistance mismatch can cause a large flux error even when the final speed is correct. Two archived finite-element series show a growing departure from the linear air-gap estimate as current rises.\par
+On a 720 m reference drive, a vehicle limited to 5 A travels only 519 m. Its lower energy use per kilometre accompanies a substantial tracking error. Design comparisons therefore require a feasibility criterion alongside energy consumption. The numerical checks establish consistency within the specified models and identify the measurements needed to assess their physical accuracy.\par
+A graphical slip construction and a staged starting study extend the steady-state analysis. An analytical frequency sweep tests parameter transfer into a local control experiment. Native cage mesh convergence remains to be measured.\par
+\shead{Keywords}
+Induction machine, rotor flux orientation, voltage source inverter, finite elements, drive cycle, thermal derating.\par
+\shead{Note de lecture}
+Les titres de la marge supérieure identifient la partie du rapport. Les numéros de figures et d’équations sont continus. Les captures de l’interface présentent parfois des réglages différents de ceux des courbes de contrôle. Le texte indique chaque changement de machine ou de scénario. Les références de calcul complètes accompagnent le document en annexe numérique.\par
+\epage\clearpage
+\head{REPÈRES}\pdfbookmark[1]{Sommaire}{bookmark29}\opage\titlepg{}{Sommaire}\fontsize{9.6}{13.3}\selectfont\setlength{\parskip}{5.4pt}
+\entry{I}{Introduction et architecture}{1}
+\entry{II}{Modélisation de la machine}{2}
+\entry{III}{Caractéristiques et démarrage}{4}
+\entry{IV}{Identification et performances}{12}
+\entry{V}{Électronique de puissance}{19}
+\entry{VI}{Commande vectorielle}{22}
+\entry{VII}{Bobinage et éléments finis}{31}
+\entry{VIII}{Couplage et commande}{41}
+\entry{IX}{Traction électrique}{44}
+\entry{X}{Laboratoire et synthèse}{52}
+\entry{A}{Applications du TD5}{56}
+\entry{B}{Références}{57}
+\epage\clearpage
+\head{REPÈRES}\pdfbookmark[1]{Liste des figures  ·  1}{bookmark44}\opage\titlepg{}{Liste des figures  ·  1}\fontsize{9.6}{13.3}\selectfont\setlength{\parskip}{5.4pt}
+\entry{1}{Du banc à l’usage du véhicule}{1}
+\entry{2}{Circuit TP3}{2}
+\entry{3}{TD5 à 50 Hz et 230 V simples}{3}
+\entry{4}{Lieu analytique du courant}{4}
+\entry{5}{Construction UTE}{6}
+\entry{6}{Tension proportionnelle puis plafonnée}{8}
+\entry{7}{Élimination progressive ou maintien de 2 Ω}{9}
+\entry{8}{Cinq départs sur le même circuit}{10}
+\entry{9}{Les deux sens du champ}{11}
+\entry{10}{Comparaison des méthodes sur les données du banc de démonstration}{12}
+\entry{11}{Séparation des pertes à vide et effet de l’identification sur le couple à 50 Hz}{13}
+\entry{12}{TP3 virtuel}{15}
+\entry{13}{Espace Enveloppe après identification}{16}
+\entry{14}{Carte obtenue après identification}{17}
+\entry{15}{Carte TD5 à pertes d’onduleur linéaires}{18}
+\entry{16}{Bras complémentaires et vecteurs actifs dans le plan fixe}{19}
+\entry{17}{SPWM puis SVPWM à 180 V efficaces, 20°, 600 V et 10 kHz}{20}
+\entry{18}{Inspection d’une période dans l’instrument MLI}{21}
+\entry{19}{Commande en cascade, pont moyen et retour des états estimés}{22}
+\entry{20}{Même état à 830 ms dans le plan fixe puis tournant}{23}
+\epage\clearpage
+\head{REPÈRES}\pdfbookmark[1]{Liste des figures  ·  2}{bookmark67}\opage\titlepg{}{Liste des figures  ·  2}\fontsize{9.6}{13.3}\selectfont\setlength{\parskip}{5.4pt}
+\entry{21}{Studio à 830 ms}{25}
+\entry{22}{Deux rétroactions}{26}
+\entry{23}{Créneau de 12 N·m entre 0,80 et 1,10 s}{28}
+\entry{24}{Inversion de +1~000 à \ensuremath{-}1~000 tr/min}{29}
+\entry{25}{Essai à 2~400 tr/min}{30}
+\entry{26}{Développement des couches, comparaison des pas et analyse spatiale dans le laboratoire de bobinage}{31}
+\entry{27}{Phase A, 36 encoches et 4 pôles}{32}
+\entry{28}{Inspection liée de la coupe et des conducteurs}{34}
+\entry{29}{Carte de module conservée dans le calcul statique et évolution sur le cercle médian}{36}
+\entry{30}{Sonde dans l’archive M-19 à 7,07 A}{37}
+\entry{31}{Première image des deux enregistrements}{38}
+\entry{32}{Échelon de charge sur l’étalon}{42}
+\entry{33}{Sensibilité de la commande}{43}
+\entry{34}{Trajet urbain synthétique}{44}
+\entry{35}{Lecture du bilan de pack}{45}
+\entry{36}{Réponse du réseau à deux capacités sur le cycle du moteur TP3 identifié}{48}
+\entry{37}{Protection moteur en dynamique directe}{49}
+\entry{38}{Consommation et accélération pour le cycle de démonstration}{50}
+\entry{39}{Sélection dans le front calculé}{51}
+\entry{40}{Assemblage en vue éclatée}{52}
+\epage\clearpage
+\head{REPÈRES}\pdfbookmark[1]{Liste des tableaux}{bookmark90}\opage\titlepg{}{Liste des tableaux}\fontsize{9.6}{13.3}\selectfont\setlength{\parskip}{5.4pt}
+\entry{1}{Contrôle numérique de quatre points du TD5 à 50 Hz, par phase en étoile}{4}
+\entry{2}{Comparaison à 50 Hz, rapport de phase unité pour le dimensionnement}{7}
+\entry{3}{Influence de la fréquence à résistances constantes, TD5 exercice 1}{8}
+\entry{4}{Paramètres ramenés au stator, en ohms à 50 Hz}{14}
+\entry{5}{Fermeture au meilleur point de grille}{18}
+\entry{6}{États de la figure 16 et tensions normalisées par le bus}{19}
+\entry{7}{Constantes du modèle dynamique TD5}{24}
+\entry{8}{Gains automatiques à 10 kHz, machine TD5}{27}
+\entry{9}{Effet du raccourcissement à nombre de spires identique}{32}
+\entry{10}{Comparaison des amplitudes fondamentales moyennes en teslas}{38}
+\entry{11}{Plan de calcul FEMM 4.2, entrefer de 0,50 mm}{40}
+\entry{12}{Paramètres de l’expérience analytique à 50 Hz}{41}
+\entry{13}{Réponse en charge, trois expériences avec la même limite de courant}{42}
+\entry{14}{Limitation de tension et freinage de l’étalon}{43}
+\entry{15}{Reconstruction indépendante à partir des termes de la simulation directe}{47}
+\entry{16}{Influence isolée de la réduction avec dix répétitions thermiques}{50}
+\entry{17}{Confrontation au calcul direct de la partie II}{53}
+\entry{18}{Indicateurs recalculés avec le programme foc\_benchmark}{54}
+\epage\clearpage
+\head{ÉTUDE DE TRACTION ÉLECTRIQUE}\pdfbookmark[1]{ Nomenclature}{sec110}\opage\titlepg{}{Nomenclature}
+\shead{Machine et commande}
+{\sm\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.34}\begin{tabular}{>{\raggedright\arraybackslash}p{\dimexpr 0.2539\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.5221\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.224\linewidth-8pt\relax}}\toprule
+\textcolor{bleu}{\bfseries Symbole} & \textcolor{bleu}{\bfseries Grandeur} & \textcolor{bleu}{\bfseries Unité}\\\midrule
+$V,U,E$ & Tension simple efficace, bus, f.é.m. interne & V\\
+$R_1,R'_2,R_f$ & Résistances stator, rotor ramené, fer & Ω\\
+$X_m,X$ & Réactances de magnétisation et de fuite à la plaque & Ω\\
+$f,f_n,f_r$ & Fréquences statorique, nominale et de glissement & Hz\\
+$p,g$ & Paires de pôles, glissement relatif & 1\\
+$\Omega,\Omega_s$ & Vitesses angulaires du rotor et du champ & rad/s\\
+$\omega_e,\omega_g$ & Pulsations électriques synchrone et de glissement & rad/s\\
+$L_s,L_r,L_m$ & Inductances propres et mutuelle & H\\
+$\psi_s,\psi_r$ & Flux liés complexes statorique et rotorique & Wb\\
+$C_e,C_L$ & Couples interne et résistant & N·m\\
+$J,B$ & Inertie et coefficient de frottement visqueux & kg·m², N·m·s/rad\\
+$i_d,i_q$ & Courants crête dans les axes tournants & A\\
+$R_h,m$ & Rhéostat de phase, rapport rotor sur stator & Ω, 1\\
+$V_t,Z_t$ & Tension et impédance de Thévenin & V, Ω\\
+$P_\delta,C_e$ & Puissance d’entrefer, couple électromagnétique & W, N·m\\
+\bottomrule\end{tabular}\par}
+\shead{Champ et véhicule}
+{\sm\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.34}\begin{tabular}{>{\raggedright\arraybackslash}p{\dimexpr 0.2744\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.5453\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.1803\linewidth-8pt\relax}}\toprule
+\textcolor{bleu}{\bfseries Symbole} & \textcolor{bleu}{\bfseries Grandeur} & \textcolor{bleu}{\bfseries Unité}\\\midrule
+$Z,y,q$ & Encoches, pas, encoches par pôle et phase & 1\\
+$B_r,\mathcal F$ & Induction radiale et force magnétomotrice & T, A·t\\
+$M,r,G$ & Masse, rayon de roulement et réduction & kg, m, 1\\
+$v,F,P$ & Vitesse, effort et puissance & m/s, N, W\\
+$z,Q$ & État de charge relatif et capacité & 1, C\\
+$C_w,C_s$ & Capacités thermiques des nœuds & J/K\\
+$R_{ws},R_{sa}$ & Résistances thermiques & K/W\\
+\bottomrule\end{tabular}\par}
+Une étoile en exposant désigne une référence dans les lois de commande et le conjugué dans les produits complexes. Un chapeau distingue l’estimation de l’état calculé. Un prime renvoie au stator. Les angles électriques et mécaniques diffèrent par le facteur $p$.\par
+\epage\clearpage
+\pagenumbering{arabic}
+\head{I   /   INTRODUCTION ET ARCHITECTURE}\pdfbookmark[1]{I.1 Le problème de traction}{sec117}\opage\titlepg{I.1}{Le problème de traction}
+\shead{Une même machine, trois questions}
+Une machine asynchrone peut-elle fournir le couple demandé, à quelle vitesse sa commande le rétablit-elle après une perturbation et quelle distance le véhicule parcourt-il réellement ? Pour répondre, il faut d’abord séparer le point de fonctionnement, la trajectoire électromagnétique et le bilan du trajet. Ces trois calculs ne portent ni sur la même durée ni sur les mêmes pertes.\par
+La figure 1 situe leurs échanges. La première ligne transforme des essais en limites utilisables. La seconde applique ces limites à un véhicule. Les études locales réemploient des paramètres choisis, sans réinjecter automatiquement leur résultat dans le circuit identifié.\par
+\par\vspace{3pt}\centerline{\includegraphics[width=\linewidth,height=100mm,keepaspectratio]{figures/chaine.pdf}}\par{\sm\textcolor{bleu}{Figure 1}\enspace Du banc à l’usage du véhicule. Les flèches indiquent les transferts de données.\par}\vspace{3pt}
+\shead{Protocole de l’étude}
+Le laboratoire EV-LAB TRACTION [1] permet de conserver les mêmes données de machine pour plusieurs études. Le premier cas, appelé TD5, permet une vérification analytique car la résistance statorique est nulle. Le second, nommé TP3 dans la suite, résulte de fichiers de démonstration bruités. Il convient mieux à l’étude de l’échauffement statorique.\par
+On calcule d’abord un point à la main, puis on confronte sa valeur au moteur de calcul. On examine ensuite ce que le changement de modèle fait perdre ou gagner. L’expérience décisive, au chapitre IX, consiste à limiter la batterie tout en conservant la même demande de vitesse.\par
+\epage\clearpage
+\head{II   /   MODÉLISATION DE LA MACHINE}\pdfbookmark[1]{II.1 Le circuit par phase}{sec126}\opage\titlepg{II.1}{Le circuit par phase}
+\shead{Choix du schéma en gamma}
+À fréquence constante et en régime sinusoïdal équilibré, une phase suffit. Le rotor ramené au stator voit une résistance apparente $R'_2/g$. Sur la figure 2, la disposition TP3 place la dérivation magnétisante après $R_1$. Le courant à vide y crée donc une chute ohmique [2].\par
+\par\vspace{3pt}\centerline{\includegraphics[width=\linewidth,height=100mm,keepaspectratio]{figures/schema.pdf}}\par{\sm\textcolor{bleu}{Figure 2}\enspace Circuit TP3. La réactance de fuite totale est regroupée dans la branche rotorique.\par}\vspace{3pt}
+On note $j^2=-1$, $f_n$ la fréquence de référence, $p$ le nombre de paires de pôles et $g$ le glissement. Les réactances de plaque sont corrigées par $h=f/f_n$.\par
+\begin{equation} \Omega_s=\frac{2\pi f}{p},\qquad g=1-\frac{\Omega}{\Omega_s},\qquad Y_m=\frac{1}{R_f}+\frac{1}{jhX_m}.\end{equation}
+\begin{equation} Y_2=\frac{g}{R'_2+jghX},\qquad E=\frac{V}{1+R_1(Y_m+Y_2)},\qquad I'_2=E Y_2.\end{equation}
+La forme en admittance donne directement $I'_2=0$ au synchronisme. Le courant de ligne reste $I_1=E(Y_m+Y_2)$. Dans la variante aux bornes, la branche magnétisante reçoit directement $V$ et le courant rotorique devient $I'_2=VY_2/(1+R_1Y_2)$. Cette différence importe lors de la séparation des pertes.\par
+Le calcul de puissance utilise les complexes efficaces et le conjugué, $P_1=3\,\mathrm{Re}(V I_1^*)$. La puissance réactive conserve donc l’information de déphasage que la norme du courant seule ferait perdre.\par
+\epage\clearpage
+\head{II   /   MODÉLISATION DE LA MACHINE}\pdfbookmark[1]{II.2 Du glissement au couple}{sec136}\opage\titlepg{II.2}{Du glissement au couple}
+La puissance transmise au rotor se partage entre effet Joule et conversion mécanique. En divisant la puissance d’entrefer par la vitesse du champ, on obtient le couple, y compris au démarrage où la puissance mécanique est nulle.\par
+\begin{equation} P_\delta=\frac{3R'_2|I'_2|^2}{g},\quad P_{J2}=gP_\delta,\quad C_e=\frac{P_\delta}{\Omega_s},\quad P_m=(1-g)P_\delta.\end{equation}
+La limite de $P_\delta$ est nulle à $g=0$. En génératrice, $P_\delta$ et $g$ changent de signe ensemble. Leur produit reste positif. La figure 3 vérifie cette inversion et la persistance du courant magnétisant.\par
+\par\vspace{3pt}\centerline{\includegraphics[width=\linewidth,height=100mm,keepaspectratio]{figures/gamma.pdf}}\par{\sm\textcolor{bleu}{Figure 3}\enspace TD5 à 50 Hz et 230 V simples. Le trait vertical marque 1~500 tr/min.\par}\vspace{3pt}
+\shead{Vérification fermée}
+Avec $R_1=0$, on peut éliminer directement le courant de la branche.\par
+\begin{equation} C_e(g)=\frac{3V^2R'_2g}{\Omega_s[(R'_2)^2+(gX)^2]},\qquad g_c=\frac{R'_2}{X}.\end{equation}
+Pour $R'_2=2$ Ω et $X=4$ Ω, le maximum se situe à 0,5. Le couple de départ vaut 101,03 N·m et le maximum 126,29 N·m. Au synchronisme, les composantes active et réactive du courant valent 1 et 5 A, soit 5,10 A efficaces. La puissance de fer à vide vaut 690 W. Cette perte explique pourquoi le courant absorbé ne mesure pas directement le couple.\par
+\epage\clearpage
+\head{III   /   CARACTÉRISTIQUES ET DÉMARRAGE}\pdfbookmark[1]{III.1 Le lieu du courant}{sec146}\opage\titlepg{III.1}{Le lieu du courant}
+\shead{Construire le cercle du TD5}
+Dans Identification, ouvrir l’étude ME3 et retenir l’exercice 1 [10]. Le vecteur de courant a pour coordonnées $x=-\mathrm{Im}(I_1)$ et $y=\mathrm{Re}(I_1)$. Un ampère vertical vaut $3V=690$ W. Avec $I_0=1-j5$ A, le courant aux bornes vaut\par
+\begin{equation} I_1=I_0+\frac{230g}{2+j4g},\qquad (x-33{,}75)^2+(y-1)^2=28{,}75^2 .\end{equation}
+Le second résultat s’obtient en éliminant $g$ entre les deux composantes. La figure 4 montre le rayon de lecture pour le régime nominal. Le cercle reste ouvert près de la limite infinie car les courbes synchronisées couvrent $-4\leq g\leq4$.\par
+\par\vspace{3pt}\centerline{\includegraphics[width=\linewidth,height=100mm,keepaspectratio]{figures/cercle.png}}\par{\sm\textcolor{bleu}{Figure 4}\enspace Lieu analytique du courant. Le point sélectionné fixe aussi les lectures de couple et de courant.\par}\vspace{3pt}
+\vspace{3pt}{\sm\textcolor{bleu}{Tableau 1} \enspace Contrôle numérique de quatre points du TD5 à 50 Hz, par phase en étoile\par}\nopagebreak
+{\sm\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.34}\begin{tabular}{>{\raggedright\arraybackslash}p{\dimexpr 0.223\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.1345\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.1345\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.1345\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.223\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.1505\linewidth-8pt\relax}}\toprule
+\textcolor{bleu}{\bfseries Régime} & \textcolor{bleu}{\bfseries g} & \textcolor{bleu}{\bfseries I (A)} & \textcolor{bleu}{\bfseries cos φ} & \textcolor{bleu}{\bfseries Couple (N·m)} & \textcolor{bleu}{\bfseries Pu (W)}\\\midrule
+À vide idéal & 0 & 5,099 & 0,1961 & 0 & 0\\
+Nominal & 0,10 & 14,050 & 0,8582 & 48,57 & 6~866,8\\
+Critique & 0,50 & 44,990 & 0,6613 & 126,29 & 9~918,8\\
+Bloqué & 1 & 56,365 & 0,4258 & 101,03 & 0\\
+\bottomrule\end{tabular}\par}
+\epage\clearpage
+\head{III   /   CARACTÉRISTIQUES ET DÉMARRAGE}\pdfbookmark[1]{III.2 Graduer le glissement}{sec155}\opage\titlepg{III.2}{Graduer le glissement}
+\shead{Ce que conserve la construction}
+La résistance statorique du TD5 est nulle. Une machine identifiée peut présenter une chute de tension sensible. Pour traiter les deux cas, on remplace la partie amont par sa tension de Thévenin $V_t$ à vide et son impédance $Z_t$. Soient $D=Z_t+jXf/f_n$, $K=V_t^2/V$ et $R$ la résistance totale ramenée. Dans le schéma TP3, le rapport $V_t/V$ intervient à la fois dans la tension à vide et dans la division du courant. Le carré complexe conserve cette rotation.\par
+\begin{equation} I_1-I_0=\frac{K g}{R+Dg},\qquad I_\infty=I_0+\frac K D,\qquad I_C=I_0+\frac K{2j\,\mathrm{Im}(D)}.\end{equation}
+La transformation d’une variable réelle par ce quotient donne un cercle de centre $C$ et de rayon $|I_C-I_0|$. Pour le TD5, les points extrêmes de la corde de couple sont $(5,1)$ et $(62{,}5,1)$ A. Le blocage donne $(51,24)$ A. La branche magnétisante reste alimentée au synchronisme.\par
+\shead{Retrouver la règle linéaire [9]}
+Dans le plan des courants, on désigne par $d=C-M_0$ le rayon et par $t=(-d_y,d_x)$ sa rotation d’un quart de tour. La tangente fixe l’origine $M_0+t$. Une parallèle à la droite de couple de direction $u=M_\infty-M_0$ coupe le rayon de blocage $a=M_1-M_0$ à la graduation unité. Le déterminant plan fixe le facteur de graduation.\par
+\begin{equation} k=\frac{\det(a,t)}{\det(u,a)},\quad r=t+gku,\qquad M=M_0+2r\,\frac{r\cdot d}{r\cdot r}.\end{equation}
+La dernière relation résulte de l’intersection de la droite $M_0+\lambda r$ avec le cercle. Sur le TD5, la règle à $y=29{,}75$ A porte $x=5+57{,}5g$. Pour $g=0{,}10$, le rayon passe par $(10{,}75,29{,}75)$ puis coupe le cercle au point $(7{,}212,12{,}058)$ A. Sa norme restitue 14,05 A.\par
+Le glissement se règle aussi par saisie. Le glisser sur la courbe recherche le point échantillonné le plus proche à l’écran. Les puissances du tableau analytique sont recalculées avec le circuit, ce qui évite d’interpréter les traits auxiliaires comme une séparation exacte des pertes sur tous les schémas.\par
+\epage\clearpage
+\head{III   /   CARACTÉRISTIQUES ET DÉMARRAGE}\pdfbookmark[1]{III.3 Construire le diagramme UTE}{sec166}\opage\titlepg{III.3}{Construire le diagramme UTE}
+\shead{Deux essais en étoile, TD5 exercice 2}
+À vide, $U=380$ V entre phases, $I_0=3{,}7$ A et $P_0=350$ W. Au blocage, $U_{cc}=87{,}4$ V, $I_{cc}=6{,}9$ A et $P_{cc}=370$ W. Posons $V=U/\sqrt3$, $b=U/U_{cc}$. Sous hypothèse linéaire, $I_d=bI_{cc}=30$ A et $P_d=b^2P_{cc}$. On place $y=P/(3V)$ et $x=\sqrt{I^2-y^2}$ avec les valeurs ramenées à pleine tension.\par
+La médiatrice de $M_0M_1$ rencontre la droite issue de $M_0$ de pente $2R_1x_0/V$ au centre $(17{,}752,1{,}002)$ A. Pour $R_1=1$ Ω à chaud, le point $L_1$ est à $R_1I_d^2/V=4{,}102$ A au-dessus de l’horizontale de $M_0$, à l’abscisse de $M_1$. On prolonge $M_0L_1$ jusqu’à $M_\infty$. La figure 5 utilise la règle précédente.\par
+\par\vspace{3pt}\centerline{\includegraphics[width=\linewidth,height=100mm,keepaspectratio]{figures/ute.png}}\par{\sm\textcolor{bleu}{Figure 5}\enspace Construction UTE. La verticale coupe les droites du couple et de la puissance utile.\par}\vspace{3pt}
+Les hauteurs $ML$ et $MN$ donnent respectivement $P_\delta/(3V)$ et $P_u/(3V)$. Une recherche bornée du maximum de $P_u$, puis la méthode de Brent [15] sur la branche montante donnent, pour 3~500 W, $g=0{,}05242$, 7,819 A, $\cos\varphi=0{,}802$ et $\eta=84{,}83$ \%. Le couple utile vaut 23,51 N·m. L’écart $P_u-(1-g)P_\delta=+28{,}3$ W quantifie la limite de la construction approchée. Il ne représente aucune source d’énergie.\par
+\epage\clearpage
+\head{III   /   CARACTÉRISTIQUES ET DÉMARRAGE}\pdfbookmark[1]{III.4 Agir sur la résistance rotorique}{sec173}\opage\titlepg{III.4}{Agir sur la résistance rotorique}
+\shead{Déplacer le maximum du couple}
+Le rhéostat ne se raccorde qu’aux bagues d’un rotor bobiné. Si $m$ est le rapport rotor sur stator des tensions simples à vide et à l’arrêt, l’invariance des pertes impose $R=R'_2+R_h/m^2$. Avec $z=R/g$, la loi de couple et sa dérivée pour $g>0$ donnent\par
+\begin{equation} C_e=\frac{3|V_t|^2}{\Omega_s}\frac{z}{z^2+2z\,\mathrm{Re}(D)+|D|^2},\qquad \frac{\partial C_e}{\partial z}\propto |D|^2-z^2 .\end{equation}
+\begin{equation} g_c=\frac R{|D|},\quad C_{\max}=\frac{3|V_t|^2}{2\Omega_s(|D|+\mathrm{Re}(D))},\quad R_h^*=m^2\max(0,|D|-R'_2).\end{equation}
+Une résistance supplémentaire déplace donc le point de blocage sur le cercle. À alimentation et inductances fixées, elle laisse le sommet inchangé. Si $R'_2>|D|$, une résistance passive ne peut plus ramener le sommet à $g=1$. La meilleure valeur accessible est alors zéro.\par
+\vspace{3pt}{\sm\textcolor{bleu}{Tableau 2} \enspace Comparaison à 50 Hz, rapport de phase unité pour le dimensionnement\par}\nopagebreak
+{\sm\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.34}\begin{tabular}{>{\raggedright\arraybackslash}p{\dimexpr 0.0871\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.1445\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.0975\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.1943\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.1617\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.1617\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.1532\linewidth-8pt\relax}}\toprule
+\textcolor{bleu}{\bfseries Cas} & \textcolor{bleu}{\bfseries V simple (V)} & \textcolor{bleu}{\bfseries R′₂ (Ω)} & \textcolor{bleu}{\bfseries g critique initial} & \textcolor{bleu}{\bfseries Rh optimal (Ω)} & \textcolor{bleu}{\bfseries C départ (N·m)} & \textcolor{bleu}{\bfseries Maximum (N·m)}\\\midrule
+TD5, 1 & 230,00 & 2,000 & 0,5000 & 2,000 & 101,03 & 126,29\\
+TD5, 5 & 220,00 & 0,230 & 0,2300 & 0,770 & 201,92 & 462,19\\
+TD5, 6 & 219,39 & 0,253 & 0,2294 & 0,850 & 363,25 & 833,46\\
+\bottomrule\end{tabular}\par}
+\shead{Vérification de l’exercice 6}
+Les huit pôles imposent 750 tr/min. En négligeant la chute statorique et les pertes fer dans le modèle simplifié de l’essai bloqué, $R'_2=7590/(3\times100^2)$ Ω et $X=\sqrt{[196/(100\sqrt3)]^2-(R'_2)^2}=1{,}103$ Ω. Les tensions de 380 V en étoile de part et d’autre donnent $m=1$. Les 20 A à vide sont affectés à la magnétisation.\par
+Dans l’atelier, choisir « Influences » puis calculer l’optimum. Une autre valeur de $m$ change le rhéostat physique comme $m^2$. Les pertes se répartissent en $3R'_2|I'_2|^2$ dans le rotor et $3R_h|I'_2|^2/m^2$ à l’extérieur. La première ligne suppose ici des bagues accessibles pour l’expérience.\par
+\epage\clearpage
+\head{III   /   CARACTÉRISTIQUES ET DÉMARRAGE}\pdfbookmark[1]{III.5 Alimenter à fréquence variable}{sec185}\opage\titlepg{III.5}{Alimenter à fréquence variable}
+\shead{Comparer à glissement imposé}
+Dans le modèle linéaire, diviser toutes les tensions par un même facteur divise les courants par ce facteur. La puissance d’entrefer et le couple varient donc comme $V^2$ à fréquence et glissement fixés. Pour le nominal du TD5, une alimentation à 80~\% ramène 48,57 à 31,09 N·m. Une charge constante modifierait simultanément la vitesse d’équilibre.\par
+Figer le point de départ avec « Figer A », puis régler B à 25 Hz. La loi plafonnée applique $V=V_n\min(f/f_n,1)$ pour un multiplicateur de tension égal à un. Les réactances de fuite et de magnétisation varient avec la fréquence. La figure 6 isole cet effet.\par
+\par\vspace{3pt}\centerline{\includegraphics[width=\linewidth,height=100mm,keepaspectratio]{figures/famille.pdf}}\par{\sm\textcolor{bleu}{Figure 6}\enspace Tension proportionnelle puis plafonnée. Les points repèrent les maxima en régime moteur.\par}\vspace{3pt}
+\vspace{3pt}{\sm\textcolor{bleu}{Tableau 3} \enspace Influence de la fréquence à résistances constantes, TD5 exercice 1\par}\nopagebreak
+{\sm\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.34}\begin{tabular}{>{\raggedright\arraybackslash}p{\dimexpr 0.2168\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.1168\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.2915\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.1696\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.2054\linewidth-8pt\relax}}\toprule
+\textcolor{bleu}{\bfseries Fréquence (Hz)} & \textcolor{bleu}{\bfseries V (V)} & \textcolor{bleu}{\bfseries Synchronisme (tr/min)} & \textcolor{bleu}{\bfseries g critique} & \textcolor{bleu}{\bfseries Maximum (N·m)}\\\midrule
+25 & 115 & 750 & 1,000 & 126,29\\
+50 & 230 & 1~500 & 0,500 & 126,29\\
+75 & 230 & 2~250 & 0,333 & 56,13\\
+\bottomrule\end{tabular}\par}
+Au-delà de 50 Hz, le flux estimé par $E/f$ décroît et le maximum varie ici en $1/f^2$. En dessous, la conservation exacte du sommet tient à $R_1=0$. L’atelier signale un rapport $E/f$ excessif sans extrapoler une loi de saturation. Une fuite plus élevée réduit le maximum. Une inductance magnétisante moindre augmente le courant à vide.\par
+La température modifie $R'_2$ suivant $(k+\theta)/(k+20)$ avec la constante de matériau du modèle, cuivre sur bagues ou aluminium en cage. La température est imposée pour cette comparaison, contrairement aux états intégrés de la partie IX.\par
+\epage\clearpage
+\head{III   /   CARACTÉRISTIQUES ET DÉMARRAGE}\pdfbookmark[1]{III.6 Dimensionner les paliers}{sec195}\opage\titlepg{III.6}{Dimensionner les paliers}
+\shead{Départ entre deux seuils de couple}
+On impose ici au circuit TD5 de l’exercice 1 un rotor accessible, de rapport unité. L’objectif consiste à réduire les pointes de courant tout en conservant un couple de 90 à 110 N·m jusqu’à l’élimination de la résistance additionnelle. Pour chaque seuil $T$, la racine de grand $R/g$ correspond à la branche de faible glissement.\par
+\begin{equation} b_T=\frac{3|V_t|^2}{2\Omega_s T}-\mathrm{Re}(D),\qquad z_T=b_T+\sqrt{b_T^2-|D|^2}.\end{equation}
+Le départ impose $R^{(1)}=z_{110}$. Au seuil bas, $g_i=R^{(i)}/z_{90}$. Comme la vitesse est continue à la commutation, $R^{(i+1)}=g_i z_{110}$. On arrête la décroissance à la résistance interne. Les résistances externes successives valent 4,848, 2,911, 1,521 et 0,525 Ω par phase puis zéro. Les coupures ont lieu à $g=0{,}717$, 0,514, 0,369 et 0,264.\par
+\par\vspace{3pt}\centerline{\includegraphics[width=\linewidth,height=100mm,keepaspectratio]{figures/paliers.pdf}}\par{\sm\textcolor{bleu}{Figure 7}\enspace Élimination progressive ou maintien de 2 Ω. Les traits verticaux repèrent les quatre coupures.\par}\vspace{3pt}
+La figure 7 montre pourquoi maximiser le couple à l’arrêt ne minimise pas le temps de départ. Avec 2 Ω maintenus, le couple tombe trop tôt. Les quatre paliers réduisent la durée de 182 à 139 ms au prix de 632 J dissipés à l’extérieur. Il faudrait connaître la répétition des départs et le refroidissement pour choisir le rhéostat réel.\par
+\epage\clearpage
+\head{III   /   CARACTÉRISTIQUES ET DÉMARRAGE}\pdfbookmark[1]{III.7 Comparer les démarrages}{sec203}\opage\titlepg{III.7}{Comparer les démarrages}
+\shead{Étoile et triangle à tension composée identique}
+La comparaison de la figure 8 suppose cette fois une plaque autorisant le triangle à 230 V entre phases. Au départ en étoile, chaque bobine reçoit $230/\sqrt3$ V. À rotor bloqué, son courant est divisé par $\sqrt3$. En triangle, le courant de ligne est $\sqrt3$ fois le courant de bobine. Le rapport des courants de ligne et celui des couples valent donc tous deux un tiers. Une plaque 220/380 V sur un réseau 380 V, comme à l’exercice 5, interdit le passage en triangle.\par
+\par\vspace{3pt}\centerline{\includegraphics[width=\linewidth,height=100mm,keepaspectratio]{figures/depart.png}}\par{\sm\textcolor{bleu}{Figure 8}\enspace Cinq départs sur le même circuit. La transition en triangle intervient à 70~\% du synchronisme.\par}\vspace{3pt}
+Avec $J=0{,}08$ kg·m², $B=0{,}012$ N·m·s/rad et $C_r=12$ N·m, chaque tronçon est intégré par trapèzes en vitesse, jusqu’à $0{,}9\Omega_s$. Deux valeurs au même instant encadrent chaque coupure. Un dénominateur nul ou négatif rend la cible inaccessible dans cette approche.\par
+\begin{equation} t=\int_0^{\Omega_f}\frac{J\,d\Omega}{C_e-C_r-B\Omega},\qquad W_h=\int_0^t 3(R_h/m^2)|I'_2|^2\,dt .\end{equation}
+Le direct atteint la cible en 123 ms avec 97,63 A au départ. Le départ en étoile demande 32,54 A, mais la commutation porte le maximum quasi stationnaire à 57,55 A. Le temps total atteint 373 ms. À tension réduite maintenue à 70~\%, il vaut 301 ms. Ces calculs ignorent les transitoires de flux et de contacteur.\par
+\epage\clearpage
+\head{III   /   CARACTÉRISTIQUES ET DÉMARRAGE}\pdfbookmark[1]{III.8 Générer ou freiner}{sec211}\opage\titlepg{III.8}{Générer ou freiner}
+\shead{Livrer 6,9 kW au réseau}
+La puissance aux bornes du TD5 est comptée positive vers la machine. À 230 V, les pertes fer valent 690 W. Pour livrer 6~900 W, il faut donc $P_\delta=-7590$ W. En posant $A=7590$ W, le courant rotorique conduit à\par
+\begin{equation} A X^2 g^2+3V^2R'_2 g + A(R'_2)^2=0,\qquad n=(1-g)n_s .\end{equation}
+Les deux solutions sont $g=-0{,}099435$ et $-2{,}51420$, soit 1~649,15 et 5~271,30 tr/min. La première est voisine du synchronisme et sur la branche où le couple résistant augmente avec la vitesse. La seconde se situe au-delà du couple critique sur la branche génératrice. Sa vitesse mécanique admissible reste inconnue.\par
+\par\vspace{3pt}\centerline{\includegraphics[width=\linewidth,height=100mm,keepaspectratio]{figures/quadrants.png}}\par{\sm\textcolor{bleu}{Figure 9}\enspace Les deux sens du champ. La commande de sélection du TD5 retient le premier point de génération.\par}\vspace{3pt}
+Sur la figure 9, la machine reçoit 8~344,71 W à l’arbre. Le cuivre rotorique dissipe 754,71 W et le fer 690 W. Il reste bien 6~900 W au réseau. La récupération dans une batterie dépendrait encore des contraintes de l’onduleur et du pack.\par
+Permuter deux phases à vitesse conservée donne $g'=1-\Omega/(-\Omega_s)=2-g$. À 1~350 tr/min, $g'=1{,}9$. Dans le repère initial le couple devient $-62{,}16$ N·m. Le rotor dissipe 18,55 kW provenant à la fois du réseau et de l’arbre. Il faut déconnecter à l’arrêt si l’on veut éviter de repartir en sens inverse.\par
+\epage\clearpage
+\head{IV   /   IDENTIFICATION ET PERFORMANCES}\pdfbookmark[1]{IV.1 Identifier sur essais}{sec220}\opage\titlepg{IV.1}{Identifier sur essais}
+\shead{Du fichier brut au calcul}
+Les fichiers de la figure 10 reproduisent des essais de synthèse, bruit relatif gaussien de 2,5~\%, graine 2026. L’aperçu permet de contrôler les unités et le type de chaque ligne avant d’engager le calcul. Les métadonnées de référence servent ensuite à mesurer l’erreur.\par
+\par\vspace{3pt}\centerline{\includegraphics[width=\linewidth,height=100mm,keepaspectratio]{figures/01_identification.png}}\par{\sm\textcolor{bleu}{Figure 10}\enspace Comparaison des méthodes sur les données du banc de démonstration.\par}\vspace{3pt}
+\shead{Résistance continue}
+Deux enroulements en série se trouvent entre les bornes de mesure. Une lecture de 4,02995 V sous 5,03007 A donne 0,40059 Ω par phase à 20~°C. La température des essais alternatifs est de 75~°C.\par
+\begin{equation} R_1(\theta)=\frac{U_{cc}}{2I_{cc}}\frac{234{,}5+\theta}{234{,}5+\theta_{cc}}=0{,}48716\ \Omega.\end{equation}
+Cette résistance est conservée avec sa température de référence pour les calculs de pertes. En l’absence d’essai continu, le cas simplifié suppose $R_1=0$. Cette option rend le calcul de la chaleur statorique incomplet. Le choix de la plaque impose par ailleurs $p$, $f_n$ et la tension simple. Les importer avec un mauvais couplage biaise tous les points suivants.\par
+\epage\clearpage
+\head{IV   /   IDENTIFICATION ET PERFORMANCES}\pdfbookmark[1]{IV.2 Séparer les pertes et la fuite}{sec229}\opage\titlepg{IV.2}{Séparer les pertes et la fuite}
+Huit essais à vide balayent les tensions composées de 151,794 à 436,579 V. Pour chaque point, on retranche les pertes cuivre et l’on ajuste la puissance restante en fonction du carré de la tension. L’ordonnée à l’origine de la figure 11 vaut 54,41 W. L’extrapolation suppose une vitesse voisine du synchronisme sur tout le balayage.\par
+\par\vspace{3pt}\centerline{\includegraphics[width=\linewidth,height=100mm,keepaspectratio]{figures/banc.pdf}}\par{\sm\textcolor{bleu}{Figure 11}\enspace Séparation des pertes à vide et effet de l’identification sur le couple à 50 Hz.\par}\vspace{3pt}
+\shead{Branche magnétisante}
+Pour le point proche de la tension nominale, $Q_0=\sqrt{(3V_0I_0)^2-P_0^2}$. Le calcul classique pose $E_0=V_0$. La correction TP3 utilise la chute de tension complexe dans $R_1$. Le noyau propose les deux formulations.\par
+\begin{equation} R_f=\frac{3|E_0|^2}{P_0-3R_1I_0^2-P_{m0}},\qquad X_m=\frac{3|E_0|^2}{Q_0}.\end{equation}
+\shead{Rotor bloqué}
+À 50 Hz, les données de ligne sont 97,8172 V, 13,7677 A et 1~154,1 W pour les trois phases. On calcule $|Z_b|=U_b/(\sqrt{3} I_b)$, $\mathrm{Re}(Z_b)=P_b/(3I_b^2)$ et la partie inductive par Pythagore. Le calcul classique retranche seulement $R_1$. Le désencastrement TP3 est\par
+\begin{equation} Z'_2=\left[(Z_b-R_1)^{-1}-Y_m\right]^{-1}.\end{equation}
+Il donne 1,768 Ω pour la résistance et 3,867 Ω pour la fuite. Même une inversion exacte du schéma conserve le bruit des mesures. Cette option du noyau est distincte de l’ajustement sur points en charge proposé dans l’écran.\par
+\epage\clearpage
+\head{IV   /   IDENTIFICATION ET PERFORMANCES}\pdfbookmark[1]{IV.3 Ajuster la réponse en charge}{sec240}\opage\titlepg{IV.3}{Ajuster la réponse en charge}
+\shead{Résidus observables}
+Les douze points en charge apportent chacun un courant, un facteur de puissance et un couple utile. Pour la comparaison, le modèle retire $P_{m0}/\Omega$ au couple électromagnétique. Les trois familles de résidus sont normalisées, puis concaténées. La correction porte sur $X_m$, $X$ et $R'_2$. La valeur de $R_f$ reste celle du calcul classique.\par
+\begin{equation} \min_{\boldsymbol{x}>0}\sum_k 2s^2\left(\sqrt{1+(r_k/s)^2}-1\right),\qquad s=0{,}05.\end{equation}
+La fonction soft-L1 réduit l’influence des grands écarts. SciPy [7] utilise la première estimation, puis neuf départs multipliés par des facteurs compris entre 1/4 et 4, de graine 0. La solution de moindre coût est publiée dans la session lorsque la comparaison des deux méthodes est choisie.\par
+\vspace{3pt}{\sm\textcolor{bleu}{Tableau 4} \enspace Paramètres ramenés au stator, en ohms à 50 Hz\par}\nopagebreak
+{\sm\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.34}\begin{tabular}{>{\raggedright\arraybackslash}p{\dimexpr 0.2108\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.1741\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.1612\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.1342\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.3197\linewidth-8pt\relax}}\toprule
+\textcolor{bleu}{\bfseries Paramètre} & \textcolor{bleu}{\bfseries Générateur} & \textcolor{bleu}{\bfseries Classique} & \textcolor{bleu}{\bfseries Ajusté} & \textcolor{bleu}{\bfseries Intervalle local à 95~\%}\\\midrule
+Magnétisation & 46,000 & 44,909 & 46,514 & 44,071 à 48,957\\
+Fuite totale & 4,000 & 3,565 & 4,077 & 3,925 à 4,229\\
+Rotor & 2,000 & 1,542 & 1,988 & 1,950 à 2,025\\
+Fer & 230,000 & 225,366 & 225,366 & Fixé pendant le calcul\\
+\bottomrule\end{tabular}\par}
+\shead{Que vaut la précision annoncée ?}
+La résistance rotorique passe de \ensuremath{-}22,88~\% à \ensuremath{-}0,61~\% d’erreur. La dispersion quadratique normalisée finale vaut 0,02736. Le programme recalcule une jacobienne centrée $J_r$ sur les résidus ordinaires, puis estime\par
+\begin{equation} \Sigma\simeq\frac{r^\mathsf{T}r}{36-3}(J_r^\mathsf{T}J_r)^{-1}.\end{equation}
+Les bornes utilisent la loi de Student à 33 degrés de liberté. La plus forte corrélation en valeur absolue atteint 0,355, sous le seuil d’alerte 0,95. Ces intervalles conditionnels ignorent l’incertitude sur la séparation mécanique et sur les constantes maintenues fixes.\par
+\epage\clearpage
+\head{IV   /   IDENTIFICATION ET PERFORMANCES}\pdfbookmark[1]{IV.4 Du wattmètre à la courbe}{sec252}\opage\titlepg{IV.4}{Du wattmètre à la courbe}
+\shead{Organiser le TP3 sur rotor bobiné}
+Dans le volet TP3, la première table rassemble l’essai continu, les points à vide et l’essai à rotor bloqué. La seconde porte les points en charge. Pour conserver les conventions, exporter d’abord la démonstration et son en-tête, puis préparer deux fichiers distincts avec les relevés du banc. Toute modification invalide le tracé précédent. Le calcul comparatif reste local à cette fenêtre.\par
+En triphasé équilibré sinusoïdal, les deux wattmètres lisent $UI\cos(30^\circ\mp\varphi)$ avec le branchement choisi. L’identité trigonométrique donne les puissances totales\par
+\begin{equation} P=W_1+W_2,\quad Q=\sqrt3(W_1-W_2),\quad \cos\varphi=\frac{P}{\sqrt{P^2+Q^2}} .\end{equation}
+Exemple de lecture, TD5 exercice 3 [10]. Avec 1~100 W et $-167$ W, on obtient 933 W et 2~194,5 var. Oublier le signe de la seconde déviation donnerait 1~267 W. L’assistant de lecture permet aussi de sommer trois puissances. Le TP3 [11] privilégie trois wattmètres à vide. La faible puissance active rend une soustraction de grandes lectures particulièrement sensible à leurs erreurs.\par
+\par\vspace{3pt}\centerline{\includegraphics[width=\linewidth,height=100mm,keepaspectratio]{figures/tp3.png}}\par{\sm\textcolor{bleu}{Figure 12}\enspace TP3 virtuel. Comparaison du calcul classique et de l’ajustement sur douze points synthétiques.\par}\vspace{3pt}
+La figure 12 utilise les mêmes paramètres que l’étude précédente. Le calcul traite les puissances totales saisies. La boîte des wattmètres est une aide au dépouillement, sans acquisition instrumentale.\par
+\epage\clearpage
+\head{IV   /   IDENTIFICATION ET PERFORMANCES}\pdfbookmark[1]{IV.5 Construire l’enveloppe}{sec261}\opage\titlepg{IV.5}{Construire l’enveloppe}
+Le réglage de la figure 13 définit une limite efficace de courant, une tension de départ, une marge de décrochage et une fréquence plafond. La courbe recherchée est le meilleur couple admissible à chaque vitesse. On ne peut donc pas l’obtenir en étirant une seule courbe à 50 Hz.\par
+\par\vspace{3pt}\centerline{\includegraphics[width=\linewidth,height=100mm,keepaspectratio]{figures/02_enveloppe.png}}\par{\sm\textcolor{bleu}{Figure 13}\enspace Espace Enveloppe après identification. Les limites dépendent du moteur publié.\par}\vspace{3pt}
+\shead{Recherche en fréquence rotorique}
+À vitesse imposée, on introduit $f_r=gf$ et $f=p\Omega/(2\pi)+f_r$. La commande scalaire impose la tension simple suivante pour une compensation basse fréquence $V_0$.\par
+\begin{equation} V(f)=\min\{V_n,\ V_0+(V_n-V_0)f/f_n\}.\end{equation}
+Pour chaque vitesse, le programme borne la recherche à partir d’un balayage des fréquences critiques. Une recherche par section dorée localise le sommet du couple. Deux dichotomies imposent ensuite $I_1\leq I_{\max}$ et $C_e\leq m_c C_{\mathrm{déc}}(f)$. La première limite rencontrée fixe le point de fonctionnement. La dernière abscisse retenue correspond à l’entrée en butée de fréquence.\par
+\epage\clearpage
+\head{IV   /   IDENTIFICATION ET PERFORMANCES}\pdfbookmark[1]{IV.6 Du couple au rendement}{sec269}\opage\titlepg{IV.6}{Du couple au rendement}
+Le calcul de la carte de la figure 14 inverse le problème de l’enveloppe. Pour chaque couple d’arbre et chaque vitesse, il cherche sur la branche stable la fréquence de glissement qui produit le couple interne nécessaire. Il ajoute la traînée mécanique avant l’inversion. Une dichotomie affine la racine après localisation du maximum.\par
+\par\vspace{3pt}\centerline{\includegraphics[width=\linewidth,height=100mm,keepaspectratio]{figures/03_rendement.png}}\par{\sm\textcolor{bleu}{Figure 14}\enspace Carte obtenue après identification. Le choix d’un point donne accès à la décomposition des pertes.\par}\vspace{3pt}
+\shead{Modèles de pertes}
+Les courants efficaces donnent $P_{J1}=3R_1 I_1^2$ et $P_{J2}=3R'_2|I'_2|^2$. La température de bobinage facultative corrige le cuivre. La résistance de fer varie selon l’exposant empirique $\beta$ afin qu’à flux constant la puissance fer varie comme $f^\beta$.\par
+\begin{equation} R_f(f)=R_{fn}(f/f_n)^{2-\beta},\qquad P_f=3|E|^2/R_f(f).\end{equation}
+\begin{equation} P_m^{\mathrm{pertes}}=P_{m0}\,[a\,x+(1-a)x^2],\qquad x=\Omega/\Omega_{sn}.\end{equation}
+La répartition $a=0,5$ entre frottement et ventilation et l’exposant $\beta=1,5$ sont des hypothèses. Le banc ne sépare pas ces mécanismes. Les commandes permettent de désactiver les pertes mécaniques ou celles du convertisseur afin de quantifier leur influence.\par
+\epage\clearpage
+\head{IV   /   IDENTIFICATION ET PERFORMANCES}\pdfbookmark[1]{IV.7 Fermer le bilan de puissance}{sec278}\opage\titlepg{IV.7}{Fermer le bilan de puissance}
+La figure 15 utilise 80 couples et 60 vitesses du TD5. La zone blanche exclut les points irréalisables. Un point sans puissance utile au couple nul a, lui, un rendement nul. Cette distinction évite de transformer une limite physique en mauvaise efficacité.\par
+\par\vspace{3pt}\centerline{\includegraphics[width=\linewidth,height=100mm,keepaspectratio]{figures/eta.pdf}}\par{\sm\textcolor{bleu}{Figure 15}\enspace Carte TD5 à pertes d’onduleur linéaires. Le cercle repère le meilleur point de la grille.\par}\vspace{3pt}
+\shead{Recalcul du point repéré}
+Le maximum échantillonné intervient à 274,889 rad/s et 18,720 N·m. La fréquence vaut 94,697 Hz, la tension 230 V et le courant 10,102 A. On trouve $g=0,0760$ avec $p=2$. Le calcul multiplie le couple utile par la vitesse et rapporte cette puissance à celle demandée au bus.\par
+\begin{equation} \eta=\frac{P_u}{P_u+P_{J1}+P_{J2}+P_f+P_m^{\mathrm{pertes}}+P_{\mathrm{inv}}}.\end{equation}
+\vspace{3pt}{\sm\textcolor{bleu}{Tableau 5} \enspace Fermeture au meilleur point de grille\par}\nopagebreak
+{\sm\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.34}\begin{tabular}{>{\raggedright\arraybackslash}p{\dimexpr 0.2544\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.2544\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.4911\linewidth-8pt\relax}}\toprule
+\textcolor{bleu}{\bfseries Poste} & \textcolor{bleu}{\bfseries Puissance (W)} & \textcolor{bleu}{\bfseries Origine}\\\midrule
+Arbre & 5~145,98 & Produit mécanique\\
+Rotor & 423,28 & Effet Joule\\
+Fer & 501,38 & Dérivation magnétisante\\
+Onduleur & 171,41 & 50 W plus 2~\% de l’entrée moteur\\
+Total continu & 6~242,05 & Rendement de 82,44~\%\\
+\bottomrule\end{tabular}\par}
+La résistance statorique et la perte mécanique sont nulles dans ce cas. Le maximum se trouve au bord du domaine calculé. Il dépend du maillage et du choix des pertes. L’écran permet de superposer les points du cycle et d’exporter la carte en PNG.\par
+\epage\clearpage
+\head{V   /   ÉLECTRONIQUE DE PUISSANCE}\pdfbookmark[1]{V.1 Le pont triphasé}{sec288}\opage\titlepg{V.1}{Le pont triphasé}
+\shead{De six interrupteurs à huit états}
+L’onduleur de tension relie chaque borne à l’un des deux rails d’un bus continu idéal de tension $U$. Dans chaque bras, l’ordre haut $S_k$ vaut 0 ou 1. L’ordre bas est complémentaire. Le modèle omet le temps mort et la chute directe dans la construction de la tension. Les pertes font l’objet d’un calcul distinct [3].\par
+\par\vspace{3pt}\centerline{\includegraphics[width=\linewidth,height=100mm,keepaspectratio]{figures/pont.pdf}}\par{\sm\textcolor{bleu}{Figure 16}\enspace Bras complémentaires et vecteurs actifs dans le plan fixe. En orange, la consigne à 20°.\par}\vspace{3pt}
+Le potentiel du pôle est $u_k=US_k$ par rapport au rail bas. Pour une étoile équilibrée à neutre flottant, il faut retrancher la moyenne. Ainsi, fermer les trois interrupteurs supérieurs crée une tension de mode commun sans tension entre phases.\par
+\begin{equation} v_a=\frac U3(2S_a-S_b-S_c),\qquad u_{ab}=U(S_a-S_b).\end{equation}
+\vspace{3pt}{\sm\textcolor{bleu}{Tableau 6} \enspace États de la figure 16 et tensions normalisées par le bus\par}\nopagebreak
+{\sm\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.34}\begin{tabular}{>{\raggedright\arraybackslash}p{\dimexpr 0.1469\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.1644\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.1644\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.1644\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.2132\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.1469\linewidth-8pt\relax}}\toprule
+\textcolor{bleu}{\bfseries ABC} & \textcolor{bleu}{\bfseries $v_a/U$} & \textcolor{bleu}{\bfseries $v_b/U$} & \textcolor{bleu}{\bfseries $v_c/U$} & \textcolor{bleu}{\bfseries $u_{ab}/U$} & \textcolor{bleu}{\bfseries Angle}\\\midrule
+000 & 0 & 0 & 0 & 0 & Nul\\
+100 & 2/3 & \ensuremath{-}1/3 & \ensuremath{-}1/3 & 1 & 0°\\
+110 & 1/3 & 1/3 & \ensuremath{-}2/3 & 0 & 60°\\
+010 & \ensuremath{-}1/3 & 2/3 & \ensuremath{-}1/3 & \ensuremath{-}1 & 120°\\
+011 & \ensuremath{-}2/3 & 1/3 & 1/3 & \ensuremath{-}1 & 180°\\
+001 & \ensuremath{-}1/3 & \ensuremath{-}1/3 & 2/3 & 0 & 240°\\
+101 & 1/3 & \ensuremath{-}2/3 & 1/3 & 1 & 300°\\
+111 & 0 & 0 & 0 & 0 & Nul\\
+\bottomrule\end{tabular}\par}
+\epage\clearpage
+\head{V   /   ÉLECTRONIQUE DE PUISSANCE}\pdfbookmark[1]{V.2 Reconstruire une période MLI}{sec297}\opage\titlepg{V.2}{Reconstruire une période MLI}
+La modulation de largeur d’impulsion (MLI) synthétise une tension moyenne. Le laboratoire, accessible par Ctrl+Maj+P, fixe une tension simple efficace, un angle électrique, un bus et une fréquence de découpage. Les trois références décalées de 120° valent $r_k=m\cos(\theta-\alpha_k)$ avec $m=2\sqrt{2}V/U$. En modulation sinusoïdale, le rapport cyclique est $(1+r_k)/2$.\par
+Avec la modulation vectorielle symétrique, le programme soustrait $(\max r_k+\min r_k)/2$ à chaque référence. Cette translation commune conserve les tensions composées. Elle centre les impulsions dans le domaine disponible. Pour 600 V, les limites efficaces sont 212,13 V en SPWM et 244,95 V en SVPWM. La plaque 230 V exige donc la seconde ou une hausse du bus.\par
+\par\vspace{3pt}\centerline{\includegraphics[width=\linewidth,height=100mm,keepaspectratio]{figures/pwm.pdf}}\par{\sm\textcolor{bleu}{Figure 17}\enspace SPWM puis SVPWM à 180 V efficaces, 20°, 600 V et 10 kHz. Pistes verticalement décalées.\par}\vspace{3pt}
+\shead{Contrôle par les volt-secondes}
+Les fronts d’une impulsion de rapport $d$ se trouvent à $(1-d)T_s/2$ et $(1+d)T_s/2$. Le programme trie les instants distincts, évalue les états au milieu des intervalles et pondère les tensions par leurs durées. Les deux tracés de la figure 17 donnent la même moyenne sur la période.\par
+\begin{equation} \bar{\boldsymbol v}_{abc}=\frac{1}{T_s}\sum_\ell \boldsymbol v_\ell\,\Delta t_\ell=(239{,}207,\,-44{,}204,\,-195{,}003)\ \mathrm V.\end{equation}
+La somme est nulle à l’arrondi près. La tension de phase instantanée n’a donc pas le même aspect que la référence maintenue, même lorsque sa moyenne est exacte.\par
+\epage\clearpage
+\head{V   /   ÉLECTRONIQUE DE PUISSANCE}\pdfbookmark[1]{V.3 Du secteur aux pertes}{sec306}\opage\titlepg{V.3}{Du secteur aux pertes}
+La figure 18 permet d’examiner un intervalle et son vecteur. Les deux vecteurs adjacents ont pour module $2U/3$. Dans le secteur d’angle local $\varphi$, la décomposition géométrique donne, pour une consigne crête $V_c$,\par
+\begin{equation} T_1=\sqrt3 T_s\frac{V_c}{U}\sin(\pi/3-\varphi),\quad T_2=\sqrt3 T_s\frac{V_c}{U}\sin\varphi.\end{equation}
+\par\vspace{3pt}\centerline{\includegraphics[width=\linewidth,height=78mm,keepaspectratio]{figures/visual_pwm.png}}\par{\sm\textcolor{bleu}{Figure 18}\enspace Inspection d’une période dans l’instrument MLI. La consigne se règle indépendamment du cycle routier.\par}\vspace{3pt}
+À 20°, les états actifs occupent 47,235 et 25,133 µs sur 100 µs. Les états nuls occupent le reste. Cette reconstruction ne suffit pas à déterminer la distorsion du courant. Son signe détermine le composant conducteur.\par
+On pose $I_c=\sqrt{2}I_{\mathrm{eff}}$, $b=m\cos\phi$ et l’on moyenne une chute affine $V_0+r|i|$ sur les demi-alternances. Par transistor et par diode, les pertes de conduction s’écrivent\par
+\begin{equation} P_T=V_{CE0} I_c\left(\frac{1}{2\pi}+\frac b8\right)+r_{CE} I_c^2\left(\frac18+\frac b{3\pi}\right).\end{equation}
+\begin{equation} P_D=V_{F0} I_c\left(\frac{1}{2\pi}-\frac b8\right)+r_F I_c^2\left(\frac18-\frac b{3\pi}\right).\end{equation}
+Le facteur de commutation $s=f_s I_c U/(\pi I_{\mathrm{ref}}U_{\mathrm{ref}})$ a pour dimension une fréquence. La multiplication par les énergies d’amorçage et de blocage cumulées $E_T$, et de recouvrement $E_D$, donne des watts.\par
+\begin{equation} P_{\mathrm{inv}}=6\,[P_T+P_D+s(E_T+E_D)].\end{equation}
+\epage\clearpage
+\head{VI   /   COMMANDE VECTORIELLE}\pdfbookmark[1]{VI.1 La commande orientée rotor}{sec317}\opage\titlepg{VI.1}{La commande orientée rotor}
+La commande vectorielle à flux rotorique orienté (FOC) cherche à régler séparément l’aimantation et le couple. Cette séparation repose sur une estimation mobile de la direction du flux rotorique. La figure 19 retrace la chaîne du calcul à chaque échantillon [4]. La vitesse est celle du codeur simulé. L’angle électrique provient de l’observateur.\par
+\par\vspace{3pt}\centerline{\includegraphics[width=\linewidth,height=100mm,keepaspectratio]{figures/regulation.pdf}}\par{\sm\textcolor{bleu}{Figure 19}\enspace Commande en cascade, pont moyen et retour des états estimés. Les commandes circulent de droite à gauche au second niveau.\par}\vspace{3pt}
+\shead{Reproduire un essai}
+Ctrl+Maj+F ouvre le studio. L’essai de charge impose 12 N·m entre 0,8 et 1,1 s. La consigne finale est 1~000 tr/min. Les essais de vitesse, couple, freinage et inversion utilisent la même machine. Les sélecteurs donnent accès aux gains, à l’inertie, au partage des fuites, aux limites et aux conditions thermiques initiales.\par
+La sélection d’un bloc associe quatre traces à sa fonction. Le menu des événements rejoint le premier échantillon d’une charge, d’une saturation ou d’un retour de puissance. Réduire l’affichage à une seule trace ne change pas la trajectoire. Après une modification, il faut relancer Simuler. Le CSV reste celui du dernier calcul terminé tant qu’un nouvel essai n’a pas abouti.\par
+\epage\clearpage
+\head{VI   /   COMMANDE VECTORIELLE}\pdfbookmark[1]{VI.2 Changer de repère}{sec324}\opage\titlepg{VI.2}{Changer de repère}
+Pour une grandeur triphasée équilibrée $x$, la transformation de Clarke [14] donne un complexe dont le module suit la valeur crête. Dans la notation ci-dessous, $a$ est l’opérateur de rotation de 120° et $\hat\theta$ l’angle estimé du flux rotorique.\par
+\begin{equation} a=e^{j2\pi/3},\quad x_s=\tfrac23(x_a+a x_b+a^2x_c),\qquad x_d+jx_q=x_s e^{-j\hat\theta}.\end{equation}
+L’inverse multiplie par $e^{j\hat\theta}$ puis projette sur les trois axes. On retrouve $x_a=\mathrm{Re}(x_s)$, $x_b=\mathrm{Re}(a^2 x_s)$ et $x_c=\mathrm{Re}(a x_s)$. Ce choix explique le coefficient 3/2 de la puissance instantanée, $P=1,5\,\mathrm{Re}(v_s i_s^*)$.\par
+\par\vspace{3pt}\centerline{\includegraphics[width=\linewidth,height=100mm,keepaspectratio]{figures/reperes.pdf}}\par{\sm\textcolor{bleu}{Figure 20}\enspace Même état à 830 ms dans le plan fixe puis tournant. Une unité graphique représente 10 A ou 1,5 Wb.\par}\vspace{3pt}
+\shead{Lecture physique}
+Dans la figure 20, le courant dépasse angulairement le flux. Dans le repère tournant, le flux est presque horizontal, tandis que la composante en quadrature du courant est positive. Le calcul donne 7,071 A sur d, 5,133 A sur q et 1,0351 Wb au rotor. La petite différence de direction entre flux vrai du modèle et axe commandé est conservée.\par
+La composante homopolaire n’est pas reconstruite. Cette restriction est cohérente avec le neutre flottant adopté au chapitre V.\par
+\epage\clearpage
+\head{VI   /   COMMANDE VECTORIELLE}\pdfbookmark[1]{VI.3 Du circuit aux états dynamiques}{sec333}\opage\titlepg{VI.3}{Du circuit aux états dynamiques}
+\shead{Répartir une fuite mesurée globalement}
+Le circuit permanent livre $L_m=X_m/(2\pi f_n)$ et $L_\ell=X/(2\pi f_n)$. Avec une fraction statorique $\lambda$ réglable, on construit $L_s=L_m+\lambda L_\ell$, $L_r=L_m+(1-\lambda)L_\ell$, $k=L_m/L_r$ et $L_\sigma=L_s-L_m^2/L_r$. Cette répartition ne peut pas être déduite du seul essai bloqué.\par
+\begin{equation} i_s=\frac{\psi_s-k\psi_r}{L_\sigma},\qquad i_r=\frac{\psi_r}{L_r}-ki_s.\end{equation}
+Les flux complexes statorique et rotorique sont exprimés dans le plan fixe. Le rotor étant court-circuité, sa tension externe est nulle. Le terme de rotation résulte du changement de repère.\par
+\begin{equation} \dot\psi_s=v_s-R_1i_s,\qquad \dot\psi_r=-R'_2i_r+jp\Omega\psi_r.\end{equation}
+\begin{equation} C_e=\tfrac32 pk\,\mathrm{Im}(\psi_r^*i_s),\qquad J\dot\Omega=C_e-C_L-B\Omega,\qquad\dot\theta_m=\Omega.\end{equation}
+\vspace{3pt}{\sm\textcolor{bleu}{Tableau 7} \enspace Constantes du modèle dynamique TD5\par}\nopagebreak
+{\sm\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.34}\begin{tabular}{>{\raggedright\arraybackslash}p{\dimexpr 0.2912\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.3685\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.3403\linewidth-8pt\relax}}\toprule
+\textcolor{bleu}{\bfseries Grandeur} & \textcolor{bleu}{\bfseries Valeur} & \textcolor{bleu}{\bfseries Justification}\\\midrule
+Inductance mutuelle & 146,42 mH & Réactance de 46 Ω\\
+Fuite agrégée & 12,73 mH & Réactance de 4 Ω\\
+Fuite transitoire & 11,71 mH & Fraction statorique nulle\\
+Constante rotorique & 79,58 ms & Rapport de 159,15 mH à 2 Ω\\
+Inertie et frottement & 0,08 kg·m² et 0,012 N·m·s/rad & Hypothèses réglables\\
+\bottomrule\end{tabular}\par}
+Le modèle dynamique omet la branche de fer, les effets de peau et la saturation magnétique. Le couple $C_L$ est soustrait algébriquement. Une charge positive freine le sens positif. La puissance mécanique produite peut changer de signe même lorsque le rotor tourne encore en avant.\par
+\epage\clearpage
+\head{VI   /   COMMANDE VECTORIELLE}\pdfbookmark[1]{VI.4 Observer le flux}{sec344}\opage\titlepg{VI.4}{Observer le flux}
+\shead{Estimation sans accès à l’état calculé}
+L’observateur utilise le courant du stator et la vitesse mécanique. Sa constante $\hat T_r$ dépend de la résistance supposée. Le rotor calculé dans la simulation sert ensuite à mesurer l’erreur d’estimation.\par
+\begin{equation} \dot{\hat\psi}_r=(L_m i_s-\hat\psi_r)/\hat T_r+jp\Omega\hat\psi_r.\end{equation}
+Sur la période de commande $T_c$, le code moyenne les mesures de début et de fin. En posant $a_c=T_c(jp\bar\Omega-1/\hat T_r)/2$, le point milieu donne\par
+\begin{equation} \hat\psi_{r,n+1}=\frac{(1+a_c)\hat\psi_{r,n}+T_c L_m\bar i_s/\hat T_r}{1-a_c}.\end{equation}
+L’axe est maintenu sous 3~\% du flux nominal pour éviter d’orienter la commande sur un vecteur presque nul. Le couple reste interdit jusqu’à la fin du préflux et à l’obtention d’une direction valide. Ensuite $\omega_g=L_m i_q/(\hat T_r|\hat\psi_r|)$ et $\omega_e=p\Omega+\omega_g$.\par
+\par\vspace{3pt}\centerline{\includegraphics[width=\linewidth,height=100mm,keepaspectratio]{figures/professional_vectors.png}}\par{\sm\textcolor{bleu}{Figure 21}\enspace Studio à 830 ms. Les vecteurs, la coupe analytique et les valeurs numériques partagent le même curseur.\par}\vspace{3pt}
+Le cercle tireté de la figure 21 représente le plafond de courant. La norme du flux est graduée indépendamment. Lire la longueur des deux flèches sur une échelle commune produirait une comparaison sans dimension physique.\par
+\epage\clearpage
+\head{VI   /   COMMANDE VECTORIELLE}\pdfbookmark[1]{VI.5 Réguler vitesse et courant}{sec354}\opage\titlepg{VI.5}{Réguler vitesse et courant}
+Les deux boucles tournent à 10 kHz. Leurs bandes passantes diffèrent. La figure 22 résume les retours. Le régulateur externe compare la rampe à la vitesse du codeur. Avec $e_\Omega=\Omega^*-\Omega$, son action avant limitation est\par
+\begin{equation} C_0=B\Omega^*+J\frac{\Delta\Omega^*}{T_c}+K_{p\Omega}e_\Omega+z_\Omega.\end{equation}
+L’anticipation inertielle est désactivée pour un échelon sans rampe. L’intégrale s’incrémente de $T_c K_{i\Omega}e_\Omega$ si $(C_0-C_{\mathrm{lim}})e_\Omega\leq0$. Cette condition empêche l’accumulation d’erreur dans le sens de la saturation.\par
+\par\vspace{3pt}\centerline{\includegraphics[width=\linewidth,height=100mm,keepaspectratio]{figures/boucles.pdf}}\par{\sm\textcolor{bleu}{Figure 22}\enspace Deux rétroactions. En haut, l’action est limitée en couple. En bas, le limiteur agit sur la norme de la tension.\par}\vspace{3pt}
+\shead{De la consigne de couple à la tension}
+En mode couple, l’utilisateur impose directement une consigne éventuellement limitée en pente. Elle remplace la sortie du PI de vitesse. Il n’y a pas de capteur de couple dans cette boucle.\par
+\begin{equation} i_q^*=\frac{C_{\mathrm{lim}}}{1{,}5pk|\hat\psi_r|},\qquad e_i=i_d^*+ji_q^*-(i_d+ji_q).\end{equation}
+Les PI de courant ajoutent une anticipation qui compense la résistance, la dynamique du flux et la rotation. Pour $i=i_d+ji_q$,\par
+\begin{equation} v_{\mathrm{ant}}=R_1 i+k\frac{L_m i_d-|\hat\psi_r|}{\hat T_r}+j\omega_e(L_\sigma i+k|\hat\psi_r|).\end{equation}
+Le vecteur brut $v_0$ est réduit radialement à la tension disponible. Chaque intégrale reçoit en plus un quart de l’écart $v_{\mathrm{lim}}-v_0$. L’angle de Park inverse avance de $\omega_e T_c/2$ pour centrer la commande maintenue.\par
+\epage\clearpage
+\head{VI   /   COMMANDE VECTORIELLE}\pdfbookmark[1]{VI.6 Régler et intégrer}{sec366}\opage\titlepg{VI.6}{Régler et intégrer}
+\shead{Gains de départ}
+Les pulsations choisies sont $\omega_i=2\pi\min(250,f_c/40)$ et $\omega_n=2\pi\min(8,\omega_i/(40\pi))$, où $f_c$ est la fréquence de commande en hertz. Le zéro du PI électrique est construit sur la dynamique transitoire. La boucle mécanique vise un amortissement voisin de 0,95.\par
+\vspace{3pt}{\sm\textcolor{bleu}{Tableau 8} \enspace Gains automatiques à 10 kHz, machine TD5\par}\nopagebreak
+{\sm\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.34}\begin{tabular}{>{\raggedright\arraybackslash}p{\dimexpr 0.2802\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.3821\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.1616\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.1761\linewidth-8pt\relax}}\toprule
+\textcolor{bleu}{\bfseries Boucle} & \textcolor{bleu}{\bfseries Expression} & \textcolor{bleu}{\bfseries Valeur} & \textcolor{bleu}{\bfseries Unité}\\\midrule
+Courant d et q & $\omega_i L_\sigma$ & 18,400 & V/A\\
+Intégrale d et q & $\omega_i(R_1+k^2R'_2)$ & 2~659,04 & V/(A·s)\\
+Vitesse & $\max(0,1{,}9J\omega_n-B)$ & 7,628 & N·m·s/rad\\
+Intégrale vitesse & $J\omega_n^2$ & 202,13 & N·m/rad\\
+\bottomrule\end{tabular}\par}
+\shead{Ordre d’exécution}
+Le programme part du repos sans flux. Le flux demandé monte pendant les premiers 40~\% du préflux de 250 ms. À chaque frontière de commande, il met à jour les résistances, mesure l’état et calcule une tension stationnaire maintenue pendant deux sous-pas de 50 µs.\par
+Au milieu de chaque sous-pas, deux équations complexes linéaires donnent les flux pour une vitesse provisoire. L’équation mécanique corrige cette vitesse. La boucle s’arrête à convergence ou signale que le pas doit être réduit. Les puissances évaluées au milieu alimentent les intégrales d’énergie et l’échauffement.\par
+\shead{Limites et arrêt}
+La consigne directe est prioritaire dans un cercle de rayon $0,95\sqrt{2}I_{\max}$. Le reste détermine $|i_q^*|$. Le plafond de couple vaut 60 N·m au plus. Une surintensité constatée sur un échantillon interrompt la trace en conservant cet échantillon. La réserve de 5~\% ne constitue donc pas une garantie entre deux lectures.\par
+\epage\clearpage
+\head{VI   /   COMMANDE VECTORIELLE}\pdfbookmark[1]{VI.7 Réponse à une charge}{sec377}\opage\titlepg{VI.7}{Réponse à une charge}
+La rampe de 400 rad/s² atteint 1~000 tr/min en 261,80 ms. Pour un suivi idéal, le passage de 10 à 90~\% exigerait 209,44 ms. La simulation donne 209,60 ms. L’écart de 0,16 ms montre que ce temps mesure surtout la rampe imposée. Il ne permet pas à lui seul d’identifier la bande passante du PI.\par
+\par\vspace{3pt}\centerline{\includegraphics[width=\linewidth,height=100mm,keepaspectratio]{figures/charge.pdf}}\par{\sm\textcolor{bleu}{Figure 23}\enspace Créneau de 12 N·m entre 0,80 et 1,10 s. La première ligne agrandit les deux perturbations.\par}\vspace{3pt}
+\shead{Rejet de perturbation}
+À l’application de la charge, la vitesse chute avant que la boucle externe n’augmente le courant de couple. Au retrait, le courant ne peut pas disparaître instantanément. Le dépassement de vitesse change alors de signe par rapport au creux initial. La figure 23 donne ces deux excursions sur la même échelle.\par
+L’écart maximal absolu après 0,8 s atteint 10,808 tr/min, soit 1,081~\% de la consigne. Le premier établissement à ±2~\% intervient 256,5 ms après le préflux. Il exige au moins 20 ms de données dans la bande après la dernière sortie. Le dépassement avant la charge est de 0,216~\%.\par
+\epage\clearpage
+\head{VI   /   COMMANDE VECTORIELLE}\pdfbookmark[1]{VI.8 Freiner puis inverser}{sec384}\opage\titlepg{VI.8}{Freiner puis inverser}
+Le passage à une consigne négative à 0,8 s sépare deux phénomènes que le seul signe du couple confond. Quand $\Omega>0$ et $C_e<0$, le rotor cède de l’énergie. Une fois la vitesse négative, un couple négatif peut de nouveau accélérer la machine et consommer de l’énergie.\par
+\par\vspace{3pt}\centerline{\includegraphics[width=\linewidth,height=100mm,keepaspectratio]{figures/inversion.pdf}}\par{\sm\textcolor{bleu}{Figure 24}\enspace Inversion de +1~000 à \ensuremath{-}1~000 tr/min. La puissance du bus redevient positive après le freinage.\par}\vspace{3pt}
+\shead{Énergie renvoyée à la source}
+La figure 24 montre un minimum de \ensuremath{-}3,249 kW. L’intégrale des puissances négatives, comptée positivement, vaut 351,71 J. L’essai de freinage jusqu’à l’arrêt donne 351,73 J. La proximité de ces deux valeurs s’explique par une première partie du ralentissement presque identique.\par
+À 1~000 tr/min, l’énergie cinétique $J\Omega^2/2$ vaut 438,65 J. Le rapport de 351,71 à 438,65 vaut environ 80,2~\%. Il sert à contrôler un ordre de grandeur. Il ne mesure pas le rendement de recharge du véhicule. Le pont moyen de cet essai est sans pertes et sa source est réversible. L’accélération inverse explique le prélèvement total de 1~167,1 J.\par
+\epage\clearpage
+\head{VI   /   COMMANDE VECTORIELLE}\pdfbookmark[1]{VI.9 Défluxage et désaccord rotorique}{sec391}\opage\titlepg{VI.9}{Défluxage et désaccord rotorique}
+Le régulateur compare le flux demandé au budget de tension. La première réduction de la figure 25 survient à 0,5709 s, vers 1~226 tr/min. La vitesse de début dépend du glissement et de la réserve. Elle ne coïncide pas nécessairement avec le coude de l’enveloppe statique.\par
+\begin{equation} \psi_c=\min\left(\psi_n^*,\frac{0{,}83V_{\max}}{\max(|\omega_e|,10^{-6})}\right).\end{equation}
+La demande directe utilise $\max(0,\psi_c-2\max(0,|\hat\psi_r|-\psi_c))/L_m$. À grande vitesse en traction, douze dichotomies peuvent réduire la demande en q afin de garder 4~\% de tension disponible.\par
+\par\vspace{3pt}\centerline{\includegraphics[width=\linewidth,height=100mm,keepaspectratio]{figures/rapide.pdf}}\par{\sm\textcolor{bleu}{Figure 25}\enspace Essai à 2~400 tr/min. Le flux rotorique final descend à 0,5654 Wb.\par}\vspace{3pt}
+\shead{Une vitesse correcte peut masquer une erreur de flux}
+Avec un rotor initial à 120~°C, la correction de résistance ramène l’erreur quadratique vectorielle du flux de 128,03 à 0,402 mWb. Dans les deux essais à 1~000 tr/min, la vitesse finale atteint la cible. La boucle de vitesse peut donc compenser en couple une orientation imparfaite. Un essai de vitesse seul ne suffit pas pour valider l’observateur.\par
+\epage\clearpage
+\head{VII   /   BOBINAGE ET ÉLÉMENTS FINIS}\pdfbookmark[1]{VII.1 Construire le bobinage}{sec399}\opage\titlepg{VII.1}{Construire le bobinage}
+Le dimensionnement part du nombre d’encoches $Z$, du nombre pair de pôles $2p$, de trois phases et d’un pas de bobine entier $y$. L’outil impose un nombre entier $q=Z/(6p)$ d’encoches par pôle et par phase et $1\leq y\leq\tau=Z/(2p)$. Il construit deux couches. Ce domaine exclut un bobinage fractionnaire quelconque.\par
+\par\vspace{3pt}\centerline{\includegraphics[width=\linewidth,height=100mm,keepaspectratio]{figures/06_bobinage.png}}\par{\sm\textcolor{bleu}{Figure 26}\enspace Développement des couches, comparaison des pas et analyse spatiale dans le laboratoire de bobinage.\par}\vspace{3pt}
+\shead{Du tableau de phases au cuivre}
+Le programme parcourt les ceintures A+, C\ensuremath{-}, B+, A\ensuremath{-}, C+, B\ensuremath{-}, chacune de largeur $q$. Il place le retour du côté supérieur $s$ dans la couche inférieure de l’encoche $(s+y)\bmod Z$ avec signe opposé. La figure 26 permet ainsi de vérifier la continuité d’une bobine à travers l’origine du développement.\par
+Pour 36 encoches, 4 pôles et un pas de 7, un aller A+ en première encoche revient en huitième. Chaque phase compte douze bobines. À dix spires par bobine et une voie, on obtient 120 spires série. Avec $a$ voies, la relation complète est $N=ZN_c/(3a)$. Le signe du côté fixe celui des ampères-tours et non celui du courant instantané.\par
+\epage\clearpage
+\head{VII   /   BOBINAGE ET ÉLÉMENTS FINIS}\pdfbookmark[1]{VII.2 Choisir le pas de bobine}{sec406}\opage\titlepg{VII.2}{Choisir le pas de bobine}
+L’angle électrique entre deux encoches est $\alpha=2\pi p/Z$. La somme des tensions déphasées d’une ceinture forme une progression géométrique. Le raccourcissement de la bobine modifie la différence entre les tensions des deux côtés [2].\par
+\begin{equation} k_{d\nu}=\frac{\sin(q\nu\alpha/2)}{q\sin(\nu\alpha/2)},\quad k_{p\nu}=\sin\frac{\nu\pi y}{2\tau},\quad k_{w\nu}=k_{d\nu}k_{p\nu}.\end{equation}
+\par\vspace{3pt}\centerline{\includegraphics[width=\linewidth,height=100mm,keepaspectratio]{figures/pas.pdf}}\par{\sm\textcolor{bleu}{Figure 27}\enspace Phase A, 36 encoches et 4 pôles. Bleu pour le pas 9 et orange pour le pas 7.\par}\vspace{3pt}
+\shead{Coût sur le fondamental}
+La figure 27 compare les conducteurs signés des deux couches et le spectre d’une phase. Pour les rangs impairs, le rapport attendu vaut $|k_{w\nu}|/(\nu |k_{w1}|)$. Les rangs pairs s’annulent par antisymétrie. La somme triphasée équilibrée élimine en plus les composantes multiples de trois.\par
+\vspace{3pt}{\sm\textcolor{bleu}{Tableau 9} \enspace Effet du raccourcissement à nombre de spires identique\par}\nopagebreak
+{\sm\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.34}\begin{tabular}{>{\raggedright\arraybackslash}p{\dimexpr 0.1422\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.3299\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.264\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.264\linewidth-8pt\relax}}\toprule
+\textcolor{bleu}{\bfseries Pas} & \textcolor{bleu}{\bfseries Facteur fondamental} & \textcolor{bleu}{\bfseries Rang 5 relatif} & \textcolor{bleu}{\bfseries Rang 7 relatif}\\\midrule
+9 & 0,95980 & 4,534~\% & 2,640~\%\\
+7 & 0,90191 & 0,838~\% & 2,152~\%\\
+\bottomrule\end{tabular}\par}
+Pour un flux sinusoïdal par pôle $\Phi$, la tension simple efficace vaut $4,44 f N |k_{w1}|\Phi$. Raccourcir de deux encoches réduit donc la tension à flux égal de 6,03~\%. Le gain sur le rang 5 est bien plus marqué que sur le rang 7. Ce choix exige de reconsidérer le nombre de spires ou la tension disponible.\par
+\epage\clearpage
+\head{VII   /   BOBINAGE ET ÉLÉMENTS FINIS}\pdfbookmark[1]{VII.3 Du courant à l’induction}{sec416}\opage\titlepg{VII.3}{Du courant à l’induction}
+\shead{Force magnétomotrice tournante}
+Le code cumule les conducteurs signés autour de l’alésage et retire la moyenne spatiale de chaque fonction de bobinage $N_k(\theta)$. Il superpose ensuite trois courants équilibrés. La transformée discrète extrait le rang mécanique $p$ et suit sa phase. Le lecteur peut ralentir et arrêter l’animation pour comparer onde en escalier et fondamentale.\par
+\begin{equation} \mathcal F(\theta,t)=\sum_{k=a,b,c}N_k(\theta)i_k(t),\qquad \Omega_s=\frac{2\pi f}{p}.\end{equation}
+À 50 Hz et deux paires de pôles, un cycle de 20 ms fait parcourir 180° mécaniques à un maximum. Cette vitesse concerne l’onde. Un rotor fournissant un couple moteur tourne en dessous.\par
+\shead{Correction d’ouverture d’encoche}
+Le modèle de Carter remplace l’entrefer géométrique $e$ par $k_c e$. On introduit la largeur d’ouverture $b_0$, le pas dentaire $\tau_s=2\pi R/Z$ et le rapport $u=b_0/(2e)$.\par
+\begin{equation} \gamma=\frac4\pi\left[u\arctan u-\tfrac12\ln(1+u^2)\right],\qquad k_c=\frac{\tau_s}{\tau_s-\gamma e}.\end{equation}
+\begin{equation} B_1^{\mathrm{Carter}}=\frac{\mu_0\mathcal F_1}{k_c e}.\end{equation}
+L’archive à 7,07 A crête fournit une géométrie de rayon 65 mm, une ouverture de 2,5 mm et un entrefer de 0,5 mm. Avec $\tau_s=11,345$ mm, on trouve $k_c=1,12537$. L’amplitude de 365,35 A·t donne 0,9182 T à surface lisse et 0,8159 T après correction.\par
+Cette approximation suppose une réluctance du fer négligeable. Une mesure de la fondamentale numérique à deux niveaux de courant permet de tester cette hypothèse.\par
+\epage\clearpage
+\head{VII   /   BOBINAGE ET ÉLÉMENTS FINIS}\pdfbookmark[1]{VII.4 Paramétrer la coupe FEMM}{sec428}\opage\titlepg{VII.4}{Paramétrer la coupe FEMM}
+Le studio Ctrl+Maj+M présente la géométrie, le tableau d’encoches, les résultats statiques et les données de recherche. La figure 28 montre un exemple à 72 encoches. Pour l’étude quantitative qui suit, on revient au cas archivé à 36 encoches et quatre pôles.\par
+\par\vspace{3pt}\centerline{\includegraphics[width=\linewidth,height=100mm,keepaspectratio]{figures/studio_cut.png}}\par{\sm\textcolor{bleu}{Figure 28}\enspace Inspection liée de la coupe et des conducteurs. Exemple de géométrie distinct des deux archives.\par}\vspace{3pt}
+\shead{Construction du domaine}
+À chaque angle d’encoche, le générateur transforme les sommets locaux en coordonnées cartésiennes. Il trace les lèvres, les flancs, la séparation des deux couches et les arcs du stator et du rotor. Les étiquettes de cuivre portent le circuit A, B ou C et un nombre signé de spires. Les ouvertures et l’entrefer sont en air.\par
+Le modèle illustré dans les archives a un rayon externe de 100 mm, un alésage de 65 mm, un rotor lisse de 64,5 mm et une longueur active de 150 mm. La profondeur du modèle plan pondère les grandeurs intégrées. Elle ne représente pas les têtes de bobines.\par
+La comparaison de dessins permet d’épingler une géométrie avant de modifier l’entrefer. Appliquer au calcul statique transfère la configuration au solveur. La consultation d’une archive conserve les dimensions associées à cette archive.\par
+\epage\clearpage
+\head{VII   /   BOBINAGE ET ÉLÉMENTS FINIS}\pdfbookmark[1]{VII.5 Résoudre et enregistrer}{sec436}\opage\titlepg{VII.5}{Résoudre et enregistrer}
+\shead{Problème magnétostatique plan}
+On prend $\boldsymbol A=A_z\boldsymbol e_z$, avec $A_z$ en Wb/m. Dans la tôle, la réluctivité $\nu_m=1/\mu$ peut dépendre de l’induction. Le modèle extérieur fixe $A_z=0$ sur la périphérie. Le courant volumique axial $J_z$ est imposé dans les encoches [5].\par
+\begin{equation} -\nabla\cdot(\nu_m\nabla A_z)=J_z,\qquad B_x=\partial_y A_z,\qquad B_y=-\partial_x A_z.\end{equation}
+Pour une fonction test $w$ nulle sur la frontière imposée, la formulation faible assemble des contributions triangulaires.\par
+\begin{equation} \int_D\nu_m\nabla w\cdot\nabla A_z\,dS=\int_D wJ_z\,dS.\end{equation}
+Le modèle linéaire impose $\mu_r=4\,000$. Le choix M-19 Steel utilise le matériau de la bibliothèque FEMM. L’application écrit la géométrie en millimètres, demande un problème plan de précision $10^{-8}$ et un angle minimal de 30°. La taille demandée dans l’entrefer vaut $e/n_c$ pour $n_c$ couches de maillage, soit 0,167 mm avec trois couches. Cette valeur n’est ni une erreur de solution ni un comptage des triangles.\par
+\shead{Procédure dans le temps électrique}
+Un instant correspond à trois courants imposés et à une résolution statique. Si la symétrie et le nombre d’images le permettent, l’avancement de $T/6$ revient à tourner la distribution de $\pi/(3p)$. Pour douze images, deux positions sont effectivement résolues dans les archives, aux indices 0 et 1. Les dix autres sont déduites par symétrie. Elles ne constituent pas dix essais indépendants.\par
+Le solveur externe peut manquer. Le laboratoire vérifie la présence de pyfemm et de FEMM 4.2, ainsi que Wine et l’affichage sous Linux. Le travail est exécuté en arrière-plan. Une erreur d’écriture du cache déclenche un avertissement et conserve le résultat disponible en mémoire.\par
+\epage\clearpage
+\head{VII   /   BOBINAGE ET ÉLÉMENTS FINIS}\pdfbookmark[1]{VII.6 Lire une carte d’induction}{sec447}\opage\titlepg{VII.6}{Lire une carte d’induction}
+L’ancienne fenêtre de calcul statique reste accessible depuis le studio. La figure 29 a été obtenue en chargeant la série de 7,07 A. Elle permet de distinguer deux sources d’information qui se superposent souvent dans une présentation du champ.\par
+\par\vspace{3pt}\centerline{\includegraphics[width=\linewidth,height=100mm,keepaspectratio]{figures/06b_fem.png}}\par{\sm\textcolor{bleu}{Figure 29}\enspace Carte de module conservée dans le calcul statique et évolution sur le cercle médian.\par}\vspace{3pt}
+\shead{Une image et une série numérique}
+La carte colorée représente le module de l’induction. Elle est enregistrée sous forme d’image. Sa palette ne permet pas de reconstruire les composantes complexes de chaque triangle. Le fichier de sondes contient séparément la composante radiale signée, dont les valeurs peuvent être exportées et comparées par analyse harmonique.\par
+Le lecteur d’archives contrôle la cohérence du nombre de trames, des temps et des dimensions. Les enregistrements récents peuvent porter une empreinte de contrôle. Les deux séries historiques relues ici documentent le matériau et les indices résolus. Leur temps de calcul enregistré, par exemple 131,20 s pour la série à faible courant, décrit le calcul d’origine. Il ne s’agit pas d’une mesure du temps nécessaire pour ouvrir les images.\par
+Le panneau permet de faire varier les paramètres d’une future résolution. Un changement du pas ou du courant ne peut transformer a posteriori un résultat archivé.\par
+\epage\clearpage
+\head{VII   /   BOBINAGE ET ÉLÉMENTS FINIS}\pdfbookmark[1]{VII.7 Mesurer l’entrefer enregistré}{sec455}\opage\titlepg{VII.7}{Mesurer l’entrefer enregistré}
+Le champ radial provient de la projection $B_r=B_x\cos\theta+B_y\sin\theta$. Le programme lit $N=720$ positions au milieu de l’entrefer, décalées d’un demi-pas pour éviter les axes des encoches. L’image de la figure 30 synchronise la coupe, le tracé et le repère spatial.\par
+\par\vspace{3pt}\centerline{\includegraphics[width=\linewidth,height=100mm,keepaspectratio]{figures/professional_gap.png}}\par{\sm\textcolor{bleu}{Figure 30}\enspace Sonde dans l’archive M-19 à 7,07 A. La couleur numérique est portée par le cercle de mesure.\par}\vspace{3pt}
+\shead{Exercice de lecture}
+Sélectionner Point 120 puis Image 1. L’indexation visuelle débute à 1. Pour le rayon $R-e/2=64,75$ mm, le résultat est \ensuremath{-}0,270838 T à $(120-0,5)360/720=59,75$°. La même lecture à 18 A donne \ensuremath{-}0,356363 T. La différence B moins A est donc \ensuremath{-}0,085525 T si A désigne la faible excitation.\par
+Le changement d’image conserve le numéro du point. Le clic cherche l’angle échantillonné le plus proche en tenant compte de la périodicité. Le calcul de l’écart exige nombres de pôles, d’images et de points compatibles, puis des positions angulaires concordantes. Lorsque les rayons diffèrent, on compare les milieux de deux entrefers distincts.\par
+\epage\clearpage
+\head{VII   /   BOBINAGE ET ÉLÉMENTS FINIS}\pdfbookmark[1]{VII.8 Comparer le modèle et le champ}{sec462}\opage\titlepg{VII.8}{Comparer le modèle et le champ}
+Les deux fichiers contiennent les valeurs radiales nécessaires à une vérification indépendante. Le calcul applique la transformée discrète aux échantillons bruts. Pour les rangs positifs inférieurs à Nyquist, l’amplitude crête est\par
+\begin{equation} B_h=\frac{2}{N}\left|\sum_{n=0}^{N-1} B_r(\theta_n)e^{-jh\theta_n}\right|.\end{equation}
+\par\vspace{3pt}\centerline{\includegraphics[width=\linewidth,height=100mm,keepaspectratio]{figures/champ.pdf}}\par{\sm\textcolor{bleu}{Figure 31}\enspace Première image des deux enregistrements. Profil sur un demi-tour et spectre sur le tour entier.\par}\vspace{3pt}
+La figure 31 fait apparaître le rang 2 du champ principal et les bandes d’encoches $36-2$ et $36+2$. Pour 7,07 A, elles valent 0,13347 et 0,05188 T. Le rang 2 vaut 0,73463 T sur cette seule image. La moyenne des amplitudes sur le cycle diffère légèrement.\par
+\vspace{3pt}{\sm\textcolor{bleu}{Tableau 10} \enspace Comparaison des amplitudes fondamentales moyennes en teslas\par}\nopagebreak
+{\sm\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.34}\begin{tabular}{>{\raggedright\arraybackslash}p{\dimexpr 0.1418\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.1418\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.1418\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.3272\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.2474\linewidth-8pt\relax}}\toprule
+\textcolor{bleu}{\bfseries Crête} & \textcolor{bleu}{\bfseries Carter} & \textcolor{bleu}{\bfseries Archive} & \textcolor{bleu}{\bfseries Écart relatif à Carter} & \textcolor{bleu}{\bfseries Vitesse (rad/s)}\\\midrule
+7,07 A & 0,81593 & 0,73440 & \ensuremath{-}9,99~\% & 157,079\\
+18,00 A & 2,07732 & 0,96559 & \ensuremath{-}53,52~\% & 157,064\\
+\bottomrule\end{tabular}\par}
+Le courant est multiplié par 2,55 et l’induction utile seulement par 1,31. Cette perte de proportionnalité est cohérente avec la saturation du fer. La correction d’ouverture seule ne la reproduit pas. La vitesse issue de la phase reste proche de 157,080 rad/s, résultat à lire en tenant compte des images reconstruites.\par
+\epage\clearpage
+\head{VII   /   BOBINAGE ET ÉLÉMENTS FINIS}\pdfbookmark[1]{VII.9 Cage et solutions harmoniques}{sec471}\opage\titlepg{VII.9}{Cage et solutions harmoniques}
+\shead{Changer de problème physique}
+L’étude harmonique ajoute des barres conductrices à rotor bloqué. Les valeurs initiales sont 28 barres, un rayon de 3 mm, un pont de 1 mm et une conductivité de 34,45 MS/m. Le modèle peut majorer la résistance équivalente pour les anneaux. Le contrôle des centres empêche le chevauchement. Il faut distinguer cette géométrie des archives à rotor lisse.\par
+L’étude de convergence prescrit 17 fréquences de 0,1 à 128 Hz en progression géométrique. Si le pic de pertes reste hors bande, on élargit les deux bornes pour tous les maillages. À chaque fréquence, la liaison de flux complexe de la phase A est divisée par le courant de cette phase. Le modèle ajusté possède trois inconnues positives.\par
+\begin{equation} \frac{\underline{\Psi}_A}{\underline I_A}=L_\ell+\frac{M}{1+j\omega M/R_r}.\end{equation}
+Dans l’identification fréquentielle [13], le maximum de la partie imaginaire opposée intervient à $\omega M/R_r=1$. Il initialise $M$ par deux fois la hauteur du pic et $R_r$ par $M\omega_{\mathrm{pic}}$. Le solveur ajuste les logarithmes des paramètres. Si le pic n’est pas encadré, la bande doit être étendue. Le relevé fréquentiel conserve les échantillons et la configuration. L’étude locale qui suit préserve le moteur commun.\par
+\shead{Du triangle au volume affiché}
+Le champ discrétisé rassemble nœuds, connectivité, groupes de matériau, métadonnées et valeurs complexes sans lissage au centroïde. La sonde indique le triangle, sa région et la grandeur choisie. Le potentiel est en Wb/m, l’induction en T, le champ en A/m et les densités de courant en MA/m². La phase est indéfinie pour un module nul.\par
+La grille, les vecteurs et l’instantané à angle électrique choisi aident à examiner un champ plan. Une extrusion prolonge la coupe suivant l’axe sans calculer les effets de bout. Un jeu analytique de test vérifie l’affichage. Seule une solution documentée du solveur permet une interprétation électromagnétique quantitative.\par
+\epage\clearpage
+\head{VII   /   BOBINAGE ET ÉLÉMENTS FINIS}\pdfbookmark[1]{VII.10 Qualifier le maillage}{sec481}\opage\titlepg{VII.10}{Qualifier le maillage}
+\shead{Un seul facteur de variation}
+Le protocole de convergence porte sur une cage à 28 barres, en fer linéaire, de longueur active 150 mm. Le stator à 36 encoches et quatre pôles porte dix spires par bobine au pas 7. Les trois courants équilibrés ont une amplitude de 6 A crête. À rotor bloqué, la fréquence du calcul harmonique est la fréquence rotorique $f_r$, égale à $|g|f$ dans l’équivalence de glissement en régime moteur. Aucun mouvement de maillage n’est imposé.\par
+\vspace{3pt}{\sm\textcolor{bleu}{Tableau 11} \enspace Plan de calcul FEMM 4.2, entrefer de 0,50 mm\par}\nopagebreak
+{\sm\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.34}\begin{tabular}{>{\raggedright\arraybackslash}p{\dimexpr 0.1866\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.2171\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.2556\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.1866\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.1541\linewidth-8pt\relax}}\toprule
+\textcolor{bleu}{\bfseries Niveau} & \textcolor{bleu}{\bfseries Divisions visées} & \textcolor{bleu}{\bfseries Taille demandée (mm)} & \textcolor{bleu}{\bfseries Balayage} & \textcolor{bleu}{\bfseries État}\\\midrule
+Grossier & 2 & 0,2500 & 17 fréquences & À exécuter\\
+Intermédiaire & 4 & 0,1250 & 17 fréquences & À exécuter\\
+Fin & 8 & 0,0625 & 17 fréquences & À exécuter\\
+\bottomrule\end{tabular}\par}
+Pour un nombre de divisions $n_c$, les tailles prescrites en millimètres sont 0,5/$n_c$ dans l’entrefer, 2,5/$n_c$ aux ouvertures, 6/$n_c$ dans le fer et le cuivre, et 3/$n_c$ dans les barres. Le nombre de triangles réellement produits doit être lu dans la solution. Les conditions aux limites, les courants, la géométrie et les propriétés conductrices sont conservés. À la première fréquence du balayage, on échantillonne le milieu de l’entrefer en $N=720$ positions décalées d’un demi-pas. On projette les parties réelles de $B_x$ et $B_y$ sur le rayon au même instant électrique.\par
+\begin{equation} \widehat B_h=\frac{2}{N}\left|\sum_{k=0}^{N-1}B_r(\theta_k)e^{-jh\theta_k}\right|,\qquad \delta_h=100\left|\frac{\widehat B_h^{(i-1)}}{\widehat B_h^{(i)}}-1\right|.\end{equation}
+La fondamentale est d’ordre mécanique 2. Les premiers ordres d’encochage examinés valent $36\pm2$. Le relevé conserve également la liaison de flux complexe de phase, le nombre d’éléments, les coefficients ajustés et le temps du balayage. Pour une valeur courante quasi nulle, la variation relative reste indéfinie. Si elle est petite, il convient d’examiner l’écart absolu.\par
+\shead{Critère d’interprétation}
+Une faible variation de la fondamentale ne garantit pas la convergence des harmoniques ni celle de la résistance. Il faut comparer les trois niveaux pour chaque grandeur. Les archives à rotor lisse ne fournissent pas cette série. L’exécution native reste à réaliser. Le contrôle sur deux sinusoïdes spatiales connues vérifie uniquement l’extracteur spectral. On examinera d’abord la stabilité du flux lié puis les écarts locaux aux lèvres des encoches [12].\par
+\epage\clearpage
+\head{VIII   /   COUPLAGE ET COMMANDE}\pdfbookmark[1]{VIII.1 Isoler l’effet du réglage}{sec492}\opage\titlepg{VIII.1}{Isoler l’effet du réglage}
+\shead{Une perturbation contrôlée}
+Le moteur A reprend les réactances du TD5. Dans les deux modèles dynamiques, on place la fuite globale en série côté stator. Le rapport complexe de la liaison de flux au courant de phase ne permet pas d’identifier séparément les deux fuites. Pour B, on génère 24 rapports complexes entre 0,05 et 200 Hz, espacés logarithmiquement. Le changement imposé porte simultanément sur la magnétisation, la fuite et la résistance. Il sert à mesurer la sensibilité de la commande à une identification différente.\par
+\vspace{3pt}{\sm\textcolor{bleu}{Tableau 12} \enspace Paramètres de l’expérience analytique à 50 Hz\par}\nopagebreak
+{\sm\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.34}\begin{tabular}{>{\raggedright\arraybackslash}p{\dimexpr 0.3876\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.1894\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.2337\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.1894\linewidth-8pt\relax}}\toprule
+\textcolor{bleu}{\bfseries Paramètre} & \textcolor{bleu}{\bfseries Origine A} & \textcolor{bleu}{\bfseries Estimation B} & \textcolor{bleu}{\bfseries Variation}\\\midrule
+Magnétisation (mH) & 146,423 & 131,780 & \ensuremath{-}10~\%\\
+Fuite série (mH) & 12,732 & 14,642 & +15~\%\\
+Résistance ramenée (Ω) & 2,000 & 2,500 & +25~\%\\
+Constante rotorique (ms) & 73,211 & 52,712 & \ensuremath{-}28~\%\\
+\bottomrule\end{tabular}\par}
+Le résidu relatif est $1{,}37\times10^{-10}$ et le conditionnement local du jacobien vaut 9,29. Cette précision provient du choix d’un étalon appartenant exactement à la famille ajustée. L’import rejette un résidu supérieur à 5~\%, un conditionnement supérieur à $10^6$ ou un pic de pertes non encadré. Ces contrôles numériques ne garantissent pas l’unicité physique.\par
+\shead{Trois calculs pour chaque consigne}
+On simule d’abord A avec ses réglages. On remplace ensuite seulement la machine par B, en gardant les gains, le découplage et l’observateur de A. Enfin, on réaccorde ces trois éléments sur B. Comme $L_r=L_m$ dans cette réalisation, $\tau_r=L_r/R'_2$ est multipliée par $0{,}9/1{,}25=0{,}72$. L’observateur initial réagit donc trop lentement.\par
+Les neuf calculs partent du repos à 20~°C. Ils gardent un bus idéal de 600 V, $J=0{,}08$ kg·m², $B=0{,}012$ N·m·s/rad, une limite de 20 A efficaces, 250 ms de prémagnétisation et une rampe de 400 rad/s². La commande à 10 kHz effectue deux sous-pas de machine par période pendant 1,6 s.\par
+L’utilisateur confirme la comparaison, puis enregistre une étude JSON avec A, B, les réponses complexes, la qualité de l’ajustement et les indicateurs. La restauration efface le candidat local. Le moteur de traction conserve ses réglages.\par
+\epage\clearpage
+\head{VIII   /   COUPLAGE ET COMMANDE}\pdfbookmark[1]{VIII.2 Mesurer le désaccord}{sec503}\opage\titlepg{VIII.2}{Mesurer le désaccord}
+\shead{Échelon de 12 N·m entre 0,8 et 1,1 s}
+La consigne vaut 1~000 tr/min. La figure 32 compare les séries au même instant. L’erreur de flux est la norme du vecteur estimé moins le vecteur d’état. Sa valeur efficace porte sur les 1,6 s. L’excursion maximale de vitesse inclut l’application et le retrait de la charge.\par
+\par\vspace{3pt}\centerline{\includegraphics[width=\linewidth,height=100mm,keepaspectratio]{figures/comparatif.png}}\par{\sm\textcolor{bleu}{Figure 32}\enspace Échelon de charge sur l’étalon. Les trois vitesses se superposent presque, les flux divergent.\par}\vspace{3pt}
+\vspace{3pt}{\sm\textcolor{bleu}{Tableau 13} \enspace Réponse en charge, trois expériences avec la même limite de courant\par}\nopagebreak
+{\sm\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.34}\begin{tabular}{>{\raggedright\arraybackslash}p{\dimexpr 0.41\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.1367\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.2405\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.2128\linewidth-8pt\relax}}\toprule
+\textcolor{bleu}{\bfseries Grandeur} & \textcolor{bleu}{\bfseries A} & \textcolor{bleu}{\bfseries B réglé sur A} & \textcolor{bleu}{\bfseries B réaccordé}\\\midrule
+Montée 10–90~\% (ms) & 209,5 & 208,7 & 209,5\\
+Dépassement (\%) & 0,215 & 0,208 & 0,214\\
+Erreur de flux (mWb) & 0,446 & 128,500 & 0,345\\
+Couple maximal absolu (N·m) & 36,01 & 33,77 & 36,16\\
+Courant crête (A) & 14,30 & 14,40 & 14,29\\
+Excursion (tr/min) & 10,804 & 12,263 & 10,801\\
+Crête absolue axe d (A) & 7,110 & 7,199 & 7,899\\
+Crête absolue axe q (A) & 12,432 & 12,532 & 11,934\\
+\bottomrule\end{tabular}\par}
+L’intégrateur de vitesse compense une partie de l’erreur de couple en modifiant la consigne en quadrature. Ainsi une montée correcte peut masquer une erreur importante d’orientation. Le réaccord ramène l’excursion près de sa valeur initiale.\par
+\epage\clearpage
+\head{VIII   /   COUPLAGE ET COMMANDE}\pdfbookmark[1]{VIII.3 Défluxage et retour au bus}{sec511}\opage\titlepg{VIII.3}{Défluxage et retour au bus}
+\shead{Deux expériences complémentaires}
+La figure 33 rapproche la perturbation précédente de deux essais distincts. En bas à gauche, la consigne reste à 2~400 tr/min. À droite, on demande le freinage à partir de 1~000 tr/min à $t=0{,}8$ s. L’énergie renvoyée est l’intégrale des seules portions négatives de la puissance électrique au pont idéal.\par
+\par\vspace{3pt}\centerline{\includegraphics[width=\linewidth,height=100mm,keepaspectratio]{figures/accord.pdf}}\par{\sm\textcolor{bleu}{Figure 33}\enspace Sensibilité de la commande. En haut, zoom sur la perturbation et erreur de flux. En bas, vitesse élevée et freinage.\par}\vspace{3pt}
+\vspace{3pt}{\sm\textcolor{bleu}{Tableau 14} \enspace Limitation de tension et freinage de l’étalon\par}\nopagebreak
+{\sm\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.34}\begin{tabular}{>{\raggedright\arraybackslash}p{\dimexpr 0.3964\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.1399\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.246\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.2177\linewidth-8pt\relax}}\toprule
+\textcolor{bleu}{\bfseries Indicateur} & \textcolor{bleu}{\bfseries A} & \textcolor{bleu}{\bfseries B réglé sur A} & \textcolor{bleu}{\bfseries B réaccordé}\\\midrule
+Montée à 2~400 tr/min (s) & 0,541 & 1,170 & 0,608\\
+Défluxage actif (s) & 1,029 & 0,993 & 1,036\\
+Erreur finale (tr/min) & < 0,01 & 193,67 & < 0,01\\
+Saturation de tension (s) & 0 & 1,0395 & 0\\
+Retour en freinage (J) & 351,77 & 344,16 & 333,93\\
+\bottomrule\end{tabular}\par}
+Avec le réglage initial, B franchit 90~\% de la consigne mais reste hors de la bande de 2~\% en fin d’essai. Le réaccord restaure la précision. En freinage, il ne maximise pas l’énergie renvoyée. Celle-ci dépend des pertes internes et de la trajectoire de flux. Une récupération au bus ne préjuge pas de l’acceptation par une batterie réelle.\par
+\epage\clearpage
+\head{IX   /   TRACTION ÉLECTRIQUE}\pdfbookmark[1]{IX.1 Ramener la route à l’arbre}{sec519}\opage\titlepg{IX.1}{Ramener la route à l’arbre}
+Le véhicule de démonstration a une masse de 600 kg, une surface de traînée de 0,60 m², un coefficient de roulement de 0,012 et des roues de rayon 0,27 m. Le rendement de transmission est de 0,95. Les auxiliaires demandent 200 W. La figure 34 décrit le cycle imposé après identification.\par
+\par\vspace{3pt}\centerline{\includegraphics[width=\linewidth,height=100mm,keepaspectratio]{figures/04_vehicule.png}}\par{\sm\textcolor{bleu}{Figure 34}\enspace Trajet urbain synthétique. Les puissances moteur et batterie sont comparées à la demande de vitesse.\par}\vspace{3pt}
+Pour une pente d’angle $\alpha$ et une vitesse positive, l’effort aux roues suit le bilan longitudinal [6]. La densité de l’air est fixée à 1,2 kg/m³ et la pesanteur à 9,81 m/s².\par
+\begin{equation} F=Ma+\tfrac12\rho C_x S v^2+Mg_0(c_r\cos\alpha+\sin\alpha).\end{equation}
+\begin{equation} \Omega=\frac{Gv}{r},\qquad C_{\mathrm{arbre}}=\frac{Fr}{G}\begin{cases}1/\eta_g&F\ge0\\ \eta_g&F<0.\end{cases}\end{equation}
+À 16 m/s stabilisés sur le plat, la traînée vaut 92,16 N et le roulement 70,63 N. Il faut 2,605 kW aux roues. Avec $G=4$, l’arbre tourne à 237,04 rad/s et fournit 11,57 N·m. La puissance en amont de la transmission est plus forte en traction, ce qui impose l’inversion du facteur de rendement au freinage.\par
+\epage\clearpage
+\head{IX   /   TRACTION ÉLECTRIQUE}\pdfbookmark[1]{IX.2 Batterie et puissance disponible}{sec527}\opage\titlepg{IX.2}{Batterie et puissance disponible}
+Le modèle de batterie relie son état de charge (SOC) à sa tension à vide. Le pack de référence regroupe 168 cellules en série et une branche parallèle. Une cellule représente 10 Ah, 3 mΩ, 50 A en décharge et 20 A en charge. Sa tension à vide varie de 3 à 4,2 V, par interpolation linéaire de onze valeurs. La fenêtre d’utilisation va de 5 à 95~\% de charge.\par
+\par\vspace{3pt}\centerline{\includegraphics[width=\linewidth,height=100mm,keepaspectratio]{figures/pack_energy.png}}\par{\sm\textcolor{bleu}{Figure 35}\enspace Lecture du bilan de pack. Le courant, la tension et l’énergie refusée distinguent demande et livraison.\par}\vspace{3pt}
+Avec $N_s$ cellules en série et $N_p$ branches, $R=N_sR_c/N_p$, $Q=3600N_p Q_{\mathrm{Ah}}$ en coulombs. La tension à vide $E$ dépend de l’état de charge $z$. La racine de faible courant de $P=(E-RI)I$ s’écrit sous une forme stable.\par
+\begin{equation} I=\frac{2P}{E+\sqrt{E^2-4RP}},\qquad z_{k+1}=z_k-\frac{I\Delta t}{Q}.\end{equation}
+À 80~\%, $E=672$ V et $R=0,504$ Ω. Sous 5 A, la tension vaut 669,48 V et la puissance délivrée 3~347,4 W. Les 12,6 W de différence chauffent le pack. Les plafonds incluent le discriminant, les courants autorisés et la place restante dans la fenêtre de charge.\par
+Le bilan de la figure 35 sépare déficit en décharge et refus de régénération. Le modèle homogène ne résout ni les déséquilibres de cellules ni le vieillissement. La capacité ne doit donc pas être convertie en autonomie garantie.\par
+\epage\clearpage
+\head{IX   /   TRACTION ÉLECTRIQUE}\pdfbookmark[1]{IX.3 Faire avancer le véhicule}{sec535}\opage\titlepg{IX.3}{Faire avancer le véhicule}
+\shead{Résoudre une vitesse admissible}
+Le calcul direct repart de la vitesse atteinte, avec comme objectif la prochaine vitesse demandée. Il subdivise les intervalles selon un pas maximal de 1 s. Il évalue la force requise puis tente la pleine demande. À chaque essai de force, il résout la dynamique longitudinale et recalcule le point électrique.\par
+Avec $A=M/\Delta t$, $D=\rho C_x S/4$, $F_0$ la somme des résistances de pente et de roulement, la discrétisation de la traînée donne\par
+\begin{equation} Dv_1^2+Av_1=c,\quad c=Av_0+F_{\mathrm{net}}-F_0-Dv_0^2,\quad v_1=\frac{2c}{A+\sqrt{A^2+4Dc}}.\end{equation}
+Cette forme s’applique pour $c>0$. En cas d’arrêt en cours de pas, la fraction en mouvement corrige la distance. Le véhicule ne repart pas en marche arrière.\par
+\shead{Tester les contraintes dans le bon ordre}
+La carte interpole bilinéairement les pertes, le courant et la tension sur les deux colonnes de vitesse voisines. Le domaine admissible est leur partie valide commune, bornée aussi par l’enveloppe d’arbre. Une demande hors carte est rejetée. Le calcul vérifie ensuite la restriction thermique, la puissance batterie et la tension minimale de bus exigée par la modulation.\par
+La fraction admissible de la demande est recherchée lorsque le plein effort échoue. En freinage, les freins mécaniques couvrent le solde. Si le moteur excité absorberait plus qu’il ne rend, la stratégie conserve le frein mécanique. Le bouton Limite suivante aide à localiser le premier obstacle plutôt qu’à attribuer chaque écart au seul moteur.\par
+\shead{Indicateur de suivi}
+Pour les erreurs de vitesse aux nœuds $e_k$, l’intégration du carré d’une erreur linéaire fournit\par
+\begin{equation} e_{\mathrm{rms}}^2=\frac{\sum_k\Delta t_k(e_k^2+e_ke_{k+1}+e_{k+1}^2)}{3\sum_k\Delta t_k}.\end{equation}
+\epage\clearpage
+\head{IX   /   TRACTION ÉLECTRIQUE}\pdfbookmark[1]{IX.4 Vérifier le bilan du trajet}{sec548}\opage\titlepg{IX.4}{Vérifier le bilan du trajet}
+Pour le cas de référence à 50 A, on obtient 230,654 kJ fournis et 36,529 kJ renvoyés aux bornes. La différence est de 194,125 kJ. En divisant par 3~600 puis par 0,70929 km, on retrouve 76,02 Wh/km. Le rapport retour sur prélèvement atteint 15,84~\%.\par
+\vspace{3pt}{\sm\textcolor{bleu}{Tableau 15} \enspace Reconstruction indépendante à partir des termes de la simulation directe\par}\nopagebreak
+{\sm\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.34}\begin{tabular}{>{\raggedright\arraybackslash}p{\dimexpr 0.3114\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.2227\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.466\linewidth-8pt\relax}}\toprule
+\textcolor{bleu}{\bfseries Terme} & \textcolor{bleu}{\bfseries Énergie (kJ)} & \textcolor{bleu}{\bfseries Contrôle}\\\midrule
+Variation cinétique & 0,000 & Arrêt aux deux extrémités\\
+Traînée & 53,080 & Intégrale de la puissance cubique\\
+Roulement & 50,099 & Force constante fois distance\\
+Pente & 0,000 & Route horizontale\\
+Transmission & 11,388 & Rendement directionnel\\
+Freins mécaniques & 0,164 & Puissance dissipée positive\\
+Moteur et onduleur & 67,394 & Pertes de carte cumulées\\
+Auxiliaires & 12,000 & 200 W durant 60 s\\
+Total & 194,125 & Énergie nette aux bornes\\
+\bottomrule\end{tabular}\par}
+\shead{Où s’arrête le bilan ?}
+L’énergie interne tirée des cellules inclut en plus l’effet Joule du pack. Inclure ce terme dans le tableau et l’ajouter encore à la puissance chimique compterait deux fois la même perte. La mise à jour du SOC donne 79,188~\% au dernier nœud. Sa différence de 0,812 point représente une intégrale de courant et non un pourcentage direct d’énergie.\par
+Le panneau direct permet de choisir un intervalle, de rejoindre son état en 3D et d’enregistrer les résultats en CSV ou Excel. Le PDF direct résume le trajet. Le rapport général conserve le calcul à vitesse imposée. Pour comparer les deux, il faut donc conserver le fichier du profil demandé et les réglages qui ont produit les limites.\par
+\epage\clearpage
+\head{IX   /   TRACTION ÉLECTRIQUE}\pdfbookmark[1]{IX.5 Du cycle à la température}{sec556}\opage\titlepg{IX.5}{Du cycle à la température}
+L’étude thermique prend les pertes cuivre stator de la carte pour le premier nœud. Elle regroupe fer et cuivre rotor dans le second. On note $T_w$ la température moyenne du bobinage, $T_s$ celle de l’ensemble fer et bâti et $T_a$ l’ambiance. Les pertes du pont et de la batterie ne chauffent pas directement ces deux nœuds.\par
+\begin{equation} C_w\dot T_w=P_{J1}(T_w)-\frac{T_w-T_s}{R_{ws}}.\end{equation}
+\begin{equation} C_s\dot T_s=P_f+P_{J2}+\frac{T_w-T_s}{R_{ws}}-\frac{T_s-T_a}{R_{sa}}.\end{equation}
+\par\vspace{3pt}\centerline{\includegraphics[width=\linewidth,height=100mm,keepaspectratio]{figures/05_thermique.png}}\par{\sm\textcolor{bleu}{Figure 36}\enspace Réponse du réseau à deux capacités sur le cycle du moteur TP3 identifié.\par}\vspace{3pt}
+\shead{Sens des paramètres}
+Les capacités de 3~000 et 25~000 J/K fixent l’inertie de chaque masse. Les résistances de 0,10 et 0,04 K/W règlent respectivement le transfert interne et l’évacuation vers l’air à 25~°C. Le terme $(T_w-T_s)/R_{ws}$ se retrouve avec des signes opposés. Sa somme est nulle dans le bilan total.\par
+La figure 36 indique 61,4~°C au maximum et 60,8~°C en moyenne sur le dernier cycle. Pour la classe F à 155~°C, la différence au maximum est de 93,6 K. Le choix de la classe A, E, B, F ou H change la marge et l’indicateur de vieillissement. Ce dernier divise 20~000 h par la moyenne temporelle de $2^{(T_w-T_{classe})/10}$ sur le dernier cycle. Un dépassement de 10 K double ainsi le taux de vieillissement. L’extrapolation à froid ne prédit pas la durée de vie réelle.\par
+\epage\clearpage
+\head{IX   /   TRACTION ÉLECTRIQUE}\pdfbookmark[1]{IX.6 Agir sur les limites}{sec565}\opage\titlepg{IX.6}{Agir sur les limites}
+Le réseau thermique précédent évalue une histoire de pertes. Dans le calcul direct, les limites modifient à leur tour le courant admissible. Le cas de la figure 37 commence à 140~°C. Le moteur n’a donc que $15/35=42,86$ \% de sa limite de courant initiale.\par
+\par\vspace{3pt}\centerline{\includegraphics[width=\linewidth,height=100mm,keepaspectratio]{figures/motor_feedback.png}}\par{\sm\textcolor{bleu}{Figure 37}\enspace Protection moteur en dynamique directe. L’écart de vitesse est une conséquence possible de la réduction de courant.\par}\vspace{3pt}
+\shead{Trois lois distinctes}
+En dynamique directe, le plus chaud des deux nœuds moteur réduit le plafond entre 120 et 155~°C. Après déclenchement à 155~°C, la reprise exige au plus 135~°C. Les deux capacités valent 3~500 et 5~000 J/K et leurs conductances 6 et 4 W/K. Les pertes cuivre sont corrigées à courants de carte figés.\par
+Le pack possède une capacité de 40 kJ/K et une conductance de 6 W/K. La réduction linéaire des courants de charge et de décharge s’étend de 40 à 55~°C. À 52~°C, il reste 20~\%. Le calcul met à jour ce nœud par la solution exponentielle sous $I^2R$ constant pendant l’intervalle.\par
+Le studio FOC utilise son propre seuil initial de 110~°C, un arrêt à 155~°C et un bâti servant de température rotorique approchée. Il modifie les résistances dans les équations dynamiques. Ces trois expériences répondent donc à des questions différentes.\par
+\epage\clearpage
+\head{IX   /   TRACTION ÉLECTRIQUE}\pdfbookmark[1]{IX.7 Tester une décision de conception}{sec573}\opage\titlepg{IX.7}{Tester une décision de conception}
+Le balayage de la figure 38 fixe le moteur TP3 ajusté, le boost à zéro, la marge à 0,80 et le facteur de rebobinage à un. Les neuf rapports sont espacés de 0,5. Les croix indiquent les cas infaisables. Une absence de point temporel signifie que la vitesse visée ne peut pas être atteinte.\par
+\par\vspace{3pt}\centerline{\includegraphics[width=\linewidth,height=100mm,keepaspectratio]{figures/etude.pdf}}\par{\sm\textcolor{bleu}{Figure 38}\enspace Consommation et accélération pour le cycle de démonstration. Les cercles bleus respectent toutes les contraintes.\par}\vspace{3pt}
+\vspace{3pt}{\sm\textcolor{bleu}{Tableau 16} \enspace Influence isolée de la réduction avec dix répétitions thermiques\par}\nopagebreak
+{\sm\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.34}\begin{tabular}{>{\raggedright\arraybackslash}p{\dimexpr 0.1334\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.1334\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.1645\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.2476\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.3212\linewidth-8pt\relax}}\toprule
+\textcolor{bleu}{\bfseries G} & \textcolor{bleu}{\bfseries Wh/km} & \textcolor{bleu}{\bfseries 0–50 (s)} & \textcolor{bleu}{\bfseries Marge minimale} & \textcolor{bleu}{\bfseries Conclusion}\\\midrule
+3,0 & 78,00 & 13,96 & 0,980 & Couple insuffisant\\
+3,5 & 75,54 & 12,28 & 1,164 & Admissible\\
+4,0 & 74,15 & 11,43 & 1,078 & Admissible\\
+4,5 & 73,45 & 11,09 & 0,989 & Couple insuffisant\\
+5,0 & 73,34 & 11,05 & 0,000 & Vitesse hors domaine\\
+\bottomrule\end{tabular}\par}
+L’option 4,0 domine 3,5 sur les deux objectifs, mais réduit la réserve de couple. Le minimum apparent à 5,0 est inutilisable. La comparaison illustre l’intérêt de garder les lignes invalides dans les résultats.\par
+Le balayage linéaire inclut les bornes et conserve la référence séparément. Le fichier JSON exporte aussi le profil, les entrées, les versions et les résultats non arrondis. Une reprise recharge les entrées pour recalculer. Une interruption peut laisser une série partielle dont la taille doit être contrôlée.\par
+\epage\clearpage
+\head{IX   /   TRACTION ÉLECTRIQUE}\pdfbookmark[1]{IX.8 Lire le front de Pareto}{sec581}\opage\titlepg{IX.8}{Lire le front de Pareto}
+L’évolution différentielle [8] part d’une population distribuée par hypercube latin. On minimise la consommation sous différentes bornes de temps d’accélération. Une solution est dominée si une autre améliore un critère sans dégrader l’autre. Le filtrage ne garantit pas un optimum global. La figure 39 illustre ce compromis. La recherche rapide utilise trois points avec un budget voisin de 300 évaluations chacun. Le résultat affiché est comparé au dimensionnement précédemment proposé.\par
+\par\vspace{3pt}\centerline{\includegraphics[width=\linewidth,height=100mm,keepaspectratio]{figures/07_optimisation.png}}\par{\sm\textcolor{bleu}{Figure 39}\enspace Sélection dans le front calculé. Le panneau compare les paramètres et les indicateurs avant application.\par}\vspace{3pt}
+\shead{Comparer avant de transférer}
+Le dimensionnement sélectionné déplace $G$ de 3,53 à 4,21, le boost de 0 à 4,3 V, la marge de 80 à 88~\% et $k_N$ de 1 à 1,026. Le calcul donne 73,4 au lieu de 75,4 Wh/km et 11,2 au lieu de 12,2 s. La réduction de consommation est modeste. Le temps d’accélération baisse de 8,0~\% selon les données non arrondies de l’interface.\par
+Le courant maximal passe de 16,1 à 14,1 A, mais la marge minimale de couple tombe de 1,18 à 1,03. Le rapport maximal de flux monte à 1,07. Le compromis est proche de deux contraintes. Avant de retenir la solution, il faudrait perturber la masse, la pente et la tension disponible.\par
+La commande de transfert applique explicitement le dimensionnement choisi à la chaîne. Les résultats du nouvel ensemble doivent être recalculés avant de les rapprocher du premier essai.\par
+\epage\clearpage
+\head{X   /   LABORATOIRE ET SYNTHÈSE}\pdfbookmark[1]{X.1 Lire une machine en trois dimensions}{sec589}\opage\titlepg{X.1}{Lire une machine en trois dimensions}
+Le laboratoire de l’espace 9 et l’inspection du studio électromagnétique proposent deux niveaux de détail. Le premier situe carter, ailettes, flasques, roulements, arbre, stator, conducteurs, cage et anneaux. Le second rattache une section à la géométrie de l’étude choisie. La figure 40 montre la séparation axiale destinée à rendre visibles les pièces imbriquées.\par
+\par\vspace{3pt}\centerline{\includegraphics[width=\linewidth,height=100mm,keepaspectratio]{figures/studio_exploded.png}}\par{\sm\textcolor{bleu}{Figure 40}\enspace Assemblage en vue éclatée. Les déplacements de présentation ne modifient pas l’entrefer calculé.\par}\vspace{3pt}
+\shead{Sélection et lecture}
+Le clic sur une pièce ou le sélecteur au clavier permet de lire sa fonction. Isoler un groupe préserve la visibilité individuelle des autres pièces. La projection orthographique facilite la comparaison des alignements. La vue en section retire des secteurs pour exposer le cuivre, les barres et les interfaces. Le changement de couleur distingue les phases ou la matière.\par
+Un maillage d’affichage contient des positions, des normales et des indices de triangles. Ses triangles servent à calculer lumière et profondeur. Ils ne sont pas les éléments du solveur. Les têtes de bobine, l’épaisseur des roulements et les jeux de présentation sont illustratifs.\par
+Dans la vue FOC, l’arbre suit l’angle mécanique intégré. Les bandes de couleur représentent la fondamentale du flux et les contributions des courants de phase. Leur normalisation peut masquer les différences d’amplitude. Pour les quantifier, il faut revenir aux traces en ampères et en webers.\par
+\epage\clearpage
+\head{X   /   LABORATOIRE ET SYNTHÈSE}\pdfbookmark[1]{X.2 Comparer deux modèles du moteur}{sec597}\opage\titlepg{X.2}{Comparer deux modèles du moteur}
+\shead{Essai à vitesse fixée}
+Le banc numérique fixe la vitesse mécanique pendant une seconde et applique une excitation de 50 Hz. À résistance statorique nulle, le flux statorique intègre directement la tension. Le banc initialise donc sa constante d’intégration à la valeur sinusoïdale et part d’un flux rotorique nul. Les 20~000 pas de 50 µs portent le rotor vers le régime forcé.\par
+\vspace{3pt}{\sm\textcolor{bleu}{Tableau 17} \enspace Confrontation au calcul direct de la partie II\par}\nopagebreak
+{\sm\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.34}\begin{tabular}{>{\raggedright\arraybackslash}p{\dimexpr 0.1542\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.2173\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.1653\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.2073\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.2558\linewidth-8pt\relax}}\toprule
+\textcolor{bleu}{\bfseries Glissement} & \textcolor{bleu}{\bfseries Vitesse (tr/min)} & \textcolor{bleu}{\bfseries Gamma (N·m)} & \textcolor{bleu}{\bfseries Dynamique (N·m)} & \textcolor{bleu}{\bfseries Écart absolu relatif}\\\midrule
++0,04 & 1~440 & 20,07781 & 20,08800 & 0,05075~\%\\
+\ensuremath{-}0,04 & 1~560 & \ensuremath{-}20,07781 & \ensuremath{-}20,06762 & 0,05075~\%\\
+\bottomrule\end{tabular}\par}
+L’écart de l’ordre de 0,01 N·m est compatible avec une excitation discrète et une lecture en fin de pas. Le signe du couple et son amplitude sont correctement retrouvés dans ces deux cas. Pour le TD5, la dérivation de fer n’influence pas la tension rotorique car $R_1=0$. Cet accord en couple ne garantit donc pas la justesse de la puissance absorbée.\par
+\shead{Deux bilans pour un seul résidu}
+Pour les vecteurs crête, l’énergie magnétique et l’énergie cinétique valent\par
+\begin{equation} W_m=\tfrac34\left(L_\sigma |i_s|^2+\frac{|\psi_r|^2}{L_r}\right),\qquad W_c=\tfrac12 J\Omega^2.\end{equation}
+L’intégrale du travail électromagnétique apparaît avec des signes opposés dans les bilans électrique et mécanique. Après addition, le résidu total est l’énergie nette prise au bus moins le cuivre, le frottement, le travail de charge et la variation de stockage. La pointe du résidu sur l’essai de charge vaut $9,65\,10^{-7}$ J pour 1~089,4 J prélevés. Cette fermeture atteste la cohérence de l’intégrateur au sein du modèle.\par
+\epage\clearpage
+\head{X   /   LABORATOIRE ET SYNTHÈSE}\pdfbookmark[1]{X.3 Interpréter les écarts}{sec608}\opage\titlepg{X.3}{Interpréter les écarts}
+\shead{Convergence temporelle}
+En gardant la commande à 10 kHz, passer de deux à quatre sous-pas réduit le pas de la machine de 50 à 25 µs. Le maximum de différence entre les trajectoires de vitesse est de 0,0006715 tr/min. L’erreur quadratique de flux passe pourtant de 0,475 à 0,594 mWb. L’observateur reste échantillonné à 100 µs. Réduire le pas de l’état physique ne réduit donc pas nécessairement l’erreur entre deux discrétisations différentes.\par
+\vspace{3pt}{\sm\textcolor{bleu}{Tableau 18} \enspace Indicateurs recalculés avec le programme foc\_benchmark\par}\nopagebreak
+{\sm\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.34}\begin{tabular}{>{\raggedright\arraybackslash}p{\dimexpr 0.201\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.1212\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.2317\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.1573\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.2888\linewidth-8pt\relax}}\toprule
+\textcolor{bleu}{\bfseries Essai de 1,6 s} & \textcolor{bleu}{\bfseries Pic (A)} & \textcolor{bleu}{\bfseries Énergie prise (J)} & \textcolor{bleu}{\bfseries Retour (J)} & \textcolor{bleu}{\bfseries Vitesse finale (tr/min)}\\\midrule
+Vitesse & 15,41 & 695,43 & 0,99 & 1~000\\
+Charge & 15,41 & 1~089,40 & 1,97 & 1~000\\
+Freinage & 15,41 & 593,76 & 351,73 & 0\\
+Inversion & 15,41 & 1~167,10 & 351,71 & \ensuremath{-}1~000\\
+Couple 8 N·m & 7,79 & 717,60 & 0,00 & 1~166,3\\
+Grande vitesse & 22,62 & 3~598,30 & 0,00 & 2~400\\
+\bottomrule\end{tabular}\par}
+Le mode couple donne un temps de montée de 1,10 ms et un dépassement de 6,91~\%. La grandeur mesurée est cette fois le couple. Comparer directement ce délai aux 209,6 ms de la commande de vitesse mélangerait deux sorties et deux consignes différentes.\par
+\shead{Ce que vérifient les essais}
+Après retrait de la charge à 1,1 s, l’écart maximal de vitesse à partir de 1,3 s vaut 0,00126 tr/min. La résolution du codeur et l’incertitude sur le couple résistant limiteraient la portée de cette précision sur banc.\par
+\epage\clearpage
+\head{X   /   LABORATOIRE ET SYNTHÈSE}\pdfbookmark[1]{X.4 Synthèse et prolongements}{sec617}\opage\titlepg{X.4}{Synthèse et prolongements}
+\shead{La limite utile dépend du problème}
+Le couple critique du TD5 à 50 Hz atteint 126,29 N·m. Avec le plafond de 20 A et la loi de tension retenue, le couple de départ de l’enveloppe tombe à 74,13 N·m. Ces valeurs répondent à deux questions différentes. La première localise une propriété de la caractéristique. La seconde décrit ce que l’alimentation peut demander au moteur.\par
+Le même raisonnement vaut pour l’énergie. Lorsque le courant du pack est réduit, le véhicule finit par consommer moins par kilomètre, mais il n’assure plus le trajet imposé. Pour choisir un rapport de réduction, il faut donc contraindre le suivi avant de minimiser la consommation. Sur les neuf rapports étudiés, 4,0 est le choix le plus économe parmi les deux admissibles. Le rapport 3,5 préserve davantage de réserve de couple.\par
+La plate-forme relie également le véhicule en trois dimensions, les séries temporelles et les exercices de prédiction. Dans le laboratoire, le signe de la puissance au bus permet de vérifier la réponse proposée avant le freinage. Le mouvement représenté reprend un état calculé. Il ne fournit aucune mesure supplémentaire.\par
+\shead{Quel paramètre mesurer en premier ?}
+La commande suit sa vitesse malgré une forte erreur de flux quand le rotor est chaud. Côté champ, le calcul de Carter surestime fortement l’amplitude à 18 A. Ces résultats motivent deux essais complémentaires. Une campagne de résistances et de courant en charge à plusieurs températures permettrait de contraindre le modèle dynamique. Un balayage d’excitation à géométrie et maillage contrôlés permettrait de séparer saturation et discrétisation.\par
+L’étude ME3 relie cette observation au choix du modèle. À 1~000 tr/min, la montée seule ne distingue presque pas les trois réglages. À 2~400 tr/min, la marge de tension réduite révèle une erreur persistante de 194 tr/min. Il faut donc associer une perturbation de charge à un essai en défluxage avant de juger une identification.\par
+\shead{Protocole de poursuite}
+Il faudrait d’abord mesurer sur un même moteur la tension, les trois courants, la vitesse, le couple et la température, avec des horodatages communs. Un lot d’essais serait réservé à l’identification et un autre à la prédiction. La comparaison devrait publier les incertitudes des capteurs et les résidus par régime.\par
+En parallèle, il conviendrait de doubler la finesse d’entrefer dans FEMM à courant fixé et de comparer la fondamentale, les rangs 34 et 38 et le flux lié. Le contrôle sur étalon doit alors être répété avec les réponses complexes de la cage réelle et une identification indépendante sur banc. La présente étude établit une référence numérique reproductible pour ces deux campagnes.\par
+\epage\clearpage
+\head{A   /   APPLICATIONS DU TD5}\pdfbookmark[1]{A Résoudre le TD5 sur bagues}{sec629}\opage\titlepg{A}{Résoudre le TD5 sur bagues}
+\shead{Exercice 6, graduation à l’échelle}
+La chute statorique négligée donne un diamètre $V/X=198{,}91$ A. À l’échelle 10 A/cm, le dessin complet demanderait près de 20 cm. Une graduation de longueur $V/(2R)$ par unité de glissement correspond à $433{,}58$ A, soit environ 2,31 points de pourcentage de glissement par centimètre. Dans le logiciel, la règle est en ampères, indépendante du zoom.\par
+À $g_c=0{,}22938$ la puissance absorbée est de 65,46 kW. Au point nominal $g=0{,}11$, la vitesse est 667,5 tr/min. Dans ce cas particulier où seules les pertes résistives rotoriques sont conservées, le rendement du modèle vaut $1-g=89$ \%.\par
+\shead{Comparer la pente locale à la solution exacte}
+On demande $0{,}45C_{\max}$ à 669 tr/min, soit $g=0{,}108$. La formule de faible glissement du TD s’obtient par développement du dénominateur lorsque $gX/R\ll1$. La constante arrondie de 1~800 donnée dans l’énoncé est à comparer à la valeur calculée avec la tension composée de 380 V.\par
+\begin{equation} RC_e=\frac{3V^2}{\Omega_s}\frac{g}{1+(Xg/R)^2},\qquad \frac{3V^2}{\Omega_s}=1838{,}56\ \mathrm{N\,m}\,\Omega.\end{equation}
+L’approximation avec la constante non arrondie donne $R_h\simeq0{,}276$ Ω. En résolvant l’équation exacte sur la branche stable, on obtient $z=4{,}63986$ Ω puis $R_h=gz-0{,}253=0{,}2481$ Ω. La coupure à couple de charge inchangé rétablit le même $z$, donc $g=0{,}253/z$ et $n=709{,}10$ tr/min.\par
+\shead{Exercice 5, aptitude au départ}
+Sous 220 V simples, le couple de départ direct vaut 201,92 N·m. La loi $C_r=250+\Omega$ en unités SI impose déjà 250 N·m à l’arrêt. Le départ direct échoue, alors que l’ajout de 0,77 Ω donne 462,19 N·m. Ce contrôle local ne garantit pas encore que la vitesse finale demandée soit accessible. L’intégrateur vérifie le couple accélérateur sur toute la plage.\par
+\epage\clearpage
+\head{B   /   RÉFÉRENCES}\pdfbookmark[1]{B Références et provenance}{sec640}\opage\titlepg{B}{Références et provenance}
+\shead{Logiciel et méthodes}
+[1] M. Zane. EV-LAB TRACTION. Laboratoire de machines électriques et de traction. École Nationale Polytechnique d’Alger, ME3, 2026–2027.\par
+[2] A. E. Fitzgerald, C. Kingsley Jr. et S. D. Umans. Electric Machinery, 6e édition, McGraw-Hill, 2003. Circuits équivalents et enroulements distribués.\par
+[3] D. G. Holmes et T. A. Lipo. Pulse Width Modulation for Power Converters. Principles and Practice. IEEE Press / Wiley, 2003. Modulation triphasée et représentation vectorielle.\par
+[4] P. C. Krause, O. Wasynczuk, S. D. Sudhoff et S. Pekarek. Analysis of Electric Machinery and Drive Systems, 3e édition, Wiley-IEEE Press, 2013. Transformations et modèles dynamiques.\par
+[5] D. Meeker. Finite Element Method Magnetics, Version 4.2, User’s Manual. Sections sur les problèmes magnétiques plans, le préprocesseur et les commandes Lua. Documentation du projet FEMM.\par
+[6] L. Guzzella et A. Sciarretta. Vehicle Propulsion Systems. Introduction to Modeling and Optimization, 3e édition, Springer, 2013. Dynamique longitudinale et bilans de trajet.\par
+[7] P. Virtanen et al. « SciPy 1.0. Fundamental Algorithms for Scientific Computing in Python ». Nature Methods, vol. 17, 2020, p. 261–272. DOI 10.1038/s41592-019-0686-2.\par
+[8] R. Storn et K. Price. « Differential Evolution – A Simple and Efficient Heuristic for Global Optimization over Continuous Spaces ». Journal of Global Optimization, vol. 11, 1997, p. 341–359. DOI 10.1023/A:1008202821328.\par
+[9] K. Boughrara. AC Electrical Machines. ENP Alger, ME3, 135 p. Machine asynchrone, p. 82–135. Cercle et UTE, p. 99–112. Réglages, p. 118–120. Démarrage et freinage, p. 128–135.\par
+[10] K. Boughrara, cours ME3, ENP Alger. Série de travaux dirigés no 5, exercices 1 à 3, 5 et 6. Support consulté en anglais.\par
+[11] ENP Alger, Département d’Électrotechnique. TPs ME3, TP3 sur moteur asynchrone à rotor bobiné, p. 8–10. Support associé au cours de K. Boughrara.\par
+[12] J. P. A. Bastos et N. Sadowski. Electromagnetic Modeling by Finite Element Methods. Marcel Dekker, 2003.\par
+[13] L. Ljung. System Identification. Theory for the User. 2e édition, Prentice Hall, 1999.\par
+[14] E. Clarke. Circuit Analysis of A-C Power Systems. Vol. I, Wiley, 1943.\par
+[15] R. P. Brent. Algorithms for Minimization Without Derivatives. Prentice-Hall, 1973.\par
+\shead{Disponibilité du logiciel et reproductibilité}
+Sous Python 3.12, installer les dépendances du projet et exécuter commande.py dans numerical\_results. Ce dossier contient les neuf simulations. La matrice technique jointe détaille les fonctions du laboratoire.\par
+\textcolor{bleu}{\href{https://github.com/mohammedzane-cell/EV-LAB-TRACTION-}{EV-LAB TRACTION · dépôt officiel}\qquad\href{https://github.com/mohammedzane-cell/EV-LAB-TRACTION-/tree/512ade7f460ff6ad0ae7762249b5f1805b5e1499}{Source étudiée · lien permanent}}\par
+\epage\clearpage
+\end{document}

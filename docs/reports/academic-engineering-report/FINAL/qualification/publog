@@ -1,0 +1,9 @@
+............s.............ssss........................................s. [ 83%]
+..............                                                           [100%]
+=========================== short test summary info ============================
+SKIPPED [1] tests/test_femm_model.py:52: could not import 'femm': No module named 'femm'
+SKIPPED [1] tests/test_femm_model.py:248: FEMM indisponible : pyfemm n'est pas installé
+SKIPPED [1] tests/test_femm_model.py:258: FEMM indisponible : pyfemm n'est pas installé
+SKIPPED [1] tests/test_femm_model.py:266: FEMM indisponible : pyfemm n'est pas installé
+SKIPPED [1] tests/test_femm_model.py:279: FEMM indisponible : pyfemm n'est pas installé
+SKIPPED [1] tests/test_gui_fem.py:141: FEMM indisponible : pyfemm n'est pas installé
