@@ -849,8 +849,36 @@ QToolButton#disclosure {
 }
 QToolButton#disclosure:hover { background: @hover; }
 QToolButton#domain:focus, QToolButton#navItem:focus, QToolButton#navHelp:focus { border: 1px solid #70E1DC; }
-QToolButton#disclosure:focus, QToolButton#headerAction:focus, QPushButton:focus,
-QCheckBox:focus, QComboBox:focus, QRadioButton:focus { outline: 2px solid @primary; }
+/* Qt draws CSS outlines inside the label. Keep keyboard focus on the perimeter. */
+QToolButton#disclosure:focus, QToolButton#headerAction:focus { border-color: @primary; }
+QPushButton:focus { border: 2px solid @primary; padding: 2px 7px; outline: none; }
+QPushButton[role="primary"]:focus { border: 2px solid @text; padding: 2px 7px; }
+QCheckBox:focus, QRadioButton:focus { background: @accent_soft; color: @text; }
+
+/* A native list viewport can retain the Windows light background in graphite. */
+QListWidget {
+    background: @card;
+    color: @text;
+    border: 1px solid @border;
+    border-radius: 4px;
+    selection-background-color: @accent_soft;
+    selection-color: @text;
+    outline: none;
+}
+QListWidget:focus { border-color: @primary; }
+QListWidget::item {
+    background: @card;
+    color: @text;
+    min-height: 26px;
+    padding: 3px 8px;
+    border-left: 3px solid transparent;
+}
+QListWidget::item:hover { background: @hover; }
+QListWidget::item:selected {
+    background: @accent_soft;
+    color: @text;
+    border-left: 3px solid @primary;
+}
 
 /* Keep the native Windows tab background and plot navigation in the active theme. */
 QTabWidget, QStackedWidget#qt_tabwidget_stackedwidget,

@@ -1,6 +1,7 @@
 """End-to-end invariants of the shared EV-LAB shell."""
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtWidgets import QApplication, QLineEdit
+from PySide6.QtGui import QAccessible, QPalette
+from PySide6.QtWidgets import QApplication, QLineEdit, QListWidget
 import pytest
 
 from evlab.gui.main_window import MainWindow
@@ -64,12 +65,29 @@ def test_presentation_and_history(window, qtbot):
 
 def test_search_and_machine_copy(window, qtbot):
     w = window
+    w.set_theme("dark")
+    controls = [w.back, w.next, w.star, w.mode, w.search_button, w.focus_button,
+                w.settings_button, w.dashboard.favorites, *w.route_buttons.values()]
+    assert all(QAccessible.queryAccessibleInterface(c).text(QAccessible.Text.Name) for c in controls)
+    matches = []
+    colors = []
+
     def find():
-        query = QApplication.activeModalWidget().findChild(QLineEdit)
-        query.setText("rheostat")
+        dialog = QApplication.activeModalWidget()
+        query = dialog.findChild(QLineEdit)
+        results = dialog.findChild(QListWidget)
+        colors.extend(results.palette().color(role).name() for role in
+                      (QPalette.ColorRole.Text, QPalette.ColorRole.Base))
+        for term in ("Cercle", "UTE", "glissement", "MAS", "flux", "commande vectorielle",
+                     "FOC", "MLI", "PWM", "FEMM", "TP3", "ψ", "η", "rheostat"):
+            query.setText(term)
+            matches.append(results.count())
         qtbot.keyClick(query, Qt.Key.Key_Return)
     QTimer.singleShot(120, find)
     qtbot.keyClick(w, Qt.Key.Key_K, Qt.KeyboardModifier.ControlModifier)
+    from evlab.gui import theme
+    assert len(matches) == 14 and min(matches) > 0
+    assert theme.contrast(*colors) >= 4.5
     assert w.lab_me3.start_kind.currentText() == "Rhéostat"
     active = w.session.motor
     w.inspect_machine()
